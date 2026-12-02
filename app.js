@@ -982,13 +982,22 @@ function renderTabelAkunAdmin() {
 }
 
 // Kirim perubahan akun ke server (server yang meng-hash password & memeriksa hak akses)
-function kirimAkunKeServer(payload, pesanSukses) {
+function kirimAkunKeServer(payload, pesanSukses, btnId) {
+    const btn = typeof btnId === 'string' ? document.getElementById(btnId) : btnId;
+    const asli = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+    }
     return apiPost(payload)
         .then(res => {
             if (res.status !== 'success') { showToast('Gagal: ' + res.message, 'error'); return false; }
             return tarikDataDariServer().then(() => { renderTabelAkunAdmin(); showToast(pesanSukses); return true; });
         })
-        .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); return false; });
+        .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); return false; })
+        .finally(() => {
+            if (btn) { btn.disabled = false; btn.innerHTML = asli; }
+        });
 }
 
 function simpanDataPptk() {
@@ -1002,7 +1011,7 @@ function simpanDataPptk() {
         action: 'akun_simpan', namaLama: lama ? lama.namaLengkap : '', namaLengkap: nama,
         username: lama ? lama.username : '', role: lama ? lama.role : 'PPTK', nip: nip, password: '',
         status: lama ? (lama.status || 'AKTIF') : 'AKTIF', unitKerja: unitKerja, email: email, wa: wa
-    }, 'Data PPTK tersimpan.').then(ok => { if (ok) resetFormPptk(); });
+    }, 'Data PPTK tersimpan.', 'btnSimpanPptk').then(ok => { if (ok) resetFormPptk(); });
 }
 function editDataPptk(index) {
     editIndexPptk = index; const ak = window.DATABASE_AKUN[index];
@@ -1035,7 +1044,7 @@ function simpanDataAkun() {
         action: 'akun_simpan', namaLama: lama ? lama.namaLengkap : '', namaLengkap: nama,
         username: user, password: pass, role: role, nip: lama ? lama.nip : '',
         status: status, unitKerja: unitKerja, email: email, wa: wa
-    }, 'Akun tersimpan.').then(ok => { if (ok) resetFormAkun(); });
+    }, 'Akun tersimpan.', 'btnSimpanAkun').then(ok => { if (ok) resetFormAkun(); });
 }
 function editDataAkun(index) {
     editIndexAkun = index; const ak = window.DATABASE_AKUN[index];
@@ -1259,7 +1268,7 @@ async function simpanDataPenyedia() {
 
     const btn = document.getElementById('btnSimpanPenyedia');
     const asli = btn ? btn.innerHTML : 'Simpan';
-    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Menyimpan...'; }
 
     apiPost({
         action: 'penyedia_simpan',
@@ -1449,7 +1458,7 @@ async function simpanDataReferensi() {
 
     const btn = document.getElementById('btnSimpanReferensi');
     const asli = btn ? btn.innerHTML : 'Simpan';
-    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Menyimpan...'; }
 
     apiPost({
         action: 'referensi_simpan',
