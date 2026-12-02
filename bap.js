@@ -37,8 +37,8 @@ const BAP = (function () {
     const formatTgl = (s) => { const t = pecahTgl(s); return t ? `${String(t.d).padStart(2, '0')}/${String(t.m).padStart(2, '0')}/${t.y}` : '-'; };
 
     // ---------- Hak akses di tampilan (penegakan sebenarnya ada di server) ----------
-    const bolehInput = () => ['PPTK', 'VERIFIKATOR', 'BENDAHARA', 'SUPER_ADMIN'].includes(sesiAktif.role);          // PIMPINAN: hanya melihat
-    const bolehEdit = (k) => bolehInput() && (sesiAktif.role !== 'PPTK' || String(k.pptk).trim() === String(sesiAktif.namaLengkap).trim());
+    const bolehInput = () => ['STAFF_PPK', 'SUPER_ADMIN'].includes(sesiAktif.role);   // Pembuatan & edit BAP khusus STAFF_PPK (+ darurat SUPER_ADMIN)
+    const bolehEdit = () => bolehInput();
     const adalahAdmin = () => sesiAktif.role === 'SUPER_ADMIN';                                         // tombol Hapus: SUPER_ADMIN saja
 
     // ---------- Aturan per tahap (cermin TAHAP_BAP di Code.gs) ----------
@@ -94,6 +94,10 @@ const BAP = (function () {
         if (!$('formBap')) return;
         tampil('btnBukaFormBap', bolehInput());
         tampil('catatanBacaSaja', !bolehInput());
+        const catEl = $('catatanBacaSaja');
+        if (catEl && !bolehInput()) {
+            catEl.innerHTML = '<i class="fa-solid fa-eye me-1"></i>Pembuatan &amp; pengeditan BAP LS khusus role <b>STAFF_PPK</b>. Peran Anda dapat melihat riwayat, Preview/Cetak PDF' + (sesiAktif.role === 'PPTK' ? ', dan klik <b>Ajukan SPJ</b> pada BAP milik Anda.' : '.');
+        }
         if (!siap) {
             siap = true;
             $('cariBap').addEventListener('input', renderTabel);

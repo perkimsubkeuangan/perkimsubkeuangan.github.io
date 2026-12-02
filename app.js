@@ -237,6 +237,8 @@ function tampilkanSkeletonSemua() {
     if (tbBap) tbBap.innerHTML = skeletonRowsHtml(5, 4);
     const tbRls = document.getElementById('tabelRekapLsBody');
     if (tbRls) tbRls.innerHTML = skeletonRowsHtml(10, 4);
+    const tbArs = document.getElementById('tabelArsipBody');
+    if (tbArs) tbArs.innerHTML = skeletonRowsHtml(7, 4);
 }
 
 function inisialisasiServer() { updateSapaanWaktu(); initPilihTahunLogin(); tampilkanFlashLogin(); }
@@ -332,22 +334,34 @@ function masukSistem() {
     document.getElementById('main-app').style.display = 'flex';
     updateSapaanWaktu();
 
+    const isAdmin = sesiAktif.role === 'SUPER_ADMIN';
+    const isStafPpk = sesiAktif.role === 'STAFF_PPK';
+    const isStafKeu = sesiAktif.role === 'STAFF_KEUANGAN';
+    const isPptk = sesiAktif.role === 'PPTK';
+
+    const setVis = (id, show) => { const el = document.getElementById(id); if (el) el.classList.toggle('hidden', !show); };
+    setVis('li-menu-all', !isStafPpk && !isStafKeu);
+    setVis('li-menu-gu', !isStafPpk && !isStafKeu);
+    setVis('li-menu-ls', !isStafPpk && !isStafKeu);
+    setVis('li-menu-bap', !isStafKeu);
+    setVis('li-menu-rekap-ls', bisaRekapPencairanLs());
+    setVis('li-menu-arsip', bisaLihatArsip());
+    setVis('sec-penatausahaan', bisaBuatSpj());
+
     const sidebarSuperAdmin = document.getElementById('sidebarSuperAdmin');
     const sidebarMasterPenyedia = document.getElementById('sidebarMasterPenyedia');
-    if (sesiAktif.role === 'SUPER_ADMIN') {
+    if (isAdmin) {
         if (sidebarSuperAdmin) { sidebarSuperAdmin.classList.remove('hidden'); sidebarSuperAdmin.classList.add('flex'); }
         if (sidebarMasterPenyedia) { sidebarMasterPenyedia.classList.add('hidden'); sidebarMasterPenyedia.classList.remove('flex'); }
     } else {
         if (sidebarSuperAdmin) { sidebarSuperAdmin.classList.add('hidden'); sidebarSuperAdmin.classList.remove('flex'); }
-        const bolehKelolaCv = (sesiAktif.role === 'VERIFIKATOR' || sesiAktif.role === 'BENDAHARA');
+        const bolehKelolaCv = bisaKelolaMasterPenyedia();
         if (sidebarMasterPenyedia) {
             sidebarMasterPenyedia.classList.toggle('hidden', !bolehKelolaCv);
             sidebarMasterPenyedia.classList.toggle('flex', bolehKelolaCv);
         }
     }
-    const liRekapLs = document.getElementById('li-menu-rekap-ls');
-    if (liRekapLs) liRekapLs.classList.toggle('hidden', !bisaRekapPencairanLs());
-    const isPptk = sesiAktif.role === 'PPTK';
+
     const fSpjP = document.getElementById('filterPemilikSpj');
     if (fSpjP) { fSpjP.classList.toggle('hidden', !isPptk); if (!isPptk) { fSpjP.value = 'ALL'; filterPemilikSpj = 'ALL'; } }
     const fBapP = document.getElementById('filterPemilikBap');
@@ -357,13 +371,14 @@ function masukSistem() {
     const sv = document.getElementById('sidebar-tahun-txt'); if (sv) sv.innerText = 'TA ' + String(CONFIG.TAHUN_ANGGARAN || '2026');
     
     // Atur Pagu: hanya SUPER_ADMIN
-    document.querySelectorAll('.btn-edit-pagu').forEach(btn => btn.style.display = (sesiAktif.role === 'SUPER_ADMIN') ? 'block' : 'none');
-    // Buat Pengajuan: hanya PPTK & SUPER_ADMIN (VERIFIKATOR & PIMPINAN hanya melihat / memverifikasi)
+    document.querySelectorAll('.btn-edit-pagu').forEach(btn => btn.style.display = isAdmin ? 'block' : 'none');
+    // Buat Pengajuan: hanya PPTK & SUPER_ADMIN
     document.querySelectorAll('.btn-buat-spj').forEach(btn => { const li = btn.closest('li'); (li || btn).style.display = bisaBuatSpj() ? '' : 'none'; });
     
     isiDropdownPptkUtama(); kunciPptkLogin(); hitungAnggaran(); isiDropdownProgram();
     BAP.init();   // form (modal) & riwayat BAP (tab sidebar "Modul BAP LS")
-    setJenisTampilan(filterJenis || 'ALL');
+    const tampilanAwal = isStafPpk ? 'BAP' : (isStafKeu ? 'ARSIP' : (filterJenis || 'ALL'));
+    setJenisTampilan(tampilanAwal);
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -424,6 +439,7 @@ function tarikDataDariServer(ringan = false) {
             if (!modeRingan) { isiDropdownProgram(); isiDropdownPptkUtama(); }
             if (typeof BAP !== 'undefined') BAP.setelahLoad();
             if (typeof REKAP_LS !== 'undefined') REKAP_LS.render();
+            if (typeof ARSIP_SPJ !== 'undefined') ARSIP_SPJ.render();
             if (!modeRingan) {
                 const tbAkun = document.getElementById('tabelAkunBody'); if (tbAkun && tbAkun.innerHTML !== '') renderTabelAkunAdmin();
                 const tbPen = document.getElementById('tabelPenyediaBody'); if (tbPen && tbPen.innerHTML !== '') renderTabelPenyediaAdmin();
@@ -474,19 +490,20 @@ function renderGrafikDashboard() {
         if (judulEl) judulEl.innerHTML = `<i class="fa-solid fa-chart-column text-sipd-emerald"></i> <span>Ringkasan Status Berkas SPJ &mdash; TA <span id="labelTahunAnggaran">${escapeHtml(String(CONFIG.TAHUN_ANGGARAN || '2026'))}</span></span>`;
         if (subEl) subEl.textContent = (filterPemilikSpj === 'MINE') ? 'Perbandingan jumlah berkas GU & LS milik Anda' : 'Perbandingan jumlah berkas GU & LS seluruh PPTK';
 
-        let gu = [0, 0, 0, 0], ls = [0, 0, 0, 0];
+        let gu = [0, 0, 0, 0, 0], ls = [0, 0, 0, 0, 0];
         (spjData || []).forEach(x => {
             if (sesiAktif.role === 'PPTK' && filterPemilikSpj === 'MINE' && typeof isPemilikSpj === 'function' && !isPemilikSpj(x)) return;
             const arr = String(x.jenisSurat || 'GU').trim() === 'LS' ? ls : gu;
             if (x.status === 'BELUM_DIPROSES') arr[0]++;
-            else if (x.status === 'REVISI') arr[1]++;
-            else if (x.status === 'DISETUJUI') arr[2]++;
-            else if (x.status === 'SUDAH DIPINDAHBUKUKAN') arr[3]++;
+            else if (x.status === 'SUDAH_REVISI') arr[1]++;
+            else if (x.status === 'REVISI') arr[2]++;
+            else if (x.status === 'DISETUJUI') arr[3]++;
+            else if (x.status === 'SUDAH DIPINDAHBUKUKAN') arr[4]++;
         });
         chartRealisasiInst = new Chart(canvas, {
             type: 'bar',
             data: {
-                labels: ['Menunggu', 'Perlu Revisi', 'Disetujui', 'Selesai PB'],
+                labels: ['Baru', 'Sudah Revisi', 'Perlu Revisi', 'Disetujui', 'Selesai PB'],
                 datasets: [
                     { label: 'SPJ GU', data: gu, backgroundColor: '#4f46e5', borderRadius: 4, barPercentage: 0.72 },
                     { label: 'SPJ LS', data: ls, backgroundColor: '#9333ea', borderRadius: 4, barPercentage: 0.72 }
@@ -626,19 +643,28 @@ function simpanPaguBaru() {
 function bisaBuatSpj() { return sesiAktif.role === 'PPTK' || sesiAktif.role === 'SUPER_ADMIN'; }
 function bisaVerifikasi() { return sesiAktif.role === 'VERIFIKATOR' || sesiAktif.role === 'BENDAHARA' || sesiAktif.role === 'SUPER_ADMIN'; }
 function bisaRekapPencairanLs() { return sesiAktif.role === 'BENDAHARA' || sesiAktif.role === 'SUPER_ADMIN'; }
+function bisaKelolaArsip() { return sesiAktif.role === 'STAFF_KEUANGAN' || sesiAktif.role === 'SUPER_ADMIN'; }
+function bisaLihatArsip() { return ['STAFF_KEUANGAN', 'VERIFIKATOR', 'BENDAHARA', 'PIMPINAN', 'SUPER_ADMIN'].includes(sesiAktif.role); }
 function bisaEditItem(item) {
     if (sesiAktif.role === 'SUPER_ADMIN') return true;
-    return sesiAktif.role === 'PPTK' && String(item.pptk).trim() === String(sesiAktif.namaLengkap).trim() && (item.status === 'BELUM_DIPROSES' || item.status === 'REVISI');
+    return sesiAktif.role === 'PPTK' && String(item.pptk).trim() === String(sesiAktif.namaLengkap).trim() && (item.status === 'BELUM_DIPROSES' || item.status === 'REVISI' || item.status === 'SUDAH_REVISI');
 }
 function setJenisTampilan(jenis) {
+    if (sesiAktif.role === 'STAFF_PPK' && jenis !== 'BAP') jenis = 'BAP';
+    if (sesiAktif.role === 'STAFF_KEUANGAN' && jenis !== 'ARSIP') jenis = 'ARSIP';
     if (jenis === 'REKAP_LS' && !bisaRekapPencairanLs()) {
         showToast('Menu Rekap Pencairan LS khusus untuk role BENDAHARA dan SUPER_ADMIN.', 'warning');
+        return;
+    }
+    if (jenis === 'ARSIP' && !bisaLihatArsip()) {
+        showToast('Menu Arsip SPJ Clear tidak tersedia untuk peran Anda.', 'warning');
         return;
     }
     tutupMobileSidebar();
     const modeBap = (jenis === 'BAP');
     const modeRekapLs = (jenis === 'REKAP_LS');
-    if (!modeBap && !modeRekapLs) {
+    const modeArsip = (jenis === 'ARSIP');
+    if (!modeBap && !modeRekapLs && !modeArsip) {
         filterJenis = jenis;
         filterStatus = 'ALL';
         const selSt = document.getElementById('selectStatusSpj'); if (selSt) selSt.value = 'ALL';
@@ -650,7 +676,8 @@ function setJenisTampilan(jenis) {
         GU:       { aktif: ['bg-indigo-50', 'text-indigo-700', 'border-indigo-100'],   ikon: 'text-indigo-600',  dot: 'bg-indigo-600' },
         LS:       { aktif: ['bg-purple-50', 'text-purple-700', 'border-purple-100'],   ikon: 'text-purple-600',  dot: 'bg-purple-600' },
         BAP:      { aktif: ['bg-blue-50', 'text-blue-700', 'border-blue-100'],         ikon: 'text-blue-600',    dot: 'bg-blue-600' },
-        REKAP_LS: { aktif: ['bg-teal-50', 'text-teal-700', 'border-teal-200'],         ikon: 'text-teal-600',    dot: 'bg-teal-600' }
+        REKAP_LS: { aktif: ['bg-teal-50', 'text-teal-700', 'border-teal-200'],         ikon: 'text-teal-600',    dot: 'bg-teal-600' },
+        ARSIP:    { aktif: ['bg-sky-50', 'text-sky-700', 'border-sky-200'],            ikon: 'text-sky-600',     dot: 'bg-sky-600' }
     };
     const semuaKelasAktif = [
         'bg-emerald-50', 'text-emerald-700', 'border-emerald-100', 'text-sipd-emerald',
@@ -658,9 +685,10 @@ function setJenisTampilan(jenis) {
         'bg-purple-50', 'text-purple-700', 'border-purple-100',
         'bg-blue-50', 'text-blue-700', 'border-blue-100',
         'bg-teal-50', 'text-teal-700', 'border-teal-200',
+        'bg-sky-50', 'text-sky-700', 'border-sky-200',
         'active-menu', 'font-bold', 'justify-between'
     ];
-    const semuaKelasIkon = ['text-emerald-500', 'text-indigo-600', 'text-purple-600', 'text-blue-600', 'text-teal-600'];
+    const semuaKelasIkon = ['text-emerald-500', 'text-indigo-600', 'text-purple-600', 'text-blue-600', 'text-teal-600', 'text-sky-600'];
 
     document.querySelectorAll('.menu-item').forEach(el => {
         el.classList.remove(...semuaKelasAktif);
@@ -689,6 +717,8 @@ function setJenisTampilan(jenis) {
 
     const vRekap = document.getElementById('viewRekapLs');
     if (vRekap) vRekap.classList.toggle('hidden', !modeRekapLs);
+    const vArsip = document.getElementById('viewArsip');
+    if (vArsip) vArsip.classList.toggle('hidden', !modeArsip);
 
     if (modeRekapLs) {
         const vSpj = document.getElementById('viewSpj'); if (vSpj) vSpj.classList.add('hidden');
@@ -697,6 +727,16 @@ function setJenisTampilan(jenis) {
         if (title) title.innerText = 'Rekap Pencairan LS';
         if (sub) sub.innerText = 'Monitoring SPM UM, SPM Termin, potongan pajak, dan nilai bersih kontrak LS disetujui';
         if (typeof REKAP_LS !== 'undefined') REKAP_LS.render();
+        return;
+    }
+
+    if (modeArsip) {
+        const vSpj = document.getElementById('viewSpj'); if (vSpj) vSpj.classList.add('hidden');
+        const vBap = document.getElementById('viewBap'); if (vBap) vBap.classList.add('hidden');
+        const hAksi = document.getElementById('headerAksiSpj'); if (hAksi) hAksi.classList.add('hidden');
+        if (title) title.innerText = 'Arsip SPJ Clear';
+        if (sub) sub.innerText = 'Pengunduhan berkas final dan penandaan ordner untuk SPJ GU (Selesai PB) & LS (Disetujui)';
+        if (typeof ARSIP_SPJ !== 'undefined') ARSIP_SPJ.render();
         return;
     }
 
@@ -853,7 +893,7 @@ function openModal(id) {
 }
 
 function bisaKelolaMasterPenyedia() {
-    return sesiAktif.role === 'SUPER_ADMIN' || sesiAktif.role === 'VERIFIKATOR' || sesiAktif.role === 'BENDAHARA';
+    return ['SUPER_ADMIN', 'STAFF_PPK', 'VERIFIKATOR', 'BENDAHARA'].includes(sesiAktif.role);
 }
 
 function switchTabAdmin(tabName) {
@@ -882,7 +922,7 @@ function infoPasswordAkun(akun) {
     let html = `<span class="px-2 py-0.5 ${f[0]} border rounded text-[9px] font-bold">${f[1]}</span>`;
     if (akun.passwordDefault) html += ` <span class="px-2 py-0.5 bg-red-600 text-white rounded text-[9px] font-bold">Password default</span>`;
     html += `<div class="text-[9px] text-slate-400 mt-0.5">${akun.passwordDiubah ? 'Diubah: ' + escapeHtml(akun.passwordDiubah) + (akun.passwordDiubahOleh ? '<br>oleh ' + escapeHtml(akun.passwordDiubahOleh) : '') : 'Perubahan belum tercatat'}</div>`;
-    if (akun.roleValid === false) html += '<div class="text-[9px] text-red-600 font-bold mt-0.5">ROLE TIDAK VALID — ubah ke salah satu dari 5 role</div>';
+    if (akun.roleValid === false) html += '<div class="text-[9px] text-red-600 font-bold mt-0.5">ROLE TIDAK VALID — ubah ke salah satu dari 7 role</div>';
     return html;
 }
 
@@ -917,7 +957,7 @@ function renderTabelAkunAdmin() {
                 </td>
             </tr>`;
         }
-        const warna = { SUPER_ADMIN: 'bg-amber-50 text-amber-700 border-amber-200', PPTK: 'bg-blue-50 text-blue-700 border-blue-200', VERIFIKATOR: 'bg-emerald-50 text-emerald-700 border-emerald-200', BENDAHARA: 'bg-teal-50 text-teal-700 border-teal-200' }[akun.role] || 'bg-slate-100 text-slate-700 border-slate-200';
+        const warna = { SUPER_ADMIN: 'bg-amber-50 text-amber-700 border-amber-200', PPTK: 'bg-blue-50 text-blue-700 border-blue-200', STAFF_PPK: 'bg-purple-50 text-purple-700 border-purple-200', VERIFIKATOR: 'bg-emerald-50 text-emerald-700 border-emerald-200', BENDAHARA: 'bg-teal-50 text-teal-700 border-teal-200', STAFF_KEUANGAN: 'bg-sky-50 text-sky-700 border-sky-200' }[akun.role] || 'bg-slate-100 text-slate-700 border-slate-200';
         const roleBadge = `<span class="px-2.5 py-1 ${warna} text-[10px] font-bold rounded-md border">${escapeHtml(akun.role)}</span>`;
         const infoPw = infoPasswordAkun(akun);
         const tombolUji = akun.username ? `<button onclick="bukaUjiPassword(${index})" title="Uji kecocokan password" class="px-2 py-1 bg-sky-50 text-sky-700 border border-sky-200 rounded text-[10px] font-bold hover:bg-sky-100 mr-1"><i class="fa-solid fa-key"></i></button>` : '';
@@ -1531,7 +1571,7 @@ function badgeJenisLogHtml(jenis) {
     else if (LOG_RISIKO_SEDANG.includes(jenis)) cls = 'bg-amber-50 text-amber-800 border-amber-200';
     else if (LOG_POSITIF.includes(jenis)) cls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
     else if (jenis.indexOf('BAP') === 0 || jenis === 'REKAP_LS') cls = 'bg-purple-50 text-purple-700 border-purple-200';
-    else if (jenis.indexOf('UPLOAD') === 0 || jenis === 'STATUS') cls = 'bg-blue-50 text-blue-700 border-blue-200';
+    else if (jenis.indexOf('UPLOAD') === 0 || jenis === 'STATUS' || jenis === 'ARSIP_SPJ' || jenis === 'SYNC_DRIVE') cls = 'bg-blue-50 text-blue-700 border-blue-200';
     return `<span class="px-2 py-0.5 border rounded font-mono font-bold text-[9px] whitespace-nowrap ${cls}">${escapeHtml(jenis || '-')}</span>`;
 }
 
@@ -2341,4 +2381,247 @@ const REKAP_LS = (function () {
     }
 
     return { render, resetFilter, bukaModal, hitungModal, resetPajakOtomatis, simpan, exportExcel };
+})();
+
+
+// ============================================================================
+// MODUL ARSIP SPJ CLEAR (Khusus STAFF_KEUANGAN & SUPER_ADMIN; monitoring bagi peran Keuangan/Pimpinan)
+// Menampilkan HANYA SPJ yang sudah CLEAR (GU = SUDAH DIPINDAHBUKUKAN, LS = DISETUJUI),
+// menyediakan tombol unduh langsung berkas final (Slot 1 + Slot 2 + Bukti PB / PDF BAP LS)
+// serta pencatatan Status Arsip & Nomor Ordner / Rak.
+// ============================================================================
+const ARSIP_SPJ = (function () {
+    'use strict';
+
+    const $ = (id) => document.getElementById(id);
+    const isClear = (x) => {
+        if (!x) return false;
+        const isLs = String(x.jenisSurat || 'GU').trim() === 'LS';
+        return x.status === 'SUDAH DIPINDAHBUKUKAN' || (isLs && x.status === 'DISETUJUI');
+    };
+
+    // Deteksi apakah Slot 3 berisi revisi gaya lama / Form 1-kolom (yang tidak ditandai [ARSIP LAMA - ...])
+    function adaRevisiManualDiSlot3(linkRevisi) {
+        const raw = String(linkRevisi || '').trim();
+        if (!raw || raw === '-') return { manual: 0, arsipLama: 0 };
+        let manual = 0, arsipLama = 0;
+        raw.split('\n').map(l => l.trim()).filter(Boolean).forEach(line => {
+            if (/\[ARSIP LAMA/i.test(line)) arsipLama++;
+            else if (/https?:\/\//i.test(line)) manual++;
+        });
+        return { manual, arsipLama };
+    }
+
+    function cariKodeBapUntukSpj(item) {
+        if (String(item.jenisSurat || '').trim() !== 'LS') return '';
+        const list = window.DATABASE_KONTRAK || [];
+        if (item.kodeBap && list.some(k => String(k.kodeSpj) === String(item.kodeBap))) return item.kodeBap;
+        const match = list.find(k => String(k.noKontrak).trim() === String(item.npd).trim() && String(k.tahapBayar).trim() === String(item.tahap).trim());
+        return match ? match.kodeSpj : '';
+    }
+
+    function tombolFileSlotHtml(textUrl, labelSingkat, warnaBtn) {
+        if (!textUrl || textUrl === '-' || textUrl === '') return '';
+        const lines = String(textUrl).split('\n').map(x => x.trim()).filter(Boolean);
+        return lines.map((line, idx) => {
+            let url = line, nama = labelSingkat;
+            if (line.includes('|')) { const p = line.split('|'); url = p[0]; nama = p.slice(1).join('|'); }
+            const lbl = lines.length > 1 ? `${labelSingkat} #${idx + 1}` : labelSingkat;
+            return `<a href="${escapeHtml(amanUrl(url))}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(nama)}" class="inline-flex items-center gap-1 px-2 py-1 ${warnaBtn} border rounded text-[10px] font-bold transition-colors whitespace-nowrap"><i class="fa-solid fa-file-arrow-down text-[9px]"></i>${escapeHtml(lbl)}</a>`;
+        }).join(' ');
+    }
+
+    function getDataClear() {
+        return (spjData || []).filter(isClear);
+    }
+
+    function setFilter(st) {
+        const el = $('filterStatusArsip');
+        if (el) el.value = st || 'ALL';
+        render();
+    }
+
+    function resetFilter() {
+        if ($('cariArsipSpj')) $('cariArsipSpj').value = '';
+        if ($('filterJenisArsip')) $('filterJenisArsip').value = 'ALL';
+        if ($('filterStatusArsip')) $('filterStatusArsip').value = 'ALL';
+        render();
+    }
+
+    function render() {
+        const tbody = $('tabelArsipBody');
+        if (!tbody) return;
+        const thEl = $('arsipJudulTahun'); if (thEl) thEl.textContent = String(CONFIG.TAHUN_ANGGARAN || '2026');
+
+        const semua = getDataClear();
+        let guCnt = 0, lsCnt = 0, belum = 0, sudah = 0, totNom = 0;
+        semua.forEach(x => {
+            if (String(x.jenisSurat || 'GU').trim() === 'LS') lsCnt++; else guCnt++;
+            if (x.statusArsip === 'SUDAH_DIARSIPKAN') sudah++; else belum++;
+            totNom += Number(x.nominal) || 0;
+        });
+        const setT = (id, t) => { const el = $(id); if (el) el.textContent = t; };
+        setT('arsipStatTotal', String(semua.length));
+        setT('arsipStatJenis', `GU: ${guCnt} · LS: ${lsCnt}`);
+        setT('arsipStatBelum', String(belum));
+        setT('arsipStatSudah', String(sudah));
+        setT('arsipStatPersen', semua.length ? `${Math.round((sudah / semua.length) * 100)}% selesai` : '0% selesai');
+        setT('arsipStatNominal', formatRupiah(totNom));
+
+        const q = ($('cariArsipSpj') ? $('cariArsipSpj').value : '').trim().toLowerCase();
+        const fJns = $('filterJenisArsip') ? $('filterJenisArsip').value : 'ALL';
+        const fSt = $('filterStatusArsip') ? $('filterStatusArsip').value : 'ALL';
+        const adaFilter = !!(q || fJns !== 'ALL' || fSt !== 'ALL');
+        const btnReset = $('btnResetFilterArsip');
+        if (btnReset) { btnReset.classList.toggle('hidden', !adaFilter); btnReset.classList.toggle('inline-flex', adaFilter); }
+
+        const tampil = semua.filter(x => {
+            const jns = String(x.jenisSurat || 'GU').trim();
+            if (fJns !== 'ALL' && jns !== fJns) return false;
+            const stA = x.statusArsip === 'SUDAH_DIARSIPKAN' ? 'SUDAH_DIARSIPKAN' : 'BELUM';
+            if (fSt !== 'ALL' && stA !== fSt) return false;
+            if (q) {
+                const hay = `${x.npd} ${x.pptk} ${x.unitKerja} ${x.namaCv} ${x.uraian} ${x.noOrdner} ${x.noPb} ${x.noAntreanLs}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+
+        if (tampil.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center py-10 text-slate-400 font-medium">
+                <div>${adaFilter ? 'Tidak ada data arsip yang cocok dengan filter saat ini.' : 'Belum ada SPJ yang berstatus Clear (GU Selesai PB / LS Disetujui).'}</div>
+                ${adaFilter ? '<button type="button" onclick="ARSIP_SPJ.resetFilter()" class="mt-2.5 px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded text-xs font-bold"><i class="fa-solid fa-rotate-left me-1"></i>Reset Filter</button>' : ''}
+            </td></tr>`;
+            return;
+        }
+
+        const bisaEdit = bisaKelolaArsip();
+        tbody.innerHTML = tampil.map(x => {
+            const jns = String(x.jenisSurat || 'GU').trim();
+            const isLs = jns === 'LS';
+            const jnsBadge = isLs
+                ? '<span class="px-1.5 py-0.5 rounded border font-bold text-[9px] bg-purple-50 text-purple-700 border-purple-200">LS</span>'
+                : '<span class="px-1.5 py-0.5 rounded border font-bold text-[9px] bg-indigo-50 text-indigo-700 border-indigo-200">GU</span>';
+
+            const btnKeu = tombolFileSlotHtml(x.linkKeuangan, isLs ? 'Kwitansi' : 'Dok. Keuangan', 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200');
+            const btnSpj = tombolFileSlotHtml(x.linkSpj, isLs ? 'Berkas LS' : 'Dok. SPJ', 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200');
+            const btnPb = (!isLs && x.buktiPb && String(x.buktiPb).startsWith('http'))
+                ? `<a href="${escapeHtml(amanUrl(x.buktiPb))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-[10px] font-bold whitespace-nowrap"><i class="fa-solid fa-receipt text-[9px]"></i>Bukti PB</a>` : '';
+            const kodeBap = cariKodeBapUntukSpj(x);
+            const btnBap = kodeBap
+                ? `<button type="button" onclick="BAP.preview('${escapeHtml(kodeBap)}')" class="inline-flex items-center gap-1 px-2 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded text-[10px] font-bold whitespace-nowrap"><i class="fa-solid fa-file-pdf text-[9px]"></i>PDF BAP</button>` : '';
+
+            const cekRev = adaRevisiManualDiSlot3(x.linkRevisi);
+            let infoRev = '';
+            if (cekRev.manual > 0) {
+                infoRev = `<div class="mt-1"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 text-[9px] font-bold"><i class="fa-solid fa-triangle-exclamation"></i>Ada ${cekRev.manual} Revisi Form/Lama (Cek Detail)</span></div>`;
+            } else if (cekRev.arsipLama > 0) {
+                infoRev = `<div class="mt-1 text-[9px] text-slate-400"><i class="fa-solid fa-circle-check text-emerald-500 me-1"></i>Berkas di atas sudah versi final (${cekRev.arsipLama} versi lama terpisah)</div>`;
+            }
+
+            const berkasGabung = [btnKeu, btnSpj, btnPb, btnBap].filter(Boolean).join(' ') || '<span class="text-rose-500 italic text-[10px]">Berkas belum dilampirkan</span>';
+
+            const sudahArsip = x.statusArsip === 'SUDAH_DIARSIPKAN';
+            const badgeArsip = sudahArsip
+                ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-[9px]"><i class="fa-solid fa-check me-1"></i>DIARSIPKAN</span>`
+                : `<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[9px]">BELUM ARSIP</span>`;
+            const infoOrdner = x.noOrdner ? `<div class="mt-1 text-[10px] font-mono font-bold text-sky-800">${escapeHtml(x.noOrdner)}</div>` : '';
+            const infoMeta = (sudahArsip && x.tglArsip) ? `<div class="text-[9px] text-slate-400 mt-0.5">${escapeHtml(x.tglArsip)}${x.arsipOleh ? ' · ' + escapeHtml(x.arsipOleh) : ''}</div>` : '';
+
+            const btnTandai = bisaEdit
+                ? `<button type="button" onclick="ARSIP_SPJ.bukaModal('${escapeHtml(x.id)}')" class="px-2.5 py-1.5 ${sudahArsip ? 'bg-slate-600 hover:bg-slate-700' : 'bg-sky-700 hover:bg-sky-800'} text-white rounded text-[10px] font-bold shadow-sm transition-colors whitespace-nowrap"><i class="fa-solid ${sudahArsip ? 'fa-pen' : 'fa-box-archive'} me-1"></i>${sudahArsip ? 'Edit Arsip' : 'Tandai Arsip'}</button>`
+                : '';
+
+            return `<tr class="hover:bg-sky-50/30 transition-colors">
+                <td class="py-3 px-3 align-top whitespace-nowrap text-slate-500">
+                    <div>${formatTanggalIndo(x.createdAt)}</div>
+                    ${!isLs && x.tglPb ? `<div class="text-[9px] font-bold text-blue-600 mt-0.5">PB: ${formatTanggalIndo(x.tglPb)}</div>` : ''}
+                </td>
+                <td class="py-3 px-3 align-top max-w-[190px] whitespace-normal break-words">
+                    <div class="font-bold text-slate-800">${escapeHtml(x.npd || '-')}</div>
+                    <div class="flex flex-wrap gap-1 mt-1">${jnsBadge}${isLs && x.tahap ? `<span class="px-1.5 py-0.5 bg-purple-50 text-purple-700 border border-purple-200 rounded font-bold text-[9px]">${escapeHtml(x.tahap)}</span>` : ''}${!isLs && x.noPb ? `<span class="px-1.5 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded font-mono font-bold text-[9px]">PB: ${escapeHtml(x.noPb)}</span>` : ''}</div>
+                </td>
+                <td class="py-3 px-3 align-top max-w-[240px] whitespace-normal break-words">
+                    <div class="font-bold text-slate-700">${escapeHtml(x.pptk || '-')} <span class="text-[10px] font-normal text-slate-400">(${escapeHtml(x.unitKerja || '-')})</span></div>
+                    ${isLs && x.namaCv ? `<div class="text-[10px] font-bold text-purple-700 mt-0.5">${escapeHtml(x.namaCv)}</div>` : ''}
+                    <div class="text-[10px] text-slate-500 line-clamp-2 mt-0.5" title="${escapeHtml(x.uraian)}">${escapeHtml(x.uraian || '-')}</div>
+                </td>
+                <td class="py-3 px-3 text-right font-mono font-bold text-slate-800 align-top whitespace-nowrap">${formatRupiah(x.nominal)}</td>
+                <td class="py-3 px-3 align-top max-w-[280px] whitespace-normal">
+                    <div class="flex flex-wrap gap-1">${berkasGabung}</div>
+                    ${infoRev}
+                </td>
+                <td class="py-3 px-3 text-center align-top whitespace-nowrap">${badgeArsip}${infoOrdner}${infoMeta}</td>
+                <td class="py-3 px-3 text-center align-top whitespace-nowrap sticky right-0 bg-white/95 border-l border-slate-100 z-10 space-x-1">
+                    ${btnTandai}<button type="button" onclick="bukaModalVerifikasi('${escapeHtml(x.id)}')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded text-[10px] font-bold transition-colors" title="Lihat detail &amp; riwayat versi lama"><i class="fa-solid fa-folder-open"></i></button>
+                </td>
+            </tr>`;
+        }).join('');
+    }
+
+    function bukaModal(id) {
+        if (!bisaKelolaArsip()) { showToast('Hanya STAFF_KEUANGAN atau SUPER_ADMIN yang dapat menandai arsip.', 'warning'); return; }
+        const item = (spjData || []).find(x => String(x.id) === String(id));
+        if (!item) { showToast('Data SPJ tidak ditemukan.', 'error'); return; }
+        $('arsipIdSpj').value = item.id;
+        $('arsipModalSub').textContent = `${item.jenisSurat || 'GU'} · ${item.npd || '-'} (${formatRupiah(item.nominal)})`;
+        $('arsipInfoPihak').textContent = (item.pptk || '-') + (item.namaCv ? ' / ' + item.namaCv : '');
+        $('arsipInfoUraian').textContent = item.uraian || '-';
+        $('arsipStatusInput').value = item.statusArsip === 'SUDAH_DIARSIPKAN' ? 'SUDAH_DIARSIPKAN' : 'SUDAH_DIARSIPKAN';
+        if (item.statusArsip === 'SUDAH_DIARSIPKAN') $('arsipStatusInput').value = 'SUDAH_DIARSIPKAN';
+        $('arsipOrdnerInput').value = item.noOrdner || '';
+        openModal('modalArsipSpj');
+        setTimeout(() => { if ($('arsipOrdnerInput')) $('arsipOrdnerInput').focus(); }, 60);
+    }
+
+    function simpan(ev) {
+        ev.preventDefault();
+        if (!bisaKelolaArsip()) return;
+        const id = $('arsipIdSpj').value;
+        const statusArsip = $('arsipStatusInput').value;
+        const noOrdner = ($('arsipOrdnerInput').value || '').trim();
+        const btn = $('btnSimpanArsipSpj');
+        const asli = btn.innerHTML;
+        btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Menyimpan...';
+
+        apiPost({ action: 'arsip_spj_simpan', id, statusArsip, noOrdner })
+            .then(res => {
+                if (res.status !== 'success') { showToast('Gagal menyimpan status arsip: ' + res.message, 'error'); return; }
+                closeModal('modalArsipSpj');
+                showToast(statusArsip === 'SUDAH_DIARSIPKAN' ? 'SPJ berhasil ditandai sudah diarsipkan.' : 'Status arsip dibatalkan.');
+                tarikDataDariServer(true);
+            })
+            .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); })
+            .finally(() => { btn.disabled = false; btn.innerHTML = asli; });
+    }
+
+    function exportExcel() {
+        const data = getDataClear();
+        if (!data.length) { showToast('Belum ada SPJ Clear untuk diekspor.', 'warning'); return; }
+        const ta = String(CONFIG.TAHUN_ANGGARAN || '2026');
+        const head = ['No', 'Tanggal', 'Jenis', 'No. NPD / Kontrak', 'PPTK', 'Unit Kerja', 'Penyedia / CV', 'Tahap', 'Uraian', 'Nominal (Rp)', 'No. PB', 'Tanggal PB', 'Status Arsip', 'No. Ordner / Rak', 'Tanggal Arsip', 'Petugas Arsip'];
+        const rows = data.map((x, i) => [
+            i + 1, formatTanggalIndo(x.createdAt), x.jenisSurat || 'GU', x.npd || '-', x.pptk || '-', x.unitKerja || '-',
+            x.namaCv || '-', x.tahap || '-', x.uraian || '-', Number(x.nominal) || 0,
+            x.noPb || '-', x.tglPb ? formatTanggalIndo(x.tglPb) : '-',
+            x.statusArsip === 'SUDAH_DIARSIPKAN' ? 'SUDAH DIARSIPKAN' : 'BELUM',
+            x.noOrdner || '-', x.tglArsip || '-', x.arsipOleh || '-'
+        ]);
+        const namaFile = `REKAP_ARSIP_SPJ_${ta}`;
+        if (typeof XLSX !== 'undefined') {
+            const ws = XLSX.utils.aoa_to_sheet([head, ...rows]);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'ARSIP_SPJ_' + ta);
+            XLSX.writeFile(wb, namaFile + '.xlsx');
+            showToast('File Excel ' + namaFile + '.xlsx berhasil diunduh.');
+        } else {
+            const csv = [head, ...rows].map(r => r.map(v => '"' + String(v || '').replace(/"/g, '""') + '"').join(',')).join('\n');
+            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = namaFile + '.csv';
+            document.body.appendChild(a); a.click(); a.remove();
+            showToast('File CSV ' + namaFile + '.csv berhasil diunduh.');
+        }
+    }
+
+    return { render, setFilter, resetFilter, bukaModal, simpan, exportExcel };
 })();

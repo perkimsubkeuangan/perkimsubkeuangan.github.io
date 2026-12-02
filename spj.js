@@ -307,6 +307,8 @@ function getFilteredSpjData() {
     }
     if (filterStatus === 'DISETUJUI_GU') {
         data = data.filter(item => String(item.jenisSurat || 'GU') === 'GU' && item.status === 'DISETUJUI');
+    } else if (filterStatus === 'PERLU_VERIFIKASI') {
+        data = data.filter(item => item.status === 'BELUM_DIPROSES' || item.status === 'SUDAH_REVISI');
     } else if (filterStatus && filterStatus !== 'ALL') {
         data = data.filter(item => String(item.status || '') === filterStatus);
     }
@@ -372,7 +374,7 @@ function hitungUsiaBerkasHari(item) {
 
 function badgeSlaHtml(item, selaluTampil = false) {
     const st = String(item.status || '');
-    if (st !== 'BELUM_DIPROSES' && st !== 'REVISI') return '';
+    if (st !== 'BELUM_DIPROSES' && st !== 'SUDAH_REVISI' && st !== 'REVISI') return '';
     const hari = hitungUsiaBerkasHari(item);
     if (hari > 7) {
         return `<span title="Mengendap ${hari} hari sejak aktivitas terakhir" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-100 text-red-700 border border-red-300 text-[9px] font-bold"><i class="fa-regular fa-clock"></i>${hari} hr</span>`;
@@ -392,12 +394,12 @@ function renderPrioritasDashboard() {
     const kandidat = (spjData || []).filter(item => {
         if (sesiAktif.role === 'PPTK' && filterPemilikSpj === 'MINE' && !isPemilikSpj(item)) return false;
         const jns = String(item.jenisSurat || 'GU').trim();
-        return item.status === 'BELUM_DIPROSES' || item.status === 'REVISI' || (jns === 'GU' && item.status === 'DISETUJUI');
+        return item.status === 'BELUM_DIPROSES' || item.status === 'SUDAH_REVISI' || item.status === 'REVISI' || (jns === 'GU' && item.status === 'DISETUJUI');
     }).map(item => ({ item, hari: hitungUsiaBerkasHari(item) }));
 
     kandidat.sort((a, b) => b.hari - a.hari);
 
-    const lewatSla = kandidat.filter(k => (k.item.status === 'BELUM_DIPROSES' || k.item.status === 'REVISI') && k.hari > 3).length;
+    const lewatSla = kandidat.filter(k => (k.item.status === 'BELUM_DIPROSES' || k.item.status === 'SUDAH_REVISI' || k.item.status === 'REVISI') && k.hari > 3).length;
     const badgeWarn = document.getElementById('badgeSlaWarning');
     if (badgeWarn) {
         if (lewatSla > 0) {
@@ -416,8 +418,8 @@ function renderPrioritasDashboard() {
     wadah.innerHTML = kandidat.slice(0, 5).map(({ item, hari }) => {
         const jns = String(item.jenisSurat || 'GU').trim();
         const jnsCls = jns === 'LS' ? 'bg-purple-100 text-purple-700' : 'bg-indigo-100 text-indigo-700';
-        const stLabel = item.status === 'BELUM_DIPROSES' ? 'Menunggu' : (item.status === 'REVISI' ? 'Revisi' : 'Siap PB');
-        const stCls = item.status === 'REVISI' ? 'text-amber-700' : (item.status === 'DISETUJUI' ? 'text-emerald-700' : 'text-slate-600');
+        const stLabel = item.status === 'BELUM_DIPROSES' ? 'Menunggu' : (item.status === 'SUDAH_REVISI' ? 'Sudah Revisi' : (item.status === 'REVISI' ? 'Perlu Revisi' : 'Siap PB'));
+        const stCls = item.status === 'REVISI' ? 'text-amber-700' : (item.status === 'SUDAH_REVISI' ? 'text-sky-700' : (item.status === 'DISETUJUI' ? 'text-emerald-700' : 'text-slate-600'));
         const sla = badgeSlaHtml(item, true) || `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-semibold">${hari === 0 ? 'Hari ini' : hari + ' hr'}</span>`;
         return `<button type="button" onclick="bukaModalVerifikasi('${escapeHtml(item.id)}')" class="w-full text-left p-2 rounded-lg border border-slate-100 hover:border-slate-300 hover:bg-slate-50 transition-all flex items-center justify-between gap-2">
             <div class="min-w-0 flex-1">
@@ -501,14 +503,14 @@ function renderTabelSpj() {
         if (jns === 'LS') {
             lsTotal++;
             if (st !== 'DITOLAK') lsNominal += nom;
-            if (st === 'BELUM_DIPROSES') lsMenunggu++;
+            if (st === 'BELUM_DIPROSES' || st === 'SUDAH_REVISI') lsMenunggu++;
             else if (st === 'REVISI') lsRevisi++;
             else if (st === 'DISETUJUI' || st === 'SUDAH DIPINDAHBUKUKAN') { lsDisetujui++; lsNominalDisetujui += nom; }
             else if (st === 'DITOLAK') lsDitolak++;
         } else {
             guTotal++;
             if (st !== 'DITOLAK') guNominal += nom;
-            if (st === 'BELUM_DIPROSES') guMenunggu++;
+            if (st === 'BELUM_DIPROSES' || st === 'SUDAH_REVISI') guMenunggu++;
             else if (st === 'REVISI') guRevisi++;
             else if (st === 'DISETUJUI') guSiapPb++;
             else if (st === 'SUDAH DIPINDAHBUKUKAN') guSelesaiPb++;
@@ -584,11 +586,12 @@ function renderTabelSpj() {
                 ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-300 text-[10px] tracking-wide"><i class="fa-solid fa-circle-check me-1"></i>DISETUJUI</span>`
                 : `<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200 text-[10px] tracking-wide">DISETUJUI</span>`;
         }
+        if (item.status === 'SUDAH_REVISI') badge = `<span class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold border border-sky-300 text-[10px] tracking-wide"><i class="fa-solid fa-rotate me-1"></i>SUDAH REVISI</span>`;
         if (item.status === 'REVISI') badge = `<span class="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold border border-amber-200 text-[10px] tracking-wide">REVISI</span>`;
         if (item.status === 'DITOLAK') badge = `<span class="px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 font-bold border border-red-200 text-[10px] tracking-wide">DITOLAK</span>`;
         if (item.status === 'SUDAH DIPINDAHBUKUKAN') badge = `<span class="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold border border-blue-200 text-[10px] tracking-wide">SELESAI PB</span>`;
 
-        const bacaSaja = (sesiAktif.role === 'PPTK' || sesiAktif.role === 'PIMPINAN');
+        const bacaSaja = !bisaVerifikasi();
         const actionBtnText = bacaSaja ? '<i class="fa-solid fa-folder-open"></i> DETAIL' : '<i class="fa-solid fa-clipboard-check"></i> VERIFIKASI';
         const actionBtnColor = bacaSaja
             ? 'bg-slate-700 hover:bg-slate-800'
@@ -647,7 +650,7 @@ function renderTabelSpj() {
 function bolehUnggah(item) {
     if (sesiAktif.role === 'SUPER_ADMIN') return true;   // override: semua pengajuan & status (tercatat di riwayat/LOG)
     const pemilik = sesiAktif.role === 'PPTK' && String(item.pptk).trim() === String(sesiAktif.namaLengkap).trim();
-    return pemilik && (item.status === 'BELUM_DIPROSES' || item.status === 'REVISI');
+    return pemilik && (item.status === 'BELUM_DIPROSES' || item.status === 'REVISI' || item.status === 'SUDAH_REVISI');
 }
 
 function tombolHapusLampiranHtml(idItem, slot, url, namaFile) {
@@ -684,22 +687,29 @@ function jadikanLink(textUrl, idItem, formType, slot, boleh) {
 }
 
 function renderListRevisi(textRaw, idItem, boleh) {
-    if (!textRaw || textRaw === "-" || textRaw === "") return `<span class="text-slate-400 italic text-[11px]">Belum ada lampiran revisi.</span>`;
+    if (!textRaw || textRaw === "-" || textRaw === "") return `<span class="text-slate-400 italic text-[11px]">Belum ada riwayat revisi / versi lama.</span>`;
     let htmlResult = '<div class="space-y-2 mt-2">';
     String(textRaw).split('\n').forEach(line => {
         let trimmed = line.trim(); if (!trimmed) return;
-        const match = trimmed.match(/^(\d+\.)\s*(\[[^\]]+\])\s*(.*)/);
+        const match = trimmed.match(/^(\d+\.)\s*(\[[^\]]+\])\s*(?:(\[ARSIP LAMA[^\]]*\])\s*)?(.*)/i);
         if (match) {
-            const noUtama = match[1]; const tgl = match[2]; const sisaTeks = match[3];
+            const noUtama = match[1]; const tgl = match[2]; const tagArsip = match[3] || ''; const sisaTeks = match[4] || '';
             let url = sisaTeks; let namaFile = "Dokumen_Revisi.pdf";
             if (sisaTeks.includes("|")) { const parts = sisaTeks.split("|"); url = parts[0]; namaFile = parts.slice(1).join("|"); }
             else { const matchId = url.match(/[-\w]{25,}/); if (matchId) namaFile = "Revisi_" + matchId[0].substring(0, 8) + "...pdf"; }
             const btnDel = (boleh && idItem) ? tombolHapusLampiranHtml(idItem, 'revisi', url, namaFile) : '';
+            const badgeArsip = tagArsip
+                ? `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold text-[9px]">${escapeHtml(tagArsip.replace(/^\[|\]$/g, ''))}</span>`
+                : `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[9px]">REVISI FORM/LAMA</span>`;
+            const linkCls = tagArsip
+                ? 'text-slate-600 hover:text-slate-900 underline bg-slate-100 border-slate-200'
+                : 'text-blue-600 hover:text-blue-800 underline font-bold bg-blue-50 border-blue-100';
             htmlResult += `
             <div class="flex items-center gap-1.5 text-[11px] flex-wrap">
                 <span class="font-bold text-slate-700 min-w-[12px]">${escapeHtml(noUtama)}</span>
                 <span class="font-bold text-slate-500">${escapeHtml(tgl)}</span>
-                <a href="${escapeHtml(amanUrl(url))}" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:text-blue-800 underline font-bold bg-blue-50 px-2 py-1.5 rounded inline-flex items-center gap-1 border border-blue-100 max-w-[190px]"><i class="fa-solid fa-file-pdf text-red-500 shrink-0"></i> <span class="truncate">${escapeHtml(namaFile)}</span></a>
+                ${badgeArsip}
+                <a href="${escapeHtml(amanUrl(url))}" target="_blank" rel="noopener noreferrer" class="${linkCls} px-2 py-1 rounded inline-flex items-center gap-1 border max-w-[190px]"><i class="fa-solid fa-file-pdf text-red-500 shrink-0"></i> <span class="truncate">${escapeHtml(namaFile)}</span></a>
                 ${btnDel}
             </div>`;
         } else {
@@ -936,18 +946,29 @@ function bukaModalVerifikasi(id) {
     }
 } else {
         document.getElementById('panelAksiVerifikator').classList.add('hidden'); 
-        // Panel tindakan PPTK: hanya PPTK pemilik. PIMPINAN (hanya lihat) tidak mendapat tombol apa pun.
-        if (sesiAktif.role === 'PPTK' && String(item.pptk).trim() === String(sesiAktif.namaLengkap).trim() && (item.status === 'REVISI' || item.status === 'BELUM_DIPROSES')) {
+        // Panel tindakan PPTK: hanya PPTK pemilik pada status BELUM_DIPROSES, REVISI, atau SUDAH_REVISI.
+        if (sesiAktif.role === 'PPTK' && String(item.pptk).trim() === String(sesiAktif.namaLengkap).trim() && (item.status === 'REVISI' || item.status === 'BELUM_DIPROSES' || item.status === 'SUDAH_REVISI')) {
             document.getElementById('panelPptkRevisi').classList.remove('hidden');
-            if(item.status === 'BELUM_DIPROSES') document.getElementById('teksRevisiPptk').innerText = "Anda masih dapat mengubah data teks atau mengunggah ulang berkas.";
-            if(item.status === 'REVISI') document.getElementById('teksRevisiPptk').innerHTML = "Catatan Verifikator: <br>" + teksCatatan(item.catatanRevisi || "-");
-            const btnRev = document.getElementById('btnUploadRevisi'); btnRev.setAttribute('href', '#'); btnRev.removeAttribute('target'); btnRev.onclick = (ev) => { ev.preventDefault(); pilihBerkas(item.id, 'revisi'); };
+            if (item.status === 'BELUM_DIPROSES') document.getElementById('teksRevisiPptk').innerText = "Anda masih dapat mengubah data teks atau mengganti berkas sebelum diverifikasi.";
+            if (item.status === 'SUDAH_REVISI') document.getElementById('teksRevisiPptk').innerHTML = "<span class='text-sky-700 font-bold'>Status: SUDAH REVISI.</span> Menunggu pemeriksaan ulang Verifikator. Bila masih ada berkas yang perlu diganti, unggah di bawah.";
+            if (item.status === 'REVISI') document.getElementById('teksRevisiPptk').innerHTML = "Catatan Verifikator: <br>" + teksCatatan(item.catatanRevisi || "-");
+            const isLsP = String(item.jenisSurat || 'GU').trim() === 'LS';
+            const lblK = document.getElementById('lblRevKeuangan'), lblS = document.getElementById('lblRevSpj');
+            if (lblK) lblK.textContent = isLsP ? 'Ganti Kwitansi' : 'Ganti Dok. Keuangan';
+            if (lblS) lblS.textContent = isLsP ? 'Ganti Berkas LS' : 'Ganti Dok. SPJ';
+            const btnRK = document.getElementById('btnRevKeuangan'), btnRS = document.getElementById('btnRevSpj');
+            if (btnRK) btnRK.onclick = () => pilihBerkas(item.id, 'revisi_keuangan');
+            if (btnRS) btnRS.onclick = () => pilihBerkas(item.id, 'revisi_spj');
+
+            // Untuk > 10 MB via Google Form, arahkan ke Form 2-kolom (GU/LS) agar auto-swap slot 1 & slot 2 berjalan otomatis!
+            const jenisFormTarget = isLsP ? 'LS' : 'GU';
+            const adaFormTarget = typeof adaFormUploadAktif === 'function' ? adaFormUploadAktif(jenisFormTarget) : true;
             const btnRevForm = document.getElementById('btnUploadRevisiForm');
             const infoRevForm = document.getElementById('infoFormRevisiPptk');
             if (btnRevForm) {
-                if (adaFormRev) {
+                if (adaFormTarget) {
                     btnRevForm.classList.remove('hidden');
-                    btnRevForm.setAttribute('href', urlFormUploadAktif('REVISI', item.id));
+                    btnRevForm.setAttribute('href', urlFormUploadAktif(jenisFormTarget, item.id));
                     if (infoRevForm) infoRevForm.classList.add('hidden');
                 } else {
                     btnRevForm.classList.add('hidden');
@@ -961,6 +982,12 @@ function bukaModalVerifikasi(id) {
             const editBtnPptkHtml = `<button id="btnEditDataPptk" onclick="bukaFormEdit()" class="w-full mt-2 py-2 bg-slate-700 hover:bg-slate-800 text-white rounded font-bold text-xs shadow-sm transition-colors flex items-center justify-center gap-1.5"><i class="fa-solid fa-pen-to-square"></i> EDIT DATA TEKS</button>`;
             document.getElementById('panelPptkRevisi').insertAdjacentHTML('beforeend', editBtnPptkHtml);
         }
+    }
+    const btnSync = document.getElementById('btnSyncDriveSpj');
+    if (btnSync) {
+        const bolehSync = sesiAktif.role === 'SUPER_ADMIN' || sesiAktif.role === 'VERIFIKATOR' || sesiAktif.role === 'BENDAHARA' || sesiAktif.role === 'STAFF_KEUANGAN' || bolehUnggah(item);
+        btnSync.classList.toggle('hidden', !bolehSync);
+        btnSync.classList.toggle('inline-flex', bolehSync);
     }
     openModal('modalVerify');
 }
@@ -1123,16 +1150,35 @@ function pesanFileBesar(daftarNama) {
 }
 
 // onTahap(teks) opsional: dipakai untuk memperbarui animasi proses
-async function unggahSatuFile(idSpj, slot, file, onTahap) {
+async function unggahSatuFile(idSpj, slot, file, onTahap, gantiSlot = true) {
     const ext = (file.name.includes('.') ? file.name.split('.').pop() : '').toLowerCase();
     if (!EKSTENSI_BOLEH.includes(ext)) throw new Error('"' + file.name + '": tipe file tidak diizinkan (PDF, JPG, PNG, DOC, DOCX, XLS, XLSX).');
     if (file.size > MAKS_BYTE_UNGGAH) throw new Error('"' + file.name + '": lebih dari 10 MB. Gunakan Upload via Google Form.');
     if (onTahap) onTahap('Membaca file...');
     const data = await bacaFileBase64(file);
     if (onTahap) onTahap('Mengirim & menyimpan ke Google Drive...');
-    const res = await apiPost({ action: 'upload_berkas', id: idSpj, slot: slot, nama: file.name, data: data });
+    const res = await apiPost({ action: 'upload_berkas', id: idSpj, slot: slot, nama: file.name, data: data, gantiSlot: gantiSlot });
     if (res.status !== 'success') throw new Error('"' + file.name + '": ' + (res.message || 'gagal diunggah.'));
     return res;
+}
+
+function sinkronBerkasDrive() {
+    if (!activeSelectedId) return;
+    const btn = document.getElementById('btnSyncDriveSpj');
+    const asli = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memindai...'; }
+    apiPost({ action: 'sync_drive_berkas', id: activeSelectedId })
+        .then(res => {
+            if (res.status !== 'success') { showToast('Gagal memindai Drive: ' + (res.message || ''), 'error'); return; }
+            if (!res.ditemukan) {
+                showToast(res.message || 'Tidak ditemukan file baru di folder Drive untuk ID SPJ ini.', 'info');
+                return;
+            }
+            showToast(`Ditemukan & ditautkan ${res.ditemukan} file baru dari Google Drive!`, 'success');
+            return tarikDataDariServer(true).then(() => bukaModalVerifikasi(activeSelectedId));
+        })
+        .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi terputus: ' + err.message, 'error'); })
+        .finally(() => { if (btn) { btn.disabled = false; btn.innerHTML = asli; } });
 }
 
 // Dari modal detail: pilih file lalu unggah
@@ -1149,7 +1195,7 @@ function pilihBerkas(idSpj, slot) {
         let ok = 0; const gagal = [];
         for (let i = 0; i < layak.length; i++) {
             ovFile(i + 1, layak.length, layak[i].name);
-            try { await unggahSatuFile(idSpj, slot, layak[i], ovTahap); ok++; }
+            try { await unggahSatuFile(idSpj, slot, layak[i], ovTahap, i === 0); ok++; }
             catch (e) { if (String(e.message) === 'Sesi berakhir') { ovTutup(); return; } gagal.push(e.message); }
         }
         ovTahap('Memperbarui daftar berkas...');
