@@ -924,18 +924,11 @@
                     <div id="detailRiwayatBox" class="flex-1 overflow-y-auto pr-2 min-h-[200px]"></div>
                     
                     <div id="panelPptkRevisi" class="mt-6 pt-4 border-t border-slate-100 hidden">
-                        <div class="bg-slate-50 border border-slate-200 p-4 rounded space-y-2">
-                            <h5 class="text-[11px] font-bold text-slate-700 uppercase mb-1"><i class="fa-solid fa-bell text-amber-500"></i> Tindakan Diperlukan</h5>
-                            <p id="teksRevisiPptk" class="text-[11px] text-slate-600 leading-relaxed mb-2"></p>
-                            <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide pt-1">Upload Dokumen Pengganti Utuh (&le; 10 MB)</div>
-                            <p class="text-[10px] text-slate-500 leading-snug">Pilih bagian yang direvisi. File lama otomatis dipindah ke <b>Riwayat Versi Lama</b> dan status berubah ke <b>SUDAH REVISI</b>.</p>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <button type="button" id="btnRevKeuangan" class="py-2 px-2.5 bg-sipd-navy hover:bg-slate-800 text-white font-bold rounded text-[11px] text-center transition-colors flex items-center justify-center gap-1.5"><i class="fa-solid fa-cloud-arrow-up"></i> <span id="lblRevKeuangan">Ganti Dok. Keuangan</span></button>
-                                <button type="button" id="btnRevSpj" class="py-2 px-2.5 bg-indigo-700 hover:bg-indigo-800 text-white font-bold rounded text-[11px] text-center transition-colors flex items-center justify-center gap-1.5"><i class="fa-solid fa-cloud-arrow-up"></i> <span id="lblRevSpj">Ganti Dok. SPJ</span></button>
-                            </div>
-                            <a id="btnUploadRevisiForm" href="#" target="_blank" rel="noopener noreferrer" class="block w-full py-1.5 bg-white border border-sipd-navy text-sipd-navy hover:bg-slate-50 font-bold rounded text-[11px] text-center transition-colors"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Upload Revisi &gt; 10 MB via Google Form</a>
-                            <p id="infoFormRevisiPptk" class="hidden text-[10px] text-slate-500 leading-relaxed text-center bg-white border border-slate-200 rounded p-2"></p>
-                            <p class="text-[9.5px] text-slate-400 leading-snug">Unggah manual ke Google Drive? Simpan di folder sub kegiatan terkait dengan awalan ID SPJ (mis. <code>SPJ-..._Keuangan_rev.pdf</code>), lalu klik <b>Cek File Drive</b>.</p>
+                        <div class="bg-slate-50 border border-slate-200 p-4 rounded space-y-2.5">
+                            <h5 class="text-[11px] font-bold text-slate-700 uppercase"><i class="fa-solid fa-bell text-amber-500 me-1"></i> Tindakan Diperlukan</h5>
+                            <p id="teksRevisiPptk" class="text-[11px] text-slate-600 leading-relaxed"></p>
+                            <p class="text-[10px] text-slate-500 leading-relaxed bg-white border border-slate-200 rounded p-2"><i class="fa-solid fa-circle-info text-blue-500 me-1"></i>Unggah atau revisi berkas langsung melalui panel <b>Lampiran Berkas Final</b> di sebelah kiri. File lama saat revisi otomatis dipindahkan ke <b>Riwayat Versi Lama</b>. Bila unggah manual ke Google Drive (berawalan ID SPJ), klik <b>Cek File Drive</b>.</p>
+                            <button type="button" id="btnEditDataPptk" onclick="bukaFormEdit()" class="w-full py-2 bg-slate-700 hover:bg-slate-800 text-white rounded font-bold text-xs shadow-sm transition-colors flex items-center justify-center gap-1.5"><i class="fa-solid fa-pen-to-square"></i> EDIT DATA TEKS</button>
                         </div>
                     </div>
                     
@@ -1575,7 +1568,7 @@
 
     <script src="config.js?v=76"></script>
     <script src="app.js?v=80"></script>
-    <script src="spj.js?v=78"></script>
+    <script src="spj.js?v=79"></script>
     <script src="bap.js?v=78"></script>
     
     <script>

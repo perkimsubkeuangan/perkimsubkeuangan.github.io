@@ -662,28 +662,75 @@ function catatanFormBelumAktifHtml() {
     return `<div class="w-full text-[10px] text-slate-500 bg-white border border-slate-200 rounded px-2 py-1 mt-1">Form &gt; 10 MB TA ${escapeHtml(ta)} belum diaktifkan &mdash; kompres/pecah file &le; 10 MB untuk upload langsung.</div>`;
 }
 
-function jadikanLink(textUrl, idItem, formType, slot, boleh) {
+// Aturan tampilan tombol upload/revisi & hapus lampiran per slot pada Modal Detail SPJ:
+// - BELUM_DIPROSES (PPTK): tombol Upload tampil saat slot kosong; hilang saat sudah ada file; ikon hapus tampil.
+// - REVISI / SUDAH_REVISI (PPTK - Opsi A): tombol muncul lagi bertuliskan Revisi (auto-swap); ikon hapus disembunyikan.
+// - DISETUJUI / PB / DITOLAK (PPTK): semua tombol upload & hapus disembunyikan.
+// - SUPER_ADMIN: akses penuh tombol upload/revisi & hapus pada semua status dan semua slot.
+function aturanLampiran(item, adaFile) {
+    const isAdmin   = sesiAktif.role === 'SUPER_ADMIN';
+    const isPemilik = sesiAktif.role === 'PPTK' && isPemilikSpj(item);
+    const st        = String((item && item.status) || '');
+    const isBelum   = st === 'BELUM_DIPROSES';
+    const isRevisi  = st === 'REVISI' || st === 'SUDAH_REVISI';
+
+    const bolehHapusAktif   = isAdmin || (isPemilik && isBelum);
+    const bolehHapusRiwayat = isAdmin;
+
+    let tampilTombol = false;
+    let modeRevisi   = false;
+    if (isAdmin) {
+        tampilTombol = true;
+        modeRevisi   = isRevisi;
+    } else if (isPemilik && isBelum) {
+        tampilTombol = !adaFile;
+        modeRevisi   = false;
+    } else if (isPemilik && isRevisi) {
+        tampilTombol = true;
+        modeRevisi   = true;
+    }
+    return { tampilTombol, modeRevisi, bolehHapusAktif, bolehHapusRiwayat };
+}
+
+function jadikanLink(textUrl, item, slot) {
+    const idItem = item.id;
     const idq = escapeHtml(String(idItem));
+    const formType = String(item.jenisSurat || 'GU').trim() === 'LS' ? 'LS' : 'GU';
+    const adaFile = !!(textUrl && String(textUrl).trim() !== '' && String(textUrl).trim() !== '-');
+    const aturan = aturanLampiran(item, adaFile);
+
+    // Saat mode revisi, kirim slot 'revisi_keuangan' / 'revisi_spj' agar server menjalankan auto-swap ke folder Revisi/
+    const slotTarget    = aturan.modeRevisi ? ('revisi_' + slot) : slot;
+    const labelLangsung = aturan.modeRevisi ? 'Revisi Langsung' : 'Upload Langsung';
+    const labelForm     = aturan.modeRevisi ? 'Revisi via Google Form' : 'Via Google Form';
+    const clsLangsung   = aturan.modeRevisi
+        ? 'bg-amber-600 text-white hover:bg-amber-700'
+        : 'bg-blue-600 text-white hover:bg-blue-700';
+    const clsForm       = aturan.modeRevisi
+        ? 'bg-white text-amber-700 hover:bg-amber-50 border border-amber-300'
+        : 'bg-white text-blue-700 hover:bg-blue-50 border border-blue-300';
+
     const adaForm = typeof adaFormUploadAktif === 'function' ? adaFormUploadAktif(formType) : true;
     const tombolForm = adaForm
-        ? `<a href="${escapeHtml(urlFormUploadAktif(formType, idItem))}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 bg-white text-blue-700 hover:bg-blue-50 border border-blue-300 rounded text-[10px] font-bold"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Via Google Form <span class="font-normal opacity-80">(&gt; 10 MB)</span></a>`
+        ? `<a href="${escapeHtml(urlFormUploadAktif(formType, idItem))}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 ${clsForm} rounded text-[10px] font-bold"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i> ${labelForm} <span class="font-normal opacity-80">(&gt; 10 MB)</span></a>`
         : catatanFormBelumAktifHtml();
     const duaTombol = () => `<div class="flex flex-wrap gap-1.5 mt-2">
-        <button type="button" onclick="pilihBerkas('${idq}','${slot}')" class="px-2.5 py-1.5 bg-blue-600 text-white hover:bg-blue-700 rounded text-[10px] font-bold shadow-sm"><i class="fa-solid fa-cloud-arrow-up me-1"></i> Upload Langsung <span class="font-normal opacity-80">(&le; 10 MB)</span></button>
+        <button type="button" onclick="pilihBerkas('${idq}','${slotTarget}')" class="px-2.5 py-1.5 ${clsLangsung} rounded text-[10px] font-bold shadow-sm"><i class="fa-solid fa-cloud-arrow-up me-1"></i> ${labelLangsung} <span class="font-normal opacity-80">(&le; 10 MB)</span></button>
         ${tombolForm}
     </div>`;
-    if (!textUrl || textUrl === "-" || textUrl === "") {
-        return `<span class="text-slate-400 italic block">Belum dilampirkan</span>` + (boleh ? duaTombol() : '');
+
+    if (!adaFile) {
+        return `<span class="text-slate-400 italic block">Belum dilampirkan</span>` + (aturan.tampilTombol ? duaTombol() : '');
     }
     // Satu sel dapat berisi beberapa berkas (satu per baris): "url|nama"
     const daftar = String(textUrl).split('\n').map(x => x.trim()).filter(Boolean).map(line => {
         let url = line, namaFile = "Dokumen_Lampiran";
         if (line.includes("|")) { const parts = line.split("|"); url = parts[0]; namaFile = parts.slice(1).join("|"); }
         else { const matchId = line.match(/[-\w]{25,}/); if (matchId) namaFile = "File_" + matchId[0].substring(0, 8) + "..."; }
-        const btnDel = boleh ? tombolHapusLampiranHtml(idItem, slot, url, namaFile) : '';
+        const btnDel = aturan.bolehHapusAktif ? tombolHapusLampiranHtml(idItem, slot, url, namaFile) : '';
         return `<div class="flex items-center gap-1.5 mt-1"><a href="${escapeHtml(amanUrl(url))}" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:text-blue-800 underline font-bold bg-blue-50 hover:bg-blue-100 border border-blue-100 px-2 py-1.5 rounded transition-colors inline-flex items-center gap-1.5 max-w-[240px]"><i class="fa-solid fa-file-pdf text-red-500 shrink-0"></i> <span class="truncate">${escapeHtml(namaFile)}</span></a>${btnDel}</div>`;
     }).join('');
-    return daftar + (boleh ? duaTombol() : '');
+    return daftar + (aturan.tampilTombol ? duaTombol() : '');
 }
 
 function renderListRevisi(textRaw, idItem, boleh) {
@@ -797,13 +844,15 @@ function bukaModalVerifikasi(id) {
         boxBerkas.innerHTML = `<div class="text-sm"><span class="font-bold text-slate-700 block mb-1">1. Dok. Keuangan (SPP/SPM/Pajak)</span><div id="linkDokKeuangan"></div></div><div class="text-sm mt-3"><span class="font-bold text-slate-700 block mb-1">2. SPJ Fungsional (Kwitansi/Nota/Absen)</span><div id="linkDokSpj"></div></div>`;
     }
     
-    document.getElementById('linkDokKeuangan').innerHTML = jadikanLink(item.linkKeuangan, item.id, item.jenisSurat, 'keuangan', bolehUnggah(item)); 
-    document.getElementById('linkDokSpj').innerHTML = jadikanLink(item.linkSpj, item.id, item.jenisSurat, 'spj', bolehUnggah(item)); 
+    document.getElementById('linkDokKeuangan').innerHTML = jadikanLink(item.linkKeuangan, item, 'keuangan'); 
+    document.getElementById('linkDokSpj').innerHTML = jadikanLink(item.linkSpj, item, 'spj'); 
+    const isAdminDetail = sesiAktif.role === 'SUPER_ADMIN';
     const adaFormRev = typeof adaFormUploadAktif === 'function' ? adaFormUploadAktif('REVISI') : true;
     const btnFormRevAdmin = adaFormRev
         ? `<a href="${escapeHtml(urlFormUploadAktif('REVISI', item.id))}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 bg-white text-blue-700 hover:bg-blue-50 border border-blue-300 rounded text-[10px] font-bold"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Via Google Form <span class="font-normal opacity-80">(&gt; 10 MB)</span></a>`
         : catatanFormBelumAktifHtml();
-    document.getElementById('linkDokRevisi').innerHTML = renderListRevisi(item.linkRevisi, item.id, bolehUnggah(item)) + (sesiAktif.role === 'SUPER_ADMIN'
+    // Ikon hapus pada 3. Riwayat Versi Lama / Revisi khusus SUPER_ADMIN agar jejak audit tidak terhapus PPTK
+    document.getElementById('linkDokRevisi').innerHTML = renderListRevisi(item.linkRevisi, item.id, isAdminDetail) + (isAdminDetail
         ? `<div class="flex flex-wrap gap-1.5 mt-2"><button type="button" onclick="pilihBerkas('${escapeHtml(String(item.id))}','revisi')" class="px-2.5 py-1.5 bg-blue-600 text-white hover:bg-blue-700 rounded text-[10px] font-bold shadow-sm"><i class="fa-solid fa-cloud-arrow-up me-1"></i> Upload Revisi <span class="font-normal opacity-80">(admin, &le; 10 MB)</span></button>${btnFormRevAdmin}</div>` : '');
 
     const buktiPbBox = document.getElementById('detailBuktiPbBox');
@@ -946,41 +995,20 @@ function bukaModalVerifikasi(id) {
     }
 } else {
         document.getElementById('panelAksiVerifikator').classList.add('hidden'); 
-        // Panel tindakan PPTK: hanya PPTK pemilik pada status BELUM_DIPROSES, REVISI, atau SUDAH_REVISI.
-        if (sesiAktif.role === 'PPTK' && String(item.pptk).trim() === String(sesiAktif.namaLengkap).trim() && (item.status === 'REVISI' || item.status === 'BELUM_DIPROSES' || item.status === 'SUDAH_REVISI')) {
+        // Panel tindakan PPTK (kanan bawah): hanya info status/catatan revisi + tombol EDIT DATA TEKS.
+        // Seluruh tombol upload/revisi berkas dipusatkan di panel Lampiran Berkas Final di sebelah kiri.
+        if (sesiAktif.role === 'PPTK' && isPemilikSpj(item) && (item.status === 'REVISI' || item.status === 'BELUM_DIPROSES' || item.status === 'SUDAH_REVISI')) {
             document.getElementById('panelPptkRevisi').classList.remove('hidden');
-            if (item.status === 'BELUM_DIPROSES') document.getElementById('teksRevisiPptk').innerText = "Anda masih dapat mengubah data teks atau mengganti berkas sebelum diverifikasi.";
-            if (item.status === 'SUDAH_REVISI') document.getElementById('teksRevisiPptk').innerHTML = "<span class='text-sky-700 font-bold'>Status: SUDAH REVISI.</span> Menunggu pemeriksaan ulang Verifikator. Bila masih ada berkas yang perlu diganti, unggah di bawah.";
-            if (item.status === 'REVISI') document.getElementById('teksRevisiPptk').innerHTML = "Catatan Verifikator: <br>" + teksCatatan(item.catatanRevisi || "-");
-            const isLsP = String(item.jenisSurat || 'GU').trim() === 'LS';
-            const lblK = document.getElementById('lblRevKeuangan'), lblS = document.getElementById('lblRevSpj');
-            if (lblK) lblK.textContent = isLsP ? 'Ganti Kwitansi' : 'Ganti Dok. Keuangan';
-            if (lblS) lblS.textContent = isLsP ? 'Ganti Berkas LS' : 'Ganti Dok. SPJ';
-            const btnRK = document.getElementById('btnRevKeuangan'), btnRS = document.getElementById('btnRevSpj');
-            if (btnRK) btnRK.onclick = () => pilihBerkas(item.id, 'revisi_keuangan');
-            if (btnRS) btnRS.onclick = () => pilihBerkas(item.id, 'revisi_spj');
-
-            // Untuk > 10 MB via Google Form, arahkan ke Form 2-kolom (GU/LS) agar auto-swap slot 1 & slot 2 berjalan otomatis!
-            const jenisFormTarget = isLsP ? 'LS' : 'GU';
-            const adaFormTarget = typeof adaFormUploadAktif === 'function' ? adaFormUploadAktif(jenisFormTarget) : true;
-            const btnRevForm = document.getElementById('btnUploadRevisiForm');
-            const infoRevForm = document.getElementById('infoFormRevisiPptk');
-            if (btnRevForm) {
-                if (adaFormTarget) {
-                    btnRevForm.classList.remove('hidden');
-                    btnRevForm.setAttribute('href', urlFormUploadAktif(jenisFormTarget, item.id));
-                    if (infoRevForm) infoRevForm.classList.add('hidden');
-                } else {
-                    btnRevForm.classList.add('hidden');
-                    if (infoRevForm) {
-                        infoRevForm.classList.remove('hidden');
-                        infoRevForm.textContent = `Form > 10 MB TA ${CONFIG.TAHUN_ANGGARAN || ''} belum diaktifkan — kompres/pecah file ≤ 10 MB untuk upload langsung.`;
-                    }
+            const teksEl = document.getElementById('teksRevisiPptk');
+            if (teksEl) {
+                if (item.status === 'BELUM_DIPROSES') {
+                    teksEl.innerText = "Anda masih dapat mengubah data teks atau melengkapi/menghapus berkas di panel sebelah kiri sebelum diverifikasi.";
+                } else if (item.status === 'SUDAH_REVISI') {
+                    teksEl.innerHTML = "<span class='text-sky-700 font-bold'>Status: SUDAH REVISI.</span> Menunggu pemeriksaan ulang Verifikator. Bila masih ada dokumen yang perlu direvisi lagi, gunakan tombol <b>Revisi</b> di panel sebelah kiri.";
+                } else if (item.status === 'REVISI') {
+                    teksEl.innerHTML = "<b class='text-amber-800'>Catatan Verifikator:</b><br>" + teksCatatan(item.catatanRevisi || "-");
                 }
             }
-            let existingEditBtnPptk = document.getElementById('btnEditDataPptk'); if(existingEditBtnPptk) existingEditBtnPptk.remove();
-            const editBtnPptkHtml = `<button id="btnEditDataPptk" onclick="bukaFormEdit()" class="w-full mt-2 py-2 bg-slate-700 hover:bg-slate-800 text-white rounded font-bold text-xs shadow-sm transition-colors flex items-center justify-center gap-1.5"><i class="fa-solid fa-pen-to-square"></i> EDIT DATA TEKS</button>`;
-            document.getElementById('panelPptkRevisi').insertAdjacentHTML('beforeend', editBtnPptkHtml);
         }
     }
     const btnSync = document.getElementById('btnSyncDriveSpj');
