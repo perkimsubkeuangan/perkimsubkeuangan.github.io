@@ -84,7 +84,26 @@ const BAP = (function () {
     // ========================================================================
     let editKode = '';        // KODE_SPJ BAP yang sedang diedit ('' = mode input baru)
     let previewKode = '';     // KODE_SPJ BAP yang sedang dipratinjau
+    let tahapSebelumnya = ''; // melacak perubahan tahap agar dropdown tarik UM tidak mereset saat ganti radio skema
+    let umTerpilihKode = '';  // KODE_SPJ BAP UM / UM JASA yang sedang ditarik pada form input baru
     let siap = false;
+
+    const tahapLanjutanDari = (tahapUm) => tahapUm === 'UM' ? 'I (100)' : (tahapUm === 'UM JASA' ? '100 JASA' : '');
+    const sudahAdaLanjutan = (k) => {
+        const target = tahapLanjutanDari(String((k && k.tahapBayar) || '').trim());
+        if (!target) return false;
+        const noK = String(k.noKontrak || '').trim();
+        return daftar().some(x => String(x.noKontrak || '').trim() === noK && String(x.tahapBayar || '').trim() === target);
+    };
+    const daftarUmTersedia = (tahapTarget) => {
+        const t = KONFIG_TAHAP[tahapTarget];
+        if (!t || !t.pengUmDari) return [];
+        return daftar().filter(x => {
+            if (String(x.tahapBayar || '').trim() !== t.pengUmDari) return false;
+            if (sesiAktif.role === 'PPTK' && String(x.pptk || '').trim() !== String(sesiAktif.namaLengkap || '').trim()) return false;
+            return !daftar().some(y => String(y.noKontrak || '').trim() === String(x.noKontrak || '').trim() && String(y.tahapBayar || '').trim() === tahapTarget);
+        });
+    };
     const OPT_KEG = '<option value="" disabled selected>-- Pilih Kegiatan --</option>';
     const OPT_SUB = '<option value="" disabled selected>-- Pilih Subkegiatan --</option>';
     const CV_BARU = '__BARU__';
@@ -109,6 +128,7 @@ const BAP = (function () {
                 if (aksi === 'preview') preview(kode);
                 else if (aksi === 'edit') mulaiEdit(kode);
                 else if (aksi === 'hapus') hapus(kode, b);
+                else if (aksi === 'buat_lanjutan') buatLanjutanDariUm(kode);
                 else if (aksi === 'ajukan_spj' && typeof bukaFormSpjDariBap === 'function') bukaFormSpjDariBap(kode);
             });
             ['bapNilaiKontrak', 'bapPersen', 'bapAddNilai', 'bapDak', 'bapNoKontrak'].forEach(id => { $(id).addEventListener('input', hitungLive); });
@@ -169,6 +189,10 @@ const BAP = (function () {
             let aksi = KONFIG_TAHAP[k.tahapBayar]
                 ? `<button type="button" data-aksi="preview" data-kode="${kode}" class="${tb} bg-sipd-navy hover:bg-slate-800"><i class="fa-solid fa-print"></i> Preview / Cetak</button>`
                 : `<span class="text-[10px] text-slate-400">Tahap tidak dikenal</span>`;
+            const targetLanjut = tahapLanjutanDari(String(k.tahapBayar || '').trim());
+            if (targetLanjut && bolehInput() && !sudahAdaLanjutan(k)) {
+                aksi += ` <button type="button" data-aksi="buat_lanjutan" data-kode="${kode}" class="${tb} bg-emerald-600 hover:bg-emerald-700" title="Buat BAP ${e(targetLanjut)} dengan menarik data otomatis dari BAP ${e(k.tahapBayar)} ini"><i class="fa-solid fa-forward"></i> Buat ${e(targetLanjut)}</button>`;
+            }
             if (!sudahSpj && bolehAjukan && KONFIG_TAHAP[k.tahapBayar]) {
                 aksi += ` <button type="button" data-aksi="ajukan_spj" data-kode="${kode}" class="${tb} bg-purple-600 hover:bg-purple-700" title="Buat SPJ LS langsung dari BAP ini"><i class="fa-solid fa-paper-plane"></i> Ajukan SPJ</button>`;
             }
@@ -180,12 +204,15 @@ const BAP = (function () {
             const badgeSpj = sudahSpj
                 ? `<div class="mt-1"><span class="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[9px] font-bold inline-flex items-center gap-1"><i class="fa-solid fa-check"></i> Sudah SPJ</span></div>`
                 : '';
+            const labelTahap = (targetLanjut && Number(k.persenBayar) > 0)
+                ? `${e(k.tahapBayar)} <span class="text-[10px] font-mono text-slate-500">(${persenId(k.persenBayar)}%)</span>`
+                : e(k.tahapBayar || '-');
             return `
             <tr class="hover:bg-blue-50/30 border-b border-slate-100">
                 <td class="py-3 px-4 font-bold text-slate-700">${k.kodeBerkas ? `<span class="px-1.5 py-0.5 mr-1.5 bg-teal-50 text-teal-800 border border-teal-200 rounded font-mono text-[10px]">${e(k.kodeBerkas)}</span>` : ''}${e(k.noKontrak || '-')}${badgeMilik}<br><span class="text-[10px] text-slate-400 font-normal">Tgl: ${formatTgl(k.tglKontrak)} &middot; ${e(k.noBap || '-')}</span></td>
                 <td class="py-3 px-4 font-bold text-purple-700">${e(k.pelaksana || '-')}<br><span class="text-[10px] text-slate-500 font-normal block max-w-xs lg:max-w-md xl:max-w-2xl truncate" title="${e(k.uraian)}">${e(k.uraian || '-')}</span></td>
                 <td class="py-3 px-4 font-bold text-slate-800">${rpTeks(k.pembayaranBapIni)}${adaPotongan ? `<br><span class="text-[10px] text-slate-400 font-normal">Bruto ${rpTeks(k.nilaiBayar)} &minus; potongan ${rpTeks(k.jumlahPotongan)}</span>` : ''}</td>
-                <td class="py-3 px-4 font-bold text-blue-600 text-xs">${e(k.tahapBayar || '-')}${badgeSpj}</td>
+                <td class="py-3 px-4 font-bold text-blue-600 text-xs">${labelTahap}${badgeSpj}</td>
                 <td class="py-3 px-4 text-center space-x-1">${aksi}</td>
             </tr>`;
         }).join('');
@@ -202,9 +229,15 @@ const BAP = (function () {
     // ========================================================================
     function resetForm() {
         editKode = '';
+        tahapSebelumnya = '';
+        umTerpilihKode = '';
         $('formBap').reset();
         $('bapTahap').disabled = false;
+        setKunciDariUm(false);
         tampil('bannerEditBap', false);
+        tampil('boxTarikUm', false);
+        tampil('ringkasanUmBox', false);
+        if ($('bapPilihUm')) { $('bapPilihUm').required = false; $('bapPilihUm').value = ''; }
         $('btnSubmitBap').innerHTML = NAMA_TOMBOL_SIMPAN;
         $('judulFormBap').textContent = 'Form Input BAP LS';
         $('subJudulFormBap').textContent = 'Isi data kontrak & pembayaran. Dokumen BAP dibuat dari template Spreadsheet.';
@@ -323,9 +356,176 @@ const BAP = (function () {
         }
     }
 
+    // Kunci / buka kolom kontrak inti yang harus identik dengan BAP UM / UM JASA sumber
+    function setKunciDariUm(terkunci) {
+        ['bapNoKontrak', 'bapTglKontrak', 'bapNilaiKontrak'].forEach(id => {
+            const el = $(id);
+            if (!el) return;
+            el.readOnly = terkunci;
+            el.classList.toggle('bg-slate-100', terkunci);
+        });
+        ['bapPptk', 'bapPilihCv'].forEach(id => {
+            const el = $(id);
+            if (!el) return;
+            el.style.pointerEvents = terkunci ? 'none' : 'auto';
+            el.tabIndex = terkunci ? -1 : 0;
+            el.classList.toggle('bg-slate-100', terkunci);
+        });
+    }
+
+    function isiDropdownUm(tahapTarget) {
+        const sel = $('bapPilihUm');
+        if (!sel) return;
+        const wajib = tahapTarget === 'I (100)';
+        const sumberLabel = wajib ? 'UM' : 'UM JASA';
+        const list = daftarUmTersedia(tahapTarget);
+
+        if ($('lblTarikUm')) $('lblTarikUm').textContent = wajib ? 'Tarik Data dari BAP UM' : 'Tarik Data dari BAP UM JASA (Opsional)';
+        tampil('reqTarikUm', wajib);
+        sel.required = wajib;
+
+        let html = '';
+        if (wajib) {
+            html = list.length
+                ? '<option value="" disabled selected>-- Pilih Kontrak BAP UM --</option>'
+                : '<option value="" disabled selected>-- Belum ada BAP UM yang siap dilanjutkan ke I (100) --</option>';
+        } else {
+            html = '<option value="">-- Input Baru (Tanpa UM JASA) --</option>';
+        }
+        list.forEach(k => {
+            const pct = Number(k.persenBayar) > 0 ? persenId(k.persenBayar) + '%' : '-';
+            const ur = String(k.uraian || '').slice(0, 45);
+            html += `<option value="${e(k.kodeSpj)}">${e(k.noKontrak)} - ${e(k.pelaksana)} (${sumberLabel} ${pct} · ${rpTeks(k.pembayaranBapIni)})${ur ? ' — ' + e(ur) : ''}</option>`;
+        });
+        sel.innerHTML = html;
+
+        if ($('hintTarikUm')) {
+            $('hintTarikUm').innerHTML = wajib
+                ? 'Data PPTK, Program/Kegiatan, Kontrak, Nilai Kontrak, Penyedia, serta Jaminan UM terisi otomatis. Anda cukup melengkapi <b>Tanggal BAP</b>, <b>Skema Retensi / Jaminan Pemeliharaan</b>, dan <b>BAST</b>.'
+                : 'Pilih BAP <b>UM JASA</b> bila kontrak ini sebelumnya mengambil Uang Muka Jasa agar seluruh data &amp; potongan pengembalian UM terisi otomatis. Biarkan <b>Input Baru</b> bila pelunasan 100% tanpa uang muka.';
+        }
+    }
+
+    function pilihUmBerubah() {
+        const sel = $('bapPilihUm');
+        const kode = sel ? sel.value : '';
+        const tahap = $('bapTahap').value;
+        const boxRingkas = $('ringkasanUmBox');
+
+        if (!kode) {
+            const sebelumnyaAda = !!umTerpilihKode;
+            umTerpilihKode = '';
+            setKunciDariUm(false);
+            tampil('ringkasanUmBox', false);
+            tampil('infoKontrak', false);
+            if (sebelumnyaAda) {
+                ['bapNoKontrak', 'bapTglKontrak', 'bapNilaiKontrak', 'bapKodeBerkas', 'bapUraian', 'bapAddNo', 'bapAddTgl', 'bapAddNilai'].forEach(id => {
+                    if ($(id)) $(id).value = '';
+                });
+                $('detAddendum').open = false;
+                isiDropdownProgram();
+                $('bapKegiatan').innerHTML = OPT_KEG;
+                $('bapSubKegiatan').innerHTML = OPT_SUB;
+                isiDropdownCv(false);
+                FIELD_CV.forEach(id => { if ($(id)) $(id).value = ''; });
+                if ($('bapJabatan')) $('bapJabatan').value = 'Direktur';
+                tampil('infoCv', false);
+            }
+            hitungLive();
+            return;
+        }
+
+        const ref = cariKontrak(kode);
+        if (!ref) return;
+        umTerpilihKode = kode;
+
+        if ($('bapPptk') && !editKode && sesiAktif.role !== 'PPTK' && ref.pptk) {
+            setSelectValue($('bapPptk'), ref.pptk);
+        }
+        pilihAnggaran(ref.program, ref.kegiatan, ref.subKegiatan);
+        $('bapUraian').value = ref.uraian || '';
+        $('bapNoKontrak').value = ref.noKontrak || '';
+        $('bapTglKontrak').value = ref.tglKontrak || '';
+        $('bapNilaiKontrak').value = ref.nilaiKontrak || '';
+        if ($('bapKodeBerkas')) $('bapKodeBerkas').value = ref.kodeBerkas || '';
+        if (ref.addNo && ref.addNo !== '-') {
+            $('bapAddNo').value = ref.addNo;
+            $('bapAddTgl').value = ref.addTgl || '';
+            $('bapAddNilai').value = ref.addNilai || '';
+            $('detAddendum').open = true;
+        } else {
+            $('bapAddNo').value = ''; $('bapAddTgl').value = ''; $('bapAddNilai').value = '';
+            $('detAddendum').open = false;
+        }
+        setCvTerpilih(String(ref.pelaksana || '').trim());
+        setKunciDariUm(true);
+        tampil('infoKontrak', false);
+
+        if (boxRingkas) {
+            const pct = Number(ref.persenBayar) > 0 ? persenId(ref.persenBayar) + '%' : '-';
+            const jamInfo = ref.jamPenjamin
+                ? `<div><span class="text-slate-500">Jaminan UM:</span> <b>${e(ref.jamPenjamin)}</b> &middot; No. ${e(ref.jamNo || '-')} &middot; ${rpTeks(ref.jamNilai)} <span class="text-emerald-700 font-semibold">(otomatis terbawa ke PDF)</span></div>`
+                : '';
+            const lanjutIsi = tahap === 'I (100)'
+                ? 'Tanggal BAP, Skema Retensi / Jaminan Pemeliharaan, dan BAST'
+                : 'Tanggal BAP, BAST, dan Keterangan Dokumen Hasil Pekerjaan';
+            boxRingkas.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-slate-100">
+                    <span class="font-bold text-blue-900"><i class="fa-solid fa-circle-check text-emerald-600 me-1"></i>Data ditarik dari ${e(ref.tahapBayar)} (${pct})</span>
+                    <span class="font-mono text-[10px] text-slate-500">${e(ref.noBap || '-')}</span>
+                </div>
+                <div><span class="text-slate-500">UM Dibayarkan (otomatis dipotong):</span> <b class="font-mono text-slate-800">${rpTeks(ref.pembayaranBapIni)}</b> <span class="text-slate-400">dari kontrak ${rpTeks(ref.nilaiKontrakAktif || ref.nilaiKontrak)}</span></div>
+                ${jamInfo}
+                <div class="text-[10px] text-blue-700 pt-0.5"><i class="fa-solid fa-pen me-1"></i>Tinggal lengkapi: <b>${lanjutIsi}</b> (Addendum juga bisa ditambah bila ada).</div>`;
+            tampil('ringkasanUmBox', true);
+        }
+
+        perbaruiPlaceholderPernyataan();
+        hitungLive();
+    }
+
+    // Buka modal form langsung dalam mode I (100) / 100 JASA dengan menarik data dari baris BAP UM / UM JASA
+    function buatLanjutanDariUm(kodeUm) {
+        if (!bolehInput()) { showToast('Peran Anda tidak memiliki hak menambah data BAP.', 'error'); return; }
+        const k = cariKontrak(kodeUm);
+        if (!k) { showToast('Data BAP UM tidak ditemukan. Muat ulang halaman.', 'error'); return; }
+        const target = tahapLanjutanDari(String(k.tahapBayar || '').trim());
+        if (!target) { showToast('BAP ini bukan tahap Uang Muka.', 'warning'); return; }
+        if (sudahAdaLanjutan(k)) { showToast(`BAP tahap ${target} untuk kontrak ini sudah dibuat.`, 'warning'); return; }
+
+        resetForm();
+        $('bapTahap').value = target;
+        aturBagianForm();
+        if ($('bapPilihUm')) {
+            $('bapPilihUm').value = k.kodeSpj;
+            pilihUmBerubah();
+        }
+        openModal('modalFormBap');
+        $('modalFormBap').scrollTop = 0;
+    }
+
     // Bagian formulir yang tampil mengikuti tahap (dan skema jaminan) terpilih
     function aturBagianForm() {
         const tahap = $('bapTahap').value, t = KONFIG_TAHAP[tahap], skema = skemaTerpilih();
+        const tahapBerubah = (tahap !== tahapSebelumnya);
+        tahapSebelumnya = tahap;
+
+        const modeTarikUm = !editKode && (tahap === 'I (100)' || tahap === '100 JASA');
+        tampil('boxTarikUm', modeTarikUm);
+        if (tahapBerubah) {
+            if (modeTarikUm) {
+                setKunciDariUm(false);
+                umTerpilihKode = '';
+                tampil('ringkasanUmBox', false);
+                isiDropdownUm(tahap);
+            } else {
+                setKunciDariUm(false);
+                umTerpilihKode = '';
+                tampil('ringkasanUmBox', false);
+                if ($('bapPilihUm')) { $('bapPilihUm').required = false; $('bapPilihUm').value = ''; }
+            }
+        }
+
         const jamTampil = !!t && (t.jaminan === 'WAJIB' || t.jaminan === 'OPSIONAL' || (t.jaminan === 'SKEMA' && skema === 'JAMINAN'));
         const jamWajib = !!t && (t.jaminan === 'WAJIB' || (t.jaminan === 'SKEMA' && skema === 'JAMINAN'));
         const wajibDokBast = tahap === '100 JASA';
@@ -348,7 +548,6 @@ const BAP = (function () {
         ['bapBastTgl', 'bapBastNo'].forEach(id => { $(id).required = !!(t && t.bast); });
         $('bapPernyataan').required = wajibDokBast;
         $('bapPersen').required = !!(t && t.persenBebas);
-        if (t && t.persenBebas && !v('bapPersen')) $('bapPersen').value = t.persenDef;
         perbaruiPlaceholderPernyataan();
         hitungLive();
     }
@@ -391,23 +590,29 @@ const BAP = (function () {
         if (!c) { panel.innerHTML = ''; return; }
         const { t, hit } = c;
         const pesan = [];
-        if (c.tahap === 'I (100)' && !c.rowUm) pesan.push('BAP tahap <b>UM</b> untuk nomor kontrak ini belum ada. Input BAP UM dulu, atau pilih tahap <b>100</b> bila tanpa uang muka.');
+        if (c.tahap === 'I (100)' && !c.rowUm) pesan.push('Pilih <b>BAP UM</b> pada dropdown di atas terlebih dahulu (atau pilih tahap <b>100</b> bila tanpa uang muka).');
         if (c.tahap === '100' && c.kr.lain.some(x => String(x.tahapBayar).trim() === 'UM')) pesan.push('Kontrak ini sudah mengambil Uang Muka. Gunakan tahap <b>I (100)</b>.');
         if (t.persenBebas && c.kr.earlier.length) pesan.push('Uang muka harus menjadi BAP pertama pada kontrak; kontrak ini sudah memiliki BAP sebelumnya.');
-        if (t.persenBebas && c.persen > 30) pesan.push('Persentase uang muka di atas 30% — pastikan diatur dalam kontrak.');
         if (c.aktif > 0 && c.sebelum + hit.bayarIni + c.sesudah > c.aktif) pesan.push('Total pembayaran kontrak melebihi nilai kontrak.');
-        if (c.aktif > 0 && !(hit.bayarIni > 0)) pesan.push('Pembayaran BAP ini nol atau negatif.');
+        if (c.aktif > 0 && (!t.persenBebas || c.persen > 0) && !(hit.bayarIni > 0)) pesan.push('Pembayaran BAP ini nol atau negatif.');
         if (c.dak > hit.bayarIni) pesan.push('DAK melebihi pembayaran BAP ini.');
         if (editKode && c.kr.later.length) pesan.push('Ada BAP lanjutan pada kontrak ini: pembayaran BAP ini tidak boleh berubah (server akan menolak).');
+
+        const infoPengUm = c.rowUm
+            ? ` <span class="text-blue-700 font-normal">(${Number(c.rowUm.persenBayar) > 0 ? persenId(c.rowUm.persenBayar) + '% · ' : ''}${e(c.rowUm.noBap || '')})</span>`
+            : (c.tahap === 'I (100)' ? ' <span class="text-red-500">(pilih BAP UM dulu)</span>' : ' <span class="text-slate-400">(tanpa UM JASA)</span>');
+        const infoSisaPersen = (c.rowUm && c.aktif > 0 && hit.bayarIni > 0)
+            ? ` <span class="text-blue-700 font-normal">(sisa ${persenId((hit.bayarIni / c.aktif) * 100)}%)</span>`
+            : '';
 
         const baris = (lab, val, tebal, kls) => `<tr class="${kls || ''}"><td class="py-0.5 pr-3 ${tebal ? 'font-bold' : ''}">${lab}</td><td class="py-0.5 text-right font-mono ${tebal ? 'font-bold' : ''}">${val}</td></tr>`;
         let h = `<div class="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-2"><i class="fa-solid fa-calculator me-1"></i>Pratinjau hitungan <span class="font-normal normal-case">(dihitung ulang di server saat disimpan)</span></div>
             <table class="w-full text-xs">
             ${baris(`${persenId(c.persen)}% × Nilai Kontrak Aktif (${rpTeks(c.aktif)})`, rpTeks(hit.bruto), true)}
             ${t.retensi ? baris(`Potongan Retensi 5%${c.skema === 'JAMINAN' ? ' <span class="text-slate-400">(diganti Jaminan Pemeliharaan)</span>' : ''}`, rpTeks(hit.retensi)) : ''}
-            ${t.pengUmDari ? baris(`Pengembalian ${t.pengUmDari}${c.rowUm ? '' : ' <span class="text-red-500">(belum ada)</span>'}`, rpTeks(hit.pengUm)) : ''}
+            ${t.pengUmDari ? baris(`Pengembalian ${t.pengUmDari}${infoPengUm}`, rpTeks(hit.pengUm)) : ''}
             ${baris('Jumlah Potongan', rpTeks(hit.potongan))}
-            ${baris('Pembayaran BAP ini (termasuk PPN / bruto)', rpTeks(hit.bayarIni), true, 'border-t border-slate-300')}
+            ${baris(`Pembayaran BAP ini (termasuk PPN / bruto)${infoSisaPersen}`, rpTeks(hit.bayarIni), true, 'border-t border-slate-300')}
             ${baris('DAK / DAU', `${rpTeks(c.dak)} / ${rpTeks(hit.bayarIni - c.dak)}`)}
             ${baris('DPP (Nilai Fisik) = Pembayaran ÷ 1,11', rpTeks(hit.dpp))}
             ${baris('PPN 11%', rpTeks(hit.ppn))}
@@ -449,6 +654,9 @@ const BAP = (function () {
         if (editKode) { hitungLive(); return; }
         const ref = riw[0];
         const terakhirAdd = riw.filter(x => x.addNo && x.addNo !== '-').pop();
+        if ($('bapPptk') && !editKode && sesiAktif.role !== 'PPTK' && ref.pptk) {
+            setSelectValue($('bapPptk'), ref.pptk);
+        }
         $('bapTglKontrak').value = ref.tglKontrak || '';
         $('bapNilaiKontrak').value = ref.nilaiKontrak || '';
         if ($('bapKodeBerkas') && !v('bapKodeBerkas')) $('bapKodeBerkas').value = ref.kodeBerkas || '';
@@ -475,6 +683,12 @@ const BAP = (function () {
         $('formBap').reset();
         isiDropdownProgram(); $('bapKegiatan').innerHTML = OPT_KEG; $('bapSubKegiatan').innerHTML = OPT_SUB; isiDropdownCv(false);
         editKode = k.kodeSpj;
+        tahapSebelumnya = '';
+        umTerpilihKode = '';
+        setKunciDariUm(false);
+        tampil('boxTarikUm', false);
+        tampil('ringkasanUmBox', false);
+        if ($('bapPilihUm')) { $('bapPilihUm').required = false; $('bapPilihUm').value = ''; }
         isiPicker(false);
         $('bapTahap').value = k.tahapBayar; $('bapTahap').disabled = true;   // tahap tidak dapat diubah saat edit
         const t = KONFIG_TAHAP[k.tahapBayar];
@@ -741,7 +955,7 @@ const BAP = (function () {
 
     return {
         init, setelahLoad, tampilkanTab, renderTabel, resetFilter,
-        bukaForm, tutupForm, aturBagianForm, updateKegiatan, updateSubkegiatan, pilihCvBerubah, generateNomor, simpan,
+        bukaForm, tutupForm, aturBagianForm, pilihUmBerubah, buatLanjutanDariUm, updateKegiatan, updateSubkegiatan, pilihCvBerubah, generateNomor, simpan,
         preview, ulangiPreview, tutupPreview, editDariPreview, unduhPdf, cetakLangsung, mulaiEdit, hapus,
         _uji: { hitungInti }   // dipakai pengujian
     };
