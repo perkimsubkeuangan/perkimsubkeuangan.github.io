@@ -692,6 +692,14 @@ function aturanLampiran(item, adaFile) {
     return { tampilTombol, modeRevisi, bolehHapusAktif, bolehHapusRiwayat };
 }
 
+// Opsi 2 tampilan web: hilangkan awalan ID SPJ (mis. "SPJ-20261205-131757_") agar tombol lampiran
+// tampil ringkas (mis. "Dok_Keuangan_REV1.pdf"). Di Google Drive nama tetap memuat ID SPJ untuk fitur Cek File Drive.
+function namaTampilBerkas(namaFile) {
+    const raw = String(namaFile || 'Dokumen_Lampiran').trim();
+    const ringkas = raw.replace(/^SPJ-\d{8}-\d{6}(?:-\d+)?_/i, '');
+    return ringkas || raw;
+}
+
 function jadikanLink(textUrl, item, slot) {
     const idItem = item.id;
     const idq = escapeHtml(String(idItem));
@@ -727,8 +735,9 @@ function jadikanLink(textUrl, item, slot) {
         let url = line, namaFile = "Dokumen_Lampiran";
         if (line.includes("|")) { const parts = line.split("|"); url = parts[0]; namaFile = parts.slice(1).join("|"); }
         else { const matchId = line.match(/[-\w]{25,}/); if (matchId) namaFile = "File_" + matchId[0].substring(0, 8) + "..."; }
-        const btnDel = aturan.bolehHapusAktif ? tombolHapusLampiranHtml(idItem, slot, url, namaFile) : '';
-        return `<div class="flex items-center gap-1.5 mt-1"><a href="${escapeHtml(amanUrl(url))}" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:text-blue-800 underline font-bold bg-blue-50 hover:bg-blue-100 border border-blue-100 px-2 py-1.5 rounded transition-colors inline-flex items-center gap-1.5 max-w-[240px]"><i class="fa-solid fa-file-pdf text-red-500 shrink-0"></i> <span class="truncate">${escapeHtml(namaFile)}</span></a>${btnDel}</div>`;
+        const namaPendek = namaTampilBerkas(namaFile);
+        const btnDel = aturan.bolehHapusAktif ? tombolHapusLampiranHtml(idItem, slot, url, namaPendek) : '';
+        return `<div class="flex items-center gap-1.5 mt-1"><a href="${escapeHtml(amanUrl(url))}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(namaPendek)}" class="text-blue-600 hover:text-blue-800 underline font-bold bg-blue-50 hover:bg-blue-100 border border-blue-100 px-2 py-1.5 rounded transition-colors inline-flex items-center gap-1.5 max-w-[240px]"><i class="fa-solid fa-file-pdf text-red-500 shrink-0"></i> <span class="truncate">${escapeHtml(namaPendek)}</span></a>${btnDel}</div>`;
     }).join('');
     return daftar + (aturan.tampilTombol ? duaTombol() : '');
 }
@@ -744,7 +753,8 @@ function renderListRevisi(textRaw, idItem, boleh) {
             let url = sisaTeks; let namaFile = "Dokumen_Revisi.pdf";
             if (sisaTeks.includes("|")) { const parts = sisaTeks.split("|"); url = parts[0]; namaFile = parts.slice(1).join("|"); }
             else { const matchId = url.match(/[-\w]{25,}/); if (matchId) namaFile = "Revisi_" + matchId[0].substring(0, 8) + "...pdf"; }
-            const btnDel = (boleh && idItem) ? tombolHapusLampiranHtml(idItem, 'revisi', url, namaFile) : '';
+            const namaPendek = namaTampilBerkas(namaFile);
+            const btnDel = (boleh && idItem) ? tombolHapusLampiranHtml(idItem, 'revisi', url, namaPendek) : '';
             const badgeArsip = tagArsip
                 ? `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 font-bold text-[9px]">${escapeHtml(tagArsip.replace(/^\[|\]$/g, ''))}</span>`
                 : `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[9px]">REVISI FORM/LAMA</span>`;
@@ -756,7 +766,7 @@ function renderListRevisi(textRaw, idItem, boleh) {
                 <span class="font-bold text-slate-700 min-w-[12px]">${escapeHtml(noUtama)}</span>
                 <span class="font-bold text-slate-500">${escapeHtml(tgl)}</span>
                 ${badgeArsip}
-                <a href="${escapeHtml(amanUrl(url))}" target="_blank" rel="noopener noreferrer" class="${linkCls} px-2 py-1 rounded inline-flex items-center gap-1 border max-w-[190px]"><i class="fa-solid fa-file-pdf text-red-500 shrink-0"></i> <span class="truncate">${escapeHtml(namaFile)}</span></a>
+                <a href="${escapeHtml(amanUrl(url))}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(namaPendek)}" class="${linkCls} px-2 py-1 rounded inline-flex items-center gap-1 border max-w-[210px]"><i class="fa-solid fa-file-pdf text-red-500 shrink-0"></i> <span class="truncate">${escapeHtml(namaPendek)}</span></a>
                 ${btnDel}
             </div>`;
         } else {
@@ -890,8 +900,9 @@ function bukaModalVerifikasi(id) {
                 if(blockLines[j].startsWith("LinkRevisiLog:")) {
                     let linkData = blockLines[j].replace("LinkRevisiLog:", "").trim();
                     let urlFile = linkData; let nmFile = "Berkas Revisi";
-                    if(linkData.includes("|")){ let p = linkData.split("|"); urlFile = p[0]; nmFile = p[1]; }
-                    extraLinkHtml += `<div class="mt-1.5"><a href="${amanUrl(urlFile)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-2 py-1 bg-blue-50 border border-blue-100 text-blue-700 hover:bg-blue-100 rounded text-[10px] font-bold transition-colors underline"><i class="fa-solid fa-file-pdf text-red-500"></i> ${nmFile}</a></div>`;
+                    if(linkData.includes("|")){ let p = linkData.split("|"); urlFile = p[0]; nmFile = p.slice(1).join("|"); }
+                    const nmPendek = namaTampilBerkas(nmFile);
+                    extraLinkHtml += `<div class="mt-1.5"><a href="${amanUrl(urlFile)}" target="_blank" rel="noopener noreferrer" title="${nmPendek}" class="inline-flex items-center gap-1.5 px-2 py-1 bg-blue-50 border border-blue-100 text-blue-700 hover:bg-blue-100 rounded text-[10px] font-bold transition-colors underline"><i class="fa-solid fa-file-pdf text-red-500"></i> ${nmPendek}</a></div>`;
                 }
             }
 
