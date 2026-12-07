@@ -565,23 +565,32 @@ const BAP = (function () {
 
     // Kumpulkan angka dari formulir -> hitungan pratinjau (aturan sama dengan server)
     function konteksForm() {
-        const tahap = v('bapTahap'), t = KONFIG_TAHAP[tahap];
-        if (!t) return null;
-        const kr = kerabat(v('bapNoKontrak'));
-        const nilaiKontrak = Math.round(Number(v('bapNilaiKontrak')) || 0);
-        const addNilai = Math.round(Number(v('bapAddNilai')) || 0);
-        const aktif = addNilai > 0 ? addNilai : nilaiKontrak;
-        const persen = t.persenBebas ? (Number(v('bapPersen')) || 0) : 100;
-        const skema = t.retensi ? skemaTerpilih() : '';
-        const bruto = Math.round(aktif * persen / 100);
-        const retensi = (t.retensi && skema === 'RETENSI') ? Math.round(bruto * BAP_CONFIG.retensiPersen) : 0;
-        const rowUm = t.pengUmDari ? kr.earlier.find(x => String(x.tahapBayar).trim() === t.pengUmDari) : null;
-        const pengUm = rowUm ? Math.round(rowUm.pembayaranBapIni) : 0;
-        const sebelum = kr.earlier.reduce((a, x) => a + Math.round(Number(x.pembayaranBapIni) || 0), 0);
-        const sesudah = kr.later.reduce((a, x) => a + Math.round(Number(x.pembayaranBapIni) || 0), 0);
-        const hit = hitungInti({ aktif, bruto, retensi, pengUm, sebelum, tarif: tarifPphTahap(t) });
-        return { tahap, t, kr, aktif, persen, skema, bruto, retensi, rowUm, pengUm, sebelum, sesudah, hit, dak: Math.max(0, Math.round(Number(v('bapDak')) || 0)) };
+    const tahap = v('bapTahap'), t = KONFIG_TAHAP[tahap];
+    if (!t) return null;
+    const kr = kerabat(v('bapNoKontrak'));
+    const nilaiKontrak = Math.round(Number(v('bapNilaiKontrak')) || 0);
+    const addNilai = Math.round(Number(v('bapAddNilai')) || 0);
+    const aktif = addNilai > 0 ? addNilai : nilaiKontrak;
+    const skema = t.retensi ? skemaTerpilih() : '';
+    const rowUm = t.pengUmDari ? kr.earlier.find(x => String(x.tahapBayar).trim() === t.pengUmDari) : null;
+    const umTerbayar = rowUm ? Math.round(rowUm.pembayaranBapIni) : 0;
+
+    let persen, bruto;
+    if (rowUm) {
+        bruto = Math.max(0, aktif - umTerbayar);
+        persen = aktif > 0 ? Math.round((bruto / aktif) * 10000) / 100 : 0;
+    } else {
+        persen = t.persenBebas ? (Number(v('bapPersen')) || 0) : 100;
+        bruto = Math.round(aktif * persen / 100);
     }
+
+    const retensi = (t.retensi && skema === 'RETENSI') ? Math.round(aktif * BAP_CONFIG.retensiPersen) : 0;
+    const pengUm = 0; // Pola Excel REKAP LS 2026: UM sudah diperhitungkan di Sisa % x Nilai Kontrak Aktif
+    const sebelum = kr.earlier.reduce((a, x) => a + Math.round(Number(x.pembayaranBapIni) || 0), 0);
+    const sesudah = kr.later.reduce((a, x) => a + Math.round(Number(x.pembayaranBapIni) || 0), 0);
+    const hit = hitungInti({ aktif, bruto, retensi, pengUm, sebelum, tarif: tarifPphTahap(t) });
+    return { tahap, t, kr, aktif, persen, skema, bruto, retensi, rowUm, umTerbayar, pengUm, sebelum, sesudah, hit, dak: Math.max(0, Math.round(Number(v('bapDak')) || 0)) };
+}
 
     function hitungLive() {
         const panel = $('panelHitung');
