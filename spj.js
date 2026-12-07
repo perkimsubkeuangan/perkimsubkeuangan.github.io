@@ -983,9 +983,10 @@ function bukaModalVerifikasi(id) {
     if(btnSetuju && btnRevisi && btnTolak && btnPb) {
         // SPJ LS berakhir pada DISETUJUI (tanpa tombol PB). SPJ GU lanjut ke PB.
         const isLs = String(item.jenisSurat || 'GU').trim() === 'LS';
+        const showPbBtn = !isLs && (typeof bisaKelolaPb === 'function' ? bisaKelolaPb() : true);
         btnSetuju.style.display = 'flex'; btnRevisi.style.display = 'flex'; btnTolak.style.display = 'flex';
-        btnPb.style.display = isLs ? 'none' : 'flex';
-        document.getElementById('gridTombolAksi').className = isLs ? "grid grid-cols-3 gap-2 mb-2" : "grid grid-cols-4 gap-2 mb-2";
+        btnPb.style.display = showPbBtn ? 'flex' : 'none';
+        document.getElementById('gridTombolAksi').className = showPbBtn ? "grid grid-cols-4 gap-2 mb-2" : "grid grid-cols-3 gap-2 mb-2";
     }
     // Edit teks pengajuan milik PPTK: hanya SUPER_ADMIN (koreksi); VERIFIKATOR tidak boleh
     const btnEditVerif = document.getElementById('btnEditTeksVerif'); if (btnEditVerif) btnEditVerif.style.display = (sesiAktif.role === 'SUPER_ADMIN') ? 'flex' : 'none';
@@ -1072,10 +1073,19 @@ function bukaFormEdit() {
 
 function actionSetujui() { pendingStatusChange = 'DISETUJUI'; prosesUpdateStatusAksi(); }
 function toggleActionForm(type) {
+    if (type === 'SUDAH DIPINDAHBUKUKAN' && typeof PB !== 'undefined') {
+        const item = spjData.find(i => String(i.id) === String(activeSelectedId));
+        if (!item) return;
+        if (item.status !== 'DISETUJUI') {
+            showToast('Hanya SPJ GU berstatus DISETUJUI yang dapat diproses ke Modul Pindahbuku.', 'warning');
+            return;
+        }
+        PB.bukaDariSpj(activeSelectedId);
+        return;
+    }
     pendingStatusChange = type;
     document.getElementById('revisiContainer').classList.add('hidden'); document.getElementById('pindahbukuContainer').classList.add('hidden'); document.getElementById('confirmActionContainer').classList.remove('hidden');
     if(type === 'REVISI' || type === 'DITOLAK') document.getElementById('revisiContainer').classList.remove('hidden');
-    if(type === 'SUDAH DIPINDAHBUKUKAN') document.getElementById('pindahbukuContainer').classList.remove('hidden');
     
     const modalContent = document.getElementById('modalVerify');
     modalContent.scrollTo({ top: modalContent.scrollHeight, behavior: 'smooth' });

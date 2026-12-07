@@ -4,7 +4,8 @@
 //   1. config.js (Pengaturan URL API, Parameter BAP, Form Upload & apiPost)
 //   2. app.js    (Inti Aplikasi, State Global, Auth, Navigasi, Pagu & Super Admin)
 //   3. spj.js    (Modul SPJ GU/LS, Verifikasi, Cetak Antrean, Upload Berkas & Hapus SPJ)
-//   4. bap.js    (Modul BAP LS, Hitung Pratinjau, Riwayat & Preview/Cetak PDF A4)
+//   4. bap.js        (Modul BAP LS, Hitung Pratinjau, Riwayat & Preview/Cetak PDF A4)
+//   5. pindahbuku.js (Modul Pindahbuku, BKU, Kwitansi, Pajak GU & Cetak HTML A4)
 // ========================================================
 
 let spjData = []; let referensiData = {}; 
@@ -344,6 +345,7 @@ function masukSistem() {
     setVis('li-menu-gu', !isStafPpk && !isStafKeu);
     setVis('li-menu-ls', !isStafPpk && !isStafKeu);
     setVis('li-menu-bap', !isStafKeu);
+    setVis('li-menu-pb', bisaLihatPb());
     setVis('li-menu-rekap-ls', bisaRekapPencairanLs());
     setVis('li-menu-arsip', bisaLihatArsip());
     setVis('sec-penatausahaan', bisaBuatSpj());
@@ -360,6 +362,8 @@ function masukSistem() {
             sidebarMasterPenyedia.classList.toggle('hidden', !bolehKelolaCv);
             sidebarMasterPenyedia.classList.toggle('flex', bolehKelolaCv);
         }
+        const btnSbPb = document.getElementById('liSidebarMasterPb');
+        if (btnSbPb) btnSbPb.classList.toggle('hidden', !bisaKelolaPb());
     }
 
     const fSpjP = document.getElementById('filterPemilikSpj');
@@ -424,9 +428,16 @@ function tarikDataDariServer(ringan = false) {
                 window.DATABASE_PENYEDIA = data.penyediaCV || [];
                 if (data.pagu) { CONFIG.PAGU_TAHUNAN = data.pagu.tahunan || 0; CONFIG.PAGU_TW = data.pagu.tw || [0, 0, 0, 0]; }
                 referensiData = data.referensi || {};
+                if (data.pbConfig) window.DATABASE_PB_CONFIG = data.pbConfig;
+                window.DATABASE_PB_PENERIMA = data.pbPenerima || [];
             }
             window.DATABASE_KONTRAK = data.kontrakLS || [];
             window.DATABASE_REKAP_LS = data.rekapPencairanLs || [];
+            window.DATABASE_PB_HEADER = data.pbHeader || [];
+            window.DATABASE_PB_DETAIL = data.pbDetail || [];
+            window.DATABASE_BKU = data.bkuList || [];
+            window.DATABASE_KWT_GU = data.kwtList || [];
+            window.DATABASE_PAJAK_GU = data.pajakGuList || [];
             spjData = (data.spj || []).reverse();
             realisasiPagu = data.realisasi || null;
             if (data.tahunAnggaran) {
@@ -440,6 +451,7 @@ function tarikDataDariServer(ringan = false) {
             if (typeof BAP !== 'undefined') BAP.setelahLoad();
             if (typeof REKAP_LS !== 'undefined') REKAP_LS.render();
             if (typeof ARSIP_SPJ !== 'undefined') ARSIP_SPJ.render();
+            if (typeof PB !== 'undefined') PB.render();
             if (!modeRingan) {
                 const tbAkun = document.getElementById('tabelAkunBody'); if (tbAkun && tbAkun.innerHTML !== '') renderTabelAkunAdmin();
                 const tbPen = document.getElementById('tabelPenyediaBody'); if (tbPen && tbPen.innerHTML !== '') renderTabelPenyediaAdmin();
@@ -643,6 +655,8 @@ function simpanPaguBaru() {
 function bisaBuatSpj() { return sesiAktif.role === 'PPTK' || sesiAktif.role === 'SUPER_ADMIN'; }
 function bisaVerifikasi() { return sesiAktif.role === 'VERIFIKATOR' || sesiAktif.role === 'BENDAHARA' || sesiAktif.role === 'SUPER_ADMIN'; }
 function bisaRekapPencairanLs() { return sesiAktif.role === 'BENDAHARA' || sesiAktif.role === 'SUPER_ADMIN'; }
+function bisaLihatPb() { return ['BENDAHARA', 'SUPER_ADMIN', 'VERIFIKATOR', 'PIMPINAN'].includes(sesiAktif.role); }
+function bisaKelolaPb() { return sesiAktif.role === 'BENDAHARA' || sesiAktif.role === 'SUPER_ADMIN'; }
 function bisaKelolaArsip() { return sesiAktif.role === 'STAFF_KEUANGAN' || sesiAktif.role === 'SUPER_ADMIN'; }
 function bisaLihatArsip() { return ['STAFF_KEUANGAN', 'VERIFIKATOR', 'BENDAHARA', 'PIMPINAN', 'SUPER_ADMIN'].includes(sesiAktif.role); }
 function bisaEditItem(item) {
@@ -660,11 +674,16 @@ function setJenisTampilan(jenis) {
         showToast('Menu Arsip SPJ Clear tidak tersedia untuk peran Anda.', 'warning');
         return;
     }
+    if (jenis === 'PB' && !bisaLihatPb()) {
+        showToast('Menu Modul Pindahbuku & BKU tidak tersedia untuk peran Anda.', 'warning');
+        return;
+    }
     tutupMobileSidebar();
     const modeBap = (jenis === 'BAP');
     const modeRekapLs = (jenis === 'REKAP_LS');
     const modeArsip = (jenis === 'ARSIP');
-    if (!modeBap && !modeRekapLs && !modeArsip) {
+    const modePb = (jenis === 'PB');
+    if (!modeBap && !modeRekapLs && !modeArsip && !modePb) {
         filterJenis = jenis;
         filterStatus = 'ALL';
         const selSt = document.getElementById('selectStatusSpj'); if (selSt) selSt.value = 'ALL';
@@ -677,7 +696,8 @@ function setJenisTampilan(jenis) {
         LS:       { aktif: ['bg-purple-50', 'text-purple-700', 'border-purple-100'],   ikon: 'text-purple-600',  dot: 'bg-purple-600' },
         BAP:      { aktif: ['bg-blue-50', 'text-blue-700', 'border-blue-100'],         ikon: 'text-blue-600',    dot: 'bg-blue-600' },
         REKAP_LS: { aktif: ['bg-teal-50', 'text-teal-700', 'border-teal-200'],         ikon: 'text-teal-600',    dot: 'bg-teal-600' },
-        ARSIP:    { aktif: ['bg-sky-50', 'text-sky-700', 'border-sky-200'],            ikon: 'text-sky-600',     dot: 'bg-sky-600' }
+        ARSIP:    { aktif: ['bg-sky-50', 'text-sky-700', 'border-sky-200'],            ikon: 'text-sky-600',     dot: 'bg-sky-600' },
+        PB:       { aktif: ['bg-cyan-50', 'text-cyan-800', 'border-cyan-200'],          ikon: 'text-cyan-700',    dot: 'bg-cyan-700' }
     };
     const semuaKelasAktif = [
         'bg-emerald-50', 'text-emerald-700', 'border-emerald-100', 'text-sipd-emerald',
@@ -686,9 +706,10 @@ function setJenisTampilan(jenis) {
         'bg-blue-50', 'text-blue-700', 'border-blue-100',
         'bg-teal-50', 'text-teal-700', 'border-teal-200',
         'bg-sky-50', 'text-sky-700', 'border-sky-200',
+        'bg-cyan-50', 'text-cyan-800', 'border-cyan-200',
         'active-menu', 'font-bold', 'justify-between'
     ];
-    const semuaKelasIkon = ['text-emerald-500', 'text-indigo-600', 'text-purple-600', 'text-blue-600', 'text-teal-600', 'text-sky-600'];
+    const semuaKelasIkon = ['text-emerald-500', 'text-indigo-600', 'text-purple-600', 'text-blue-600', 'text-teal-600', 'text-sky-600', 'text-cyan-700'];
 
     document.querySelectorAll('.menu-item').forEach(el => {
         el.classList.remove(...semuaKelasAktif);
@@ -719,6 +740,8 @@ function setJenisTampilan(jenis) {
     if (vRekap) vRekap.classList.toggle('hidden', !modeRekapLs);
     const vArsip = document.getElementById('viewArsip');
     if (vArsip) vArsip.classList.toggle('hidden', !modeArsip);
+    const vPb = document.getElementById('viewPb');
+    if (vPb) vPb.classList.toggle('hidden', !modePb);
 
     if (modeRekapLs) {
         const vSpj = document.getElementById('viewSpj'); if (vSpj) vSpj.classList.add('hidden');
@@ -737,6 +760,16 @@ function setJenisTampilan(jenis) {
         if (title) title.innerText = 'Arsip SPJ Clear';
         if (sub) sub.innerText = 'Pengunduhan berkas final dan penandaan ordner untuk SPJ GU (Selesai PB) & LS (Disetujui)';
         if (typeof ARSIP_SPJ !== 'undefined') ARSIP_SPJ.render();
+        return;
+    }
+
+    if (modePb) {
+        const vSpj = document.getElementById('viewSpj'); if (vSpj) vSpj.classList.add('hidden');
+        const vBap = document.getElementById('viewBap'); if (vBap) vBap.classList.add('hidden');
+        const hAksi = document.getElementById('headerAksiSpj'); if (hAksi) hAksi.classList.add('hidden');
+        if (title) title.innerText = 'Modul Pindahbuku & BKU';
+        if (sub) sub.innerText = 'Surat Pemindahbukuan Dana, Lembar Verifikasi, BKU, Rekap Kwitansi & Pajak GU';
+        if (typeof PB !== 'undefined') PB.render();
         return;
     }
 
@@ -898,7 +931,9 @@ function bisaKelolaMasterPenyedia() {
 
 function switchTabAdmin(tabName) {
     const isAdmin = sesiAktif.role === 'SUPER_ADMIN';
-    if (!isAdmin && tabName !== 'penyedia') tabName = 'penyedia';
+    const isPbMgr = bisaKelolaPb();
+    const allowedNonAdmin = isPbMgr ? ['penyedia', 'pb_config', 'pb_penerima'] : ['penyedia'];
+    if (!isAdmin && !allowedNonAdmin.includes(tabName)) tabName = 'penyedia';
     document.querySelectorAll('.admin-tab-content').forEach(el => { el.classList.add('hidden'); el.classList.remove('flex'); });
     document.querySelectorAll('.admin-tab-btn').forEach(el => {
         el.classList.remove('bg-sipd-navy', 'text-white', 'font-bold');
@@ -913,6 +948,8 @@ function switchTabAdmin(tabName) {
     if (tabName === 'penyedia') renderTabelPenyediaAdmin();
     else if (tabName === 'referensi') renderTabelReferensiAdmin();
     else if (tabName === 'log') muatLogSistemAdmin();
+    else if (tabName === 'pb_config' && typeof PB !== 'undefined') PB.isiFormConfigPb();
+    else if (tabName === 'pb_penerima' && typeof PB !== 'undefined') PB.renderMasterPenerima();
 }
 
 function infoPasswordAkun(akun) {
@@ -1118,18 +1155,22 @@ function bukaModalSuperAdmin(tabAwal) {
     const profileDd = document.getElementById('profileDropdown');
     if (profileDd) profileDd.classList.add('hidden');
 
-    // Sembunyikan tab khusus SUPER_ADMIN bila dibuka oleh VERIFIKATOR / BENDAHARA
+    // Sembunyikan tab khusus SUPER_ADMIN & tab khusus PB (BENDAHARA + SUPER_ADMIN)
+    const isPbMgr = bisaKelolaPb();
     document.querySelectorAll('.admin-only-tab').forEach(el => el.classList.toggle('hidden', !isAdmin));
+    document.querySelectorAll('.pb-mgr-tab').forEach(el => el.classList.toggle('hidden', !isPbMgr));
     const jdl = document.getElementById('judulModalMaster');
     if (jdl) {
         jdl.innerHTML = isAdmin
             ? '<i class="fa-solid fa-gears text-amber-500"></i> Pengaturan Master'
-            : '<i class="fa-solid fa-building text-purple-600"></i> Master Penyedia';
+            : (isPbMgr ? '<i class="fa-solid fa-gears text-cyan-700"></i> Master Penyedia &amp; PB' : '<i class="fa-solid fa-building text-purple-600"></i> Master Penyedia');
     }
     if (isAdmin) renderTabelAkunAdmin();
     renderTabelPenyediaAdmin();
     if (isAdmin) renderTabelReferensiAdmin();
-    switchTabAdmin(isAdmin ? (tabAwal || 'pptk') : 'penyedia');
+    if (isPbMgr && typeof PB !== 'undefined') { PB.isiFormConfigPb(); PB.renderMasterPenerima(); }
+    const defTab = isAdmin ? (tabAwal || 'pptk') : (tabAwal || 'penyedia');
+    switchTabAdmin(defTab);
     openModal('modalSuperAdmin');
 }
 
