@@ -619,7 +619,7 @@ const BAP = (function () {
             <table class="w-full text-xs">
             ${baris(`${persenId(c.persen)}% × Nilai Kontrak Aktif (${rpTeks(c.aktif)})`, rpTeks(hit.bruto), true)}
             ${t.retensi ? baris(`Potongan Retensi 5%${c.skema === 'JAMINAN' ? ' <span class="text-slate-400">(diganti Jaminan Pemeliharaan)</span>' : ''}`, rpTeks(hit.retensi)) : ''}
-            ${t.pengUmDari ? baris(`Pengembalian ${t.pengUmDari}${infoPengUm}`, rpTeks(hit.pengUm)) : ''}
+            ${t.pengUmDari ? baris(`Pengembalian ${t.pengUmDari}${c.rowUm ? ` <span class="text-slate-400">(sudah dikurangi pada sisa ${persenId(c.persen)}%, UM cair ${rpTeks(c.umTerbayar)})</span>` : ' <span class="text-red-500">(belum ada)</span>'}`, rpTeks(hit.pengUm)) : ''}
             ${baris('Jumlah Potongan', rpTeks(hit.potongan))}
             ${baris(`Pembayaran BAP ini (termasuk PPN / bruto)${infoSisaPersen}`, rpTeks(hit.bayarIni), true, 'border-t border-slate-300')}
             ${baris('DAK / DAU', `${rpTeks(c.dak)} / ${rpTeks(hit.bayarIni - c.dak)}`)}
@@ -637,7 +637,7 @@ const BAP = (function () {
         const jn = $('bapJamNilai');
         const perluJam = t.jaminan === 'WAJIB' || (t.jaminan === 'SKEMA' && c.skema === 'JAMINAN');
         if (jn && perluJam && (!jn.value || jn.dataset.otomatis === '1')) {
-            const saran = t.jaminan === 'SKEMA' ? Math.round(hit.bruto * BAP_CONFIG.retensiPersen) : hit.bruto;
+            const saran = t.jaminan === 'SKEMA' ? Math.round(c.aktif * BAP_CONFIG.retensiPersen) : hit.bruto;
             if (saran > 0) { jn.value = saran; jn.dataset.otomatis = '1'; }
         }
     }
