@@ -346,68 +346,284 @@ const PANDUAN = (function () {
 
     const FLOWS = {
         GU: {
-            judul: 'Alur Kerja SPJ GU (Ganti Uang)',
+            judul: 'Bagan Alur SPJ GU (Ganti Uang)',
+            sub: 'Alur lengkap dari pengajuan NPD oleh PPTK, siklus verifikasi/revisi, pencairan PB Bank Jatim, hingga arsip ordner.',
             warna: 'indigo',
-            steps: [
+            viewBox: '0 0 980 430',
+            nodes: [
                 {
-                    no: 1, label: 'Pengajuan SPJ GU', role: 'PPTK', status: 'BELUM_DIPROSES', modulId: 'spj_gu',
-                    ringkas: 'PPTK mengisi form SPJ GU berbasis Nomor NPD dan mengunggah Slot 1 (Dok. Keuangan) + Slot 2 (Dok. SPJ).',
-                    detail: ['File ≤ 10 MB diunggah langsung di aplikasi; file > 10 MB via Google Form (otomatis masuk folder GU/.../[No. NPD]/).', 'Bulan pada Nomor NPD menentukan alokasi realisasi Triwulan pada Dashboard.']
+                    id: 'gu_1', no: 1, x: 20, y: 125, w: 170, h: 96, tipe: 'proses',
+                    label: '1. Pengajuan SPJ GU', sub: 'Input No. NPD & Upload Slot 1–2',
+                    role: 'PPTK', roleBg: '#2563eb', status: 'BELUM_DIPROSES', modulId: 'spj_gu',
+                    ringkas: 'PPTK mengisi formulir SPJ GU berbasis Nomor NPD dan mengunggah Slot 1 (Dok. Keuangan) serta Slot 2 (Dok. SPJ).',
+                    detail: [
+                        'File ≤ 10 MB diunggah langsung di aplikasi; file > 10 MB lewat Google Form (otomatis masuk folder GU/.../[No. NPD]/).',
+                        'Bulan pada Nomor NPD (mis. .../4/2026) menjadi dasar perhitungan realisasi Triwulan pada Dashboard.'
+                    ]
                 },
                 {
-                    no: 2, label: 'Verifikasi Berkas', role: 'VERIFIKATOR / BENDAHARA', status: 'REVISI ↔ SUDAH_REVISI → DISETUJUI', modulId: 'verifikasi',
-                    ringkas: 'Verifikator memeriksa berkas final dan memilih SETUJUI, REVISI (berkas dikembalikan + email PPTK), atau TOLAK.',
-                    detail: ['Jika REVISI, PPTK mengunggah berkas perbaikan di panel kiri — file lama otomatis pindah ke folder Revisi/ (auto-swap) dan status menjadi SUDAH_REVISI.', 'Jika SETUJUI, SPJ GU otomatis muncul di Antrean Siap PB pada Modul Pindahbuku.']
+                    id: 'gu_2', no: 2, x: 245, y: 113, w: 150, h: 120, tipe: 'keputusan',
+                    label: '2. Verifikasi Berkas', sub: 'Cek Kelengkapan & Nominal',
+                    role: 'VERIFIKATOR / BENDAHARA', roleBg: '#059669', status: 'SETUJUI / REVISI / TOLAK', modulId: 'verifikasi',
+                    ringkas: 'Verifikator atau Bendahara memeriksa berkas final pada panel Lampiran Berkas Final dan memilih keputusan.',
+                    detail: [
+                        'Klik SETUJUI bila berkas lengkap → otomatis masuk ke Antrean Siap PB pada Modul Pindahbuku.',
+                        'Klik REVISI bila ada kekurangan → ketik catatan perbaikan, sistem mengirim email otomatis ke PPTK.',
+                        'Klik TOLAK bila pengajuan dibatalkan → status DITOLAK dan nominal tidak mengurangi pagu.'
+                    ]
                 },
                 {
-                    no: 3, label: 'Draft & Cetak Surat PB', role: 'BENDAHARA', status: 'MENUNGGU_BUKTI_BANK', modulId: 'pindahbuku',
-                    ringkas: 'Bendahara menarik data SPJ GU, mengisi rincian multi-penerima & potongan pajak/bank, lalu mencetak Surat PB & Lembar Verifikasi (A4).',
-                    detail: ['Status SPJ GU di tahap ini masih DISETUJUI (belum berubah sampai bukti sah bank diunggah).', 'Surat dicetak, ditandatangani PA & Bendahara, lalu diajukan ke Bank Jatim untuk validasi & stempel.']
+                    id: 'gu_rev', no: '2B', x: 230, y: 10, w: 180, h: 74, tipe: 'revisi',
+                    label: 'Perbaikan Revisi (Auto-Swap)', sub: 'Upload Baru → Lama ke Revisi/',
+                    role: 'PPTK', roleBg: '#d97706', status: 'REVISI → SUDAH_REVISI', modulId: 'spj_gu',
+                    ringkas: 'PPTK mengunggah berkas perbaikan langsung pada slot terkait di kotak Lampiran Berkas Final.',
+                    detail: [
+                        'File lama otomatis dipindahkan sistem ke folder Revisi/ (bagian 3. Riwayat Versi Lama), sehingga file baru langsung menjadi berkas final.',
+                        'Status otomatis berubah menjadi SUDAH_REVISI dan kembali diperiksa oleh Verifikator.'
+                    ]
                 },
                 {
-                    no: 4, label: 'Upload Bukti PB Sah', role: 'BENDAHARA', status: 'SUDAH DIPINDAHBUKUKAN', modulId: 'pindahbuku',
+                    id: 'gu_tolak', no: '×', x: 245, y: 295, w: 150, h: 66, tipe: 'tolak',
+                    label: 'Pengajuan Ditolak', sub: 'Selesai (Tidak Kurangi Pagu)',
+                    role: 'VERIFIKATOR', roleBg: '#dc2626', status: 'DITOLAK', modulId: 'verifikasi',
+                    ringkas: 'Pengajuan dihentikan dengan catatan penolakan dan tidak dihitung dalam realisasi penyerapan pagu.',
+                    detail: [
+                        'Riwayat alasan penolakan tetap tersimpan pada log SPJ untuk keperluan audit.'
+                    ]
+                },
+                {
+                    id: 'gu_3', no: 3, x: 455, y: 125, w: 165, h: 96, tipe: 'proses',
+                    label: '3. Draft & Cetak PB', sub: 'Surat PB & Lembar Verif (A4)',
+                    role: 'BENDAHARA', roleBg: '#0e7490', status: 'MENUNGGU_BUKTI_BANK', modulId: 'pindahbuku',
+                    ringkas: 'Bendahara menarik data SPJ GU, mengisi rincian multi-penerima & potongan pajak/bank, lalu mencetak Surat PB & Lembar Verifikasi.',
+                    detail: [
+                        'Status SPJ GU di tahap ini masih DISETUJUI (belum berubah sampai bukti sah bank diunggah).',
+                        'Surat dicetak A4, ditandatangani PA & Bendahara, lalu dibawa ke Bank Jatim untuk validasi & stempel.'
+                    ]
+                },
+                {
+                    id: 'gu_4', no: 4, x: 675, y: 125, w: 165, h: 96, tipe: 'final',
+                    label: '4. Upload Bukti PB Sah', sub: 'Gerbang 4 Otomatisasi',
+                    role: 'BENDAHARA', roleBg: '#0e7490', status: 'SUDAH DIPINDAHBUKUKAN', modulId: 'pindahbuku',
                     ringkas: 'Bendahara mengunggah scan Surat PB bertanda tangan & stempel Bank Jatim sebagai gerbang finalisasi.',
-                    detail: ['Otomatis mengubah SPJ GU menjadi SUDAH DIPINDAHBUKUKAN + kirim email & link bukti ke PPTK.', 'Otomatis mencatat pengeluaran ke BKU, membentuk nomor Rekap Kwitansi GU, dan memasukkan potongan pajak ke Rekap Pajak GU.']
+                    detail: [
+                        '1) Status SPJ GU otomatis menjadi SUDAH DIPINDAHBUKUKAN + kirim email & link bukti ke PPTK.',
+                        '2) Tercatat otomatis ke Buku Kas Umum (BKU), Rekap Kwitansi GU, dan Rekap Pajak GU (bila ada potongan pajak).'
+                    ]
                 },
                 {
-                    no: 5, label: 'Pengarsipan Final', role: 'STAFF_KEUANGAN', status: 'SUDAH_DIARSIPKAN', modulId: 'arsip',
-                    ringkas: 'Staff Keuangan mengunduh Dok. Keuangan, Dok. SPJ, dan Bukti PB final di menu Arsip SPJ Clear lalu mencatat No. Ordner/Rak.',
-                    detail: ['Hanya berkas final yang tampil agar tidak tertukar dengan berkas revisi lama.', 'Daftar ordner dapat diekspor ke Excel sebagai rekap arsip fisik.']
+                    id: 'gu_5', no: 5, x: 790, y: 295, w: 170, h: 86, tipe: 'arsip',
+                    label: '5. Pengarsipan Final', sub: 'Unduh Final & Catat Ordner',
+                    role: 'STAFF_KEUANGAN', roleBg: '#0284c7', status: 'SUDAH_DIARSIPKAN', modulId: 'arsip',
+                    ringkas: 'Staff Keuangan mengunduh berkas versi final (Dok. Keuangan, Dok. SPJ, Bukti PB) dan mencatat nomor ordner/rak fisik.',
+                    detail: [
+                        'Berkas revisi lama otomatis terpisah sehingga petugas arsip tidak keliru mengunduh dokumen lama.',
+                        'Rekap daftar ordner dapat diekspor ke Excel (.xlsx).'
+                    ]
                 }
+            ],
+            arrows: [
+                { d: 'M 190 173 L 241 173', color: '#475569' },
+                { d: 'M 300 118 L 300 88', color: '#d97706', label: 'Revisi', lx: 262, ly: 105 },
+                { d: 'M 340 84 L 340 114', color: '#0284c7', label: 'Sudah Revisi', lx: 346, ly: 105 },
+                { d: 'M 320 233 L 320 291', color: '#dc2626', label: 'Tolak', lx: 326, ly: 266 },
+                { d: 'M 395 173 L 451 173', color: '#059669', label: 'Setujui', lx: 405, ly: 164 },
+                { d: 'M 620 173 L 671 173', color: '#0e7490', label: 'Cetak & TTD', lx: 623, ly: 164 },
+                { d: 'M 758 221 L 758 262 L 875 262 L 875 291', color: '#0284c7', label: 'Clear / Cair', lx: 778, ly: 254 }
             ]
         },
         LS: {
-            judul: 'Alur Kerja SPJ LS (Langsung)',
+            judul: 'Bagan Alur SPJ LS (Langsung) & BAP LS',
+            sub: 'Terintegrasi mulai dari pembuatan BAP LS oleh Staff PPK, pengajuan SPJ LS oleh PPTK, verifikasi, hingga Rekap SPM & Arsip.',
             warna: 'purple',
-            steps: [
+            viewBox: '0 0 980 430',
+            nodes: [
                 {
-                    no: 1, label: 'Buat BAP LS & PDF A4', role: 'STAFF_PPK', status: 'Tercatat di DB_KONTRAK_LS', modulId: 'bap_ls',
-                    ringkas: 'Staff PPK menginput BAP LS (UM, I (100), 100, UM JASA, atau 100 JASA) dan mencetak dokumen PDF A4 (2 halaman).',
-                    detail: ['Server otomatis menghitung Bruto, Retensi 5% / Jaminan, Pembayaran BAP Ini, DPP, PPN 11%, PPh 4(2) / PPh 23, dan Bersih Transfer.', 'Untuk tahap I (100) & 100 JASA pasca-UM, cukup tarik data dari BAP UM agar nilai sisa & data kontrak otomatis terisi.']
+                    id: 'ls_1', no: 1, x: 20, y: 125, w: 165, h: 96, tipe: 'proses',
+                    label: '1. Buat BAP LS & PDF', sub: 'UM / I(100) / 100 / Jasa',
+                    role: 'STAFF_PPK', roleBg: '#7c3aed', status: 'DB_KONTRAK_LS', modulId: 'bap_ls',
+                    ringkas: 'Staff PPK menginput BAP LS dan mencetak dokumen PDF A4 (2 halaman) langsung dari template Spreadsheet.',
+                    detail: [
+                        'Server otomatis menghitung Bruto, Retensi 5% / Jaminan, Pembayaran BAP Ini, DPP, PPN 11%, PPh 4(2) / PPh 23, dan Bersih Transfer.',
+                        'Tahap I (100) & 100 JASA pasca-UM cukup tarik data dari BAP UM agar sisa kontrak terisi otomatis.'
+                    ]
                 },
                 {
-                    no: 2, label: 'Pengajuan SPJ LS', role: 'PPTK', status: 'BELUM_DIPROSES', modulId: 'spj_ls',
-                    ringkas: 'PPTK menarik data dari BAP LS (1 BAP = 1 SPJ LS) dan mengunggah Slot 1 (Kwitansi) + Slot 2 (Berkas LS).',
-                    detail: ['Nomor Kontrak, CV, Tahap, Uraian, dan Nominal otomatis terkunci mengikuti nilai Pembayaran BAP Ini.', 'Berkas otomatis tersimpan di folder LS/.../[No. Kontrak] - [Tahap]/.']
+                    id: 'ls_2', no: 2, x: 235, y: 125, w: 165, h: 96, tipe: 'proses',
+                    label: '2. Pengajuan SPJ LS', sub: 'Tarik BAP + Upload Slot 1–2',
+                    role: 'PPTK', roleBg: '#2563eb', status: 'BELUM_DIPROSES', modulId: 'spj_ls',
+                    ringkas: 'PPTK menarik data dari BAP LS (terkunci 1 BAP = 1 SPJ LS) dan mengunggah Slot 1 (Kwitansi) + Slot 2 (Berkas LS).',
+                    detail: [
+                        'No. Kontrak, CV, Tahap, Uraian, dan Nominal otomatis mengikuti nilai Pembayaran BAP Ini.',
+                        'Berkas masuk otomatis ke folder LS/.../[No. Kontrak] - [Tahap]/ di Google Drive.'
+                    ]
                 },
                 {
-                    no: 3, label: 'Verifikasi SPJ LS', role: 'VERIFIKATOR / BENDAHARA', status: 'DISETUJUI (Clear / Cair)', modulId: 'verifikasi',
-                    ringkas: 'Verifikator memeriksa berkas LS. Bila ada kekurangan dapat dikembalikan (REVISI); bila lengkap klik SETUJUI.',
-                    detail: ['Khusus SPJ LS, status DISETUJUI langsung dihitung sebagai Realisasi Cair di Dashboard (tidak melalui Pindahbuku GU).', 'Kontrak otomatis masuk ke menu Rekap Pencairan LS dan Arsip SPJ Clear.']
+                    id: 'ls_3', no: 3, x: 455, y: 113, w: 150, h: 120, tipe: 'keputusan',
+                    label: '3. Verifikasi SPJ LS', sub: 'Cek Berkas & Kesesuaian',
+                    role: 'VERIFIKATOR / BENDAHARA', roleBg: '#059669', status: 'DISETUJUI (Cair/Clear)', modulId: 'verifikasi',
+                    ringkas: 'Verifikator memeriksa kelengkapan berkas LS. Khusus LS, status DISETUJUI langsung dihitung sebagai Realisasi Cair.',
+                    detail: [
+                        'Tidak melalui proses Pemindahbukuan GU — begitu DISETUJUI langsung masuk Rekap Pencairan LS dan Arsip SPJ Clear.',
+                        'Jika kurang lengkap, Verifikator klik REVISI agar PPTK mengunggah berkas perbaikan.'
+                    ]
                 },
                 {
-                    no: 4, label: 'Rekap Pencairan LS (SPM)', role: 'BENDAHARA', status: 'No. SPM UM & Termin Tercatat', modulId: 'rekap_ls',
-                    ringkas: 'Bendahara melengkapi Kode Berkas, No. SPM UM, No. SPM Termin, dan koreksi pajak opsional lalu ekspor Excel 19 kolom.',
-                    detail: ['Menggabungkan sisi Uang Muka dan Termin dalam 1 baris per kontrak secara otomatis.', 'Nominal pajak default mengambil hasil hitung BAP dan tetap dapat dikoreksi bila ada ketentuan khusus.']
+                    id: 'ls_rev', no: '3B', x: 440, y: 10, w: 180, h: 74, tipe: 'revisi',
+                    label: 'Perbaikan Revisi LS', sub: 'Auto-Swap ke Folder Revisi/',
+                    role: 'PPTK', roleBg: '#d97706', status: 'REVISI → SUDAH_REVISI', modulId: 'spj_ls',
+                    ringkas: 'PPTK mengunggah berkas perbaikan pada slot yang diminta tanpa perlu menghapus file lama.',
+                    detail: [
+                        'File lama otomatis dipindahkan ke subfolder Revisi/ dan status kembali ke SUDAH_REVISI.'
+                    ]
                 },
                 {
-                    no: 5, label: 'Pengarsipan Final LS', role: 'STAFF_KEUANGAN', status: 'SUDAH_DIARSIPKAN', modulId: 'arsip',
-                    ringkas: 'Staff Keuangan mengunduh Kwitansi, Berkas LS, dan PDF BAP di menu Arsip SPJ Clear lalu mencatat No. Ordner/Rak.',
-                    detail: ['PDF BAP LS dapat langsung dibuka/diunduh dari tombol ungu PDF BAP di tabel Arsip.', 'Status arsip dan lokasi ordner terekam rapi di riwayat SPJ.']
+                    id: 'ls_tolak', no: '×', x: 455, y: 295, w: 150, h: 66, tipe: 'tolak',
+                    label: 'Pengajuan LS Ditolak', sub: 'Selesai (Tidak Kurangi Pagu)',
+                    role: 'VERIFIKATOR', roleBg: '#dc2626', status: 'DITOLAK', modulId: 'verifikasi',
+                    ringkas: 'Pengajuan LS ditolak dengan alasan tercatat pada riwayat log dan tidak mengurangi pagu.',
+                    detail: [
+                        'Dapat diajukan ulang bila diperlukan setelah perbaikan administrasi kontrak.'
+                    ]
+                },
+                {
+                    id: 'ls_4a', no: '4A', x: 735, y: 65, w: 220, h: 88, tipe: 'final',
+                    label: '4A. Rekap Pencairan LS', sub: 'Input No. SPM UM & Termin',
+                    role: 'BENDAHARA', roleBg: '#0d9488', status: 'Rekap SPM Lengkap', modulId: 'rekap_ls',
+                    ringkas: 'Bendahara melengkapi Kode Berkas, No. SPM UM, No. SPM Termin, dan koreksi pajak opsional (1 baris per kontrak).',
+                    detail: [
+                        'Sisi Uang Muka dan Termin digabung otomatis dalam 1 baris per kontrak dan siap diekspor ke Excel 19 kolom.'
+                    ]
+                },
+                {
+                    id: 'ls_4b', no: '4B', x: 735, y: 235, w: 220, h: 88, tipe: 'arsip',
+                    label: '4B. Pengarsipan Final LS', sub: 'Kwitansi, Berkas LS & PDF BAP',
+                    role: 'STAFF_KEUANGAN', roleBg: '#0284c7', status: 'SUDAH_DIARSIPKAN', modulId: 'arsip',
+                    ringkas: 'Staff Keuangan mengunduh Kwitansi, Berkas LS, dan PDF BAP langsung dari Arsip SPJ Clear lalu mencatat No. Ordner.',
+                    detail: [
+                        'Tersedia tombol langsung PDF BAP di tabel Arsip tanpa perlu membuka modul BAP secara terpisah.'
+                    ]
                 }
+            ],
+            arrows: [
+                { d: 'M 185 173 L 231 173', color: '#7c3aed', label: '1 BAP', lx: 192, ly: 164 },
+                { d: 'M 400 173 L 451 173', color: '#2563eb' },
+                { d: 'M 510 118 L 510 88', color: '#d97706', label: 'Revisi', lx: 472, ly: 105 },
+                { d: 'M 550 84 L 550 114', color: '#0284c7', label: 'Sudah Revisi', lx: 556, ly: 105 },
+                { d: 'M 530 233 L 530 291', color: '#dc2626', label: 'Tolak', lx: 536, ly: 266 },
+                { d: 'M 605 173 L 675 173 L 675 109 L 731 109', color: '#059669', label: 'Setujui', lx: 615, ly: 164 },
+                { d: 'M 675 173 L 675 279 L 731 279', color: '#0284c7' }
+            ]
+        },
+        NON_SPJ: {
+            judul: 'Bagan Alur PB Mandiri / Non-SPJ (Gaji, TPP, THR, dll.)',
+            sub: 'Jalur pemindahbukuan rutin oleh Bendahara tanpa melalui pengajuan Data_SPJ, memakai nomor urut PB yang sama.',
+            warna: 'cyan',
+            viewBox: '0 0 980 280',
+            nodes: [
+                {
+                    id: 'ns_1', no: 1, x: 35, y: 85, w: 250, h: 106, tipe: 'proses',
+                    label: '1. Buat Draft PB Non-SPJ', sub: 'Gaji PNS / P3K / TPP / THR / Lainnya',
+                    role: 'BENDAHARA', roleBg: '#0e7490', status: 'MENUNGGU_BUKTI_BANK', modulId: 'pindahbuku',
+                    ringkas: 'Bendahara klik tombol "+ Buat PB Non-SPJ", mengisi uraian, rincian multi-penerima, dan potongan pajak/bank.',
+                    detail: [
+                        'Centang opsi "Catat Penerimaan & Penarikan seimbang di BKU" bila dana hanya numpang lewat rekening bendahara agar Saldo Kas UP tidak berkurang.',
+                        'Menggunakan nomor urut Surat PB yang sama dengan jalur SPJ GU agar nomor ke Bank Jatim tidak loncat.'
+                    ]
+                },
+                {
+                    id: 'ns_2', no: 2, x: 365, y: 85, w: 250, h: 106, tipe: 'proses',
+                    label: '2. Cetak A4 & Validasi Bank', sub: 'TTD PA & Bendahara + Stempel Bank',
+                    role: 'BENDAHARA & PA', roleBg: '#1e293b', status: 'Proses Bank Jatim', modulId: 'pindahbuku',
+                    ringkas: 'Cetak Surat Permohonan Pemindahbukuan (A4), ditandatangani PA & Bendahara, lalu diserahkan ke Bank Jatim.',
+                    detail: [
+                        'Draft masih dapat diedit atau dihapus selama file scan bukti sah belum diunggah.'
+                    ]
+                },
+                {
+                    id: 'ns_3', no: 3, x: 695, y: 85, w: 250, h: 106, tipe: 'final',
+                    label: '3. Upload Bukti Sah → BKU & Pajak', sub: 'Arsip Drive PB_NON_SPJ',
+                    role: 'BENDAHARA', roleBg: '#059669', status: 'SELESAI_PB', modulId: 'pindahbuku',
+                    ringkas: 'Unggah scan Surat PB bertanda tangan & stempel Bank Jatim untuk menyelesaikan transaksi.',
+                    detail: [
+                        'File scan tersimpan otomatis di folder PB_NON_SPJ/TA_.../ di Google Drive.',
+                        'Otomatis tercatat pada Buku Kas Umum (BKU) dan Rekap Pajak (bila ada potongan pajak), tanpa mengubah Data_SPJ.'
+                    ]
+                }
+            ],
+            arrows: [
+                { d: 'M 285 138 L 361 138', color: '#0e7490', label: 'Simpan Draft', lx: 293, ly: 128 },
+                { d: 'M 615 138 L 691 138', color: '#059669', label: 'Scan Sah Bank', lx: 622, ly: 128 }
             ]
         }
     };
+
+    function bangunSvgBagan(fl, interaktif, selectedId) {
+        const gayaNode = {
+            proses:    { fill: '#ffffff', stroke: '#94a3b8', title: '#0f172a', sub: '#475569' },
+            keputusan: { fill: '#ecfdf5', stroke: '#059669', title: '#065f46', sub: '#047857' },
+            revisi:    { fill: '#fffbeb', stroke: '#f59e0b', title: '#92400e', sub: '#b45309' },
+            tolak:     { fill: '#fef2f2', stroke: '#ef4444', title: '#991b1b', sub: '#b91c1c' },
+            final:     { fill: '#f0fdfa', stroke: '#0d9488', title: '#115e59', sub: '#0f766e' },
+            arsip:     { fill: '#f0f9ff', stroke: '#0284c7', title: '#075985', sub: '#0369a1' }
+        };
+
+        const arrowsSvg = fl.arrows.map(a => {
+            const lbl = a.label
+                ? `<rect x="${a.lx - 3}" y="${a.ly - 10}" width="${a.label.length * 6.1 + 6}" height="14" rx="4" fill="#ffffff" stroke="${a.color}" stroke-width="0.8"/>
+                   <text x="${a.lx}" y="${a.ly}" font-size="9.5" font-weight="700" fill="${a.color}" font-family="Inter, Arial, sans-serif">${e(a.label)}</text>`
+                : '';
+            return `<path d="${a.d}" fill="none" stroke="${a.color}" stroke-width="2" marker-end="url(#pndArrow_${fl.warna})"/>${lbl}`;
+        }).join('');
+
+        const nodesSvg = fl.nodes.map((n, idx) => {
+            const g = gayaNode[n.tipe] || gayaNode.proses;
+            const isSel = interaktif && n.id === selectedId;
+            const strokeW = isSel ? 3 : 1.6;
+            const strokeCol = isSel ? '#101D38' : g.stroke;
+            const clickAttr = interaktif ? `onclick="PANDUAN.pilihStepAlur(${idx})" style="cursor:pointer;"` : '';
+            const ringSel = isSel
+                ? `<rect x="${n.x - 4}" y="${n.y - 4}" width="${n.w + 8}" height="${n.h + 8}" rx="14" fill="none" stroke="#101D38" stroke-width="1.5" stroke-dasharray="4 3"/>`
+                : '';
+
+            const roleW = Math.min(n.w - 16, n.role.length * 5.8 + 14);
+            const midX = n.x + n.w / 2;
+
+            if (n.tipe === 'keputusan') {
+                const midY = n.y + n.h / 2;
+                const pts = `${midX},${n.y} ${n.x + n.w},${midY} ${midX},${n.y + n.h} ${n.x},${midY}`;
+                return `<g ${clickAttr}>
+                    ${isSel ? `<polygon points="${midX},${n.y - 5} ${n.x + n.w + 5},${midY} ${midX},${n.y + n.h + 5} ${n.x - 5},${midY}" fill="none" stroke="#101D38" stroke-width="1.5" stroke-dasharray="4 3"/>` : ''}
+                    <polygon points="${pts}" fill="${g.fill}" stroke="${strokeCol}" stroke-width="${strokeW}"/>
+                    <rect x="${midX - 42}" y="${n.y + 18}" width="84" height="15" rx="7" fill="${n.roleBg}"/>
+                    <text x="${midX}" y="${n.y + 28.5}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffffff" font-family="Inter, Arial, sans-serif">VERIFIKATOR</text>
+                    <text x="${midX}" y="${midY + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="${g.title}" font-family="Inter, Arial, sans-serif">${e(n.label)}</text>
+                    <text x="${midX}" y="${midY + 18}" text-anchor="middle" font-size="9" fill="${g.sub}" font-family="Inter, Arial, sans-serif">Setujui / Revisi / Tolak</text>
+                </g>`;
+            }
+
+            return `<g ${clickAttr}>
+                ${ringSel}
+                <rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="10" fill="${g.fill}" stroke="${strokeCol}" stroke-width="${strokeW}"/>
+                <rect x="${n.x + 10}" y="${n.y + 9}" width="${roleW}" height="16" rx="8" fill="${n.roleBg}"/>
+                <text x="${n.x + 10 + roleW / 2}" y="${n.y + 20}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#ffffff" font-family="Inter, Arial, sans-serif">${e(n.role)}</text>
+                <text x="${n.x + 10}" y="${n.y + 42}" font-size="11" font-weight="800" fill="${g.title}" font-family="Inter, Arial, sans-serif">${e(n.label)}</text>
+                <text x="${n.x + 10}" y="${n.y + 57}" font-size="9.3" fill="${g.sub}" font-family="Inter, Arial, sans-serif">${e(n.sub)}</text>
+                ${n.h >= 82 ? `<rect x="${n.x + 10}" y="${n.y + n.h - 24}" width="${n.w - 20}" height="16" rx="4" fill="#f1f5f9"/>
+                <text x="${n.x + 15}" y="${n.y + n.h - 13}" font-size="8.5" font-weight="700" fill="#334155" font-family="Consolas, monospace">${e(n.status)}</text>` : ''}
+            </g>`;
+        }).join('');
+
+        return `<svg viewBox="${fl.viewBox}" class="w-full h-auto min-w-[760px] select-none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <marker id="pndArrow_${fl.warna}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                    <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#475569"/>
+                </marker>
+            </defs>
+            ${arrowsSvg}
+            ${nodesSvg}
+        </svg>`;
+    }
 
     const MATRIX = [
         { role: 'PPTK',           dash: 'Lihat (Pagu Thn)', gu: 'Ajukan & Revisi', ls: 'Ajukan & Revisi', bap: 'Lihat & Ajukan SPJ', pb: '—',               rls: '—',          arsip: '—',          master: '—' },
@@ -524,7 +740,7 @@ const PANDUAN = (function () {
             <div class="bg-slate-50 border-b border-slate-200 px-4 sm:px-6 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5 shrink-0">
                 <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 md:pb-0">
                     <button type="button" id="pndTab-modul" onclick="PANDUAN.setTab('modul')" class="pnd-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors flex items-center gap-1.5"><i class="fa-solid fa-list-check"></i> Panduan Modul</button>
-                    <button type="button" id="pndTab-alur"  onclick="PANDUAN.setTab('alur')"  class="pnd-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5"><i class="fa-solid fa-diagram-project"></i> Alur Kerja Visual</button>
+                    <button type="button" id="pndTab-alur"  onclick="PANDUAN.setTab('alur')"  class="pnd-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5"><i class="fa-solid fa-diagram-project"></i> Bagan Alur</button>
                     <button type="button" id="pndTab-akses" onclick="PANDUAN.setTab('akses')" class="pnd-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5"><i class="fa-solid fa-user-shield"></i> Peta Hak Akses</button>
                     <button type="button" id="pndTab-faq"   onclick="PANDUAN.setTab('faq')"   class="pnd-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors flex items-center gap-1.5"><i class="fa-solid fa-circle-question"></i> Tanya Jawab (FAQ)</button>
                 </div>
@@ -727,66 +943,68 @@ const PANDUAN = (function () {
 
     function renderAlurTab(body) {
         const fl = FLOWS[flowAktif] || FLOWS.GU;
-        if (flowStepAktif >= fl.steps.length) flowStepAktif = 0;
-        const st = fl.steps[flowStepAktif];
-        const isGu = flowAktif === 'GU';
+        if (flowStepAktif >= fl.nodes.length) flowStepAktif = 0;
+        const st = fl.nodes[flowStepAktif];
+        const accentCls = flowAktif === 'GU'
+            ? 'bg-indigo-600 hover:bg-indigo-700'
+            : (flowAktif === 'LS' ? 'bg-purple-600 hover:bg-purple-700' : 'bg-cyan-700 hover:bg-cyan-800');
+        const borderCard = flowAktif === 'GU'
+            ? 'border-indigo-200'
+            : (flowAktif === 'LS' ? 'border-purple-200' : 'border-cyan-200');
 
-        const stepsHtml = fl.steps.map((s, idx) => {
-            const aktif = idx === flowStepAktif;
-            const ring = isGu
-                ? (aktif ? 'bg-indigo-600 text-white border-indigo-700 shadow-md scale-[1.02]' : 'bg-white hover:bg-indigo-50 text-slate-700 border-indigo-200')
-                : (aktif ? 'bg-purple-600 text-white border-purple-700 shadow-md scale-[1.02]' : 'bg-white hover:bg-purple-50 text-slate-700 border-purple-200');
-            return `<div class="flex items-center gap-2 shrink-0 md:shrink">
-                <button type="button" onclick="PANDUAN.pilihStepAlur(${idx})" class="w-44 md:w-full text-left p-3 rounded-xl border transition-all ${ring}">
-                    <div class="flex items-center justify-between gap-2 mb-1">
-                        <span class="text-[10px] font-extrabold uppercase tracking-wider ${aktif ? 'text-white/80' : 'text-slate-400'}">Tahap ${s.no}</span>
-                        <span class="text-[9px] px-1.5 py-0.5 rounded font-bold ${aktif ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">${e(s.role.split(' ')[0])}</span>
-                    </div>
-                    <div class="text-xs font-extrabold leading-snug">${e(s.label)}</div>
-                </button>
-                ${idx < fl.steps.length - 1 ? '<i class="fa-solid fa-arrow-right text-slate-300 hidden md:inline shrink-0"></i>' : ''}
-            </div>`;
-        }).join('');
+        const svgHtml = bangunSvgBagan(fl, true, st.id);
 
-        body.innerHTML = `<div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 table-scroll">
+        body.innerHTML = `<div class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 table-scroll">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h3 class="text-base font-extrabold text-sipd-slate">Diagram Alur Kerja Interaktif</h3>
-                    <p class="text-xs text-slate-500 mt-0.5">Klik setiap tahap untuk melihat pelaku, perubahan status, dan otomatisasi sistem.</p>
+                    <h3 class="text-base font-extrabold text-sipd-slate">Bagan Alur Kerja (Flowchart Interaktif)</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Klik kotak atau belah ketupat keputusan pada bagan untuk melihat rincian tugas, status &amp; otomatisasi.</p>
                 </div>
-                <div class="inline-flex rounded-lg border border-slate-200 p-1 bg-slate-100">
-                    <button type="button" onclick="PANDUAN.setFlow('GU')" class="px-3.5 py-1.5 rounded-md text-xs font-bold transition-colors ${isGu ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:text-indigo-700'}"><i class="fa-solid fa-file-invoice-dollar me-1"></i> Alur SPJ GU</button>
-                    <button type="button" onclick="PANDUAN.setFlow('LS')" class="px-3.5 py-1.5 rounded-md text-xs font-bold transition-colors ${!isGu ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-600 hover:text-purple-700'}"><i class="fa-solid fa-file-signature me-1"></i> Alur SPJ LS</button>
+                <div class="inline-flex flex-wrap rounded-lg border border-slate-200 p-1 bg-slate-100 gap-1">
+                    <button type="button" onclick="PANDUAN.setFlow('GU')" class="px-3 py-1.5 rounded-md text-xs font-bold transition-colors ${flowAktif === 'GU' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:text-indigo-700'}"><i class="fa-solid fa-file-invoice-dollar me-1"></i> Bagan SPJ GU</button>
+                    <button type="button" onclick="PANDUAN.setFlow('LS')" class="px-3 py-1.5 rounded-md text-xs font-bold transition-colors ${flowAktif === 'LS' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-600 hover:text-purple-700'}"><i class="fa-solid fa-file-signature me-1"></i> Bagan SPJ LS</button>
+                    <button type="button" onclick="PANDUAN.setFlow('NON_SPJ')" class="px-3 py-1.5 rounded-md text-xs font-bold transition-colors ${flowAktif === 'NON_SPJ' ? 'bg-cyan-700 text-white shadow-sm' : 'text-slate-600 hover:text-cyan-800'}"><i class="fa-solid fa-money-bill-transfer me-1"></i> Bagan PB Non-SPJ</button>
                 </div>
             </div>
 
-            <!-- Baris Node Alur -->
-            <div class="flex md:grid md:grid-cols-5 gap-2 overflow-x-auto pb-2">${stepsHtml}</div>
+            <!-- Kanvas Bagan Alur SVG -->
+            <div class="bg-slate-50/70 border border-slate-200 rounded-xl p-3 sm:p-4 overflow-x-auto table-scroll">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                    <span class="text-xs font-extrabold text-sipd-navy">${e(fl.judul)}</span>
+                    <div class="flex flex-wrap items-center gap-3 text-[10px] text-slate-500">
+                        <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded border border-slate-400 bg-white inline-block"></span> Proses</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rotate-45 border border-emerald-600 bg-emerald-50 inline-block"></span> Keputusan</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded border border-amber-500 bg-amber-50 inline-block"></span> Revisi</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded border border-teal-600 bg-teal-50 inline-block"></span> Finalisasi</span>
+                    </div>
+                </div>
+                ${svgHtml}
+            </div>
 
-            <!-- Kartu Detail Tahap Terpilih -->
-            <div class="bg-slate-50 border ${isGu ? 'border-indigo-200' : 'border-purple-200'} rounded-xl p-5 space-y-4">
-                <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3">
+            <!-- Kartu Detail Node Terpilih -->
+            <div class="bg-white border ${borderCard} rounded-xl p-4 sm:p-5 shadow-sm space-y-3">
+                <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
                     <div>
-                        <div class="text-[10px] font-extrabold uppercase tracking-wider ${isGu ? 'text-indigo-600' : 'text-purple-600'}">Tahap ${st.no} dari ${fl.steps.length} &middot; ${e(fl.judul)}</div>
-                        <h4 class="text-lg font-extrabold text-sipd-slate mt-0.5">${e(st.label)}</h4>
+                        <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Langkah Terpilih (${flowStepAktif + 1} dari ${fl.nodes.length})</div>
+                        <h4 class="text-base font-extrabold text-sipd-slate mt-0.5">${e(st.label)}</h4>
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700"><i class="fa-solid fa-user-tag me-1 text-slate-400"></i>Pelaku: ${e(st.role)}</span>
-                        <span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800"><i class="fa-solid fa-flag me-1"></i>Status: ${e(st.status)}</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700"><i class="fa-solid fa-user-tag me-1 text-slate-500"></i>Pelaku: ${e(st.role)}</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-mono font-bold text-emerald-800"><i class="fa-solid fa-flag me-1"></i>${e(st.status)}</span>
                     </div>
                 </div>
 
-                <p class="text-sm text-slate-700 font-medium leading-relaxed">${e(st.ringkas)}</p>
-                <ul class="list-disc ml-5 text-xs text-slate-600 space-y-1.5 leading-relaxed">
+                <p class="text-xs sm:text-sm text-slate-700 font-medium leading-relaxed">${e(st.ringkas)}</p>
+                <ul class="list-disc ml-5 text-xs text-slate-600 space-y-1 leading-relaxed">
                     ${st.detail.map(d => `<li>${e(d)}</li>`).join('')}
                 </ul>
 
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200">
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
                     <div class="flex gap-2">
-                        <button type="button" ${flowStepAktif === 0 ? 'disabled' : ''} onclick="PANDUAN.pilihStepAlur(${flowStepAktif - 1})" class="px-3 py-1.5 bg-white hover:bg-slate-100 disabled:opacity-40 border border-slate-300 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-chevron-left me-1"></i>Sebelumnya</button>
-                        <button type="button" ${flowStepAktif >= fl.steps.length - 1 ? 'disabled' : ''} onclick="PANDUAN.pilihStepAlur(${flowStepAktif + 1})" class="px-3 py-1.5 bg-white hover:bg-slate-100 disabled:opacity-40 border border-slate-300 rounded-lg text-xs font-bold text-slate-700">Berikutnya<i class="fa-solid fa-chevron-right ms-1"></i></button>
+                        <button type="button" ${flowStepAktif === 0 ? 'disabled' : ''} onclick="PANDUAN.pilihStepAlur(${flowStepAktif - 1})" class="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 disabled:opacity-40 border border-slate-300 rounded-lg text-xs font-bold text-slate-700"><i class="fa-solid fa-chevron-left me-1"></i>Sebelumnya</button>
+                        <button type="button" ${flowStepAktif >= fl.nodes.length - 1 ? 'disabled' : ''} onclick="PANDUAN.pilihStepAlur(${flowStepAktif + 1})" class="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 disabled:opacity-40 border border-slate-300 rounded-lg text-xs font-bold text-slate-700">Berikutnya<i class="fa-solid fa-chevron-right ms-1"></i></button>
                     </div>
-                    <button type="button" onclick="PANDUAN.bukaModul('${st.modulId}')" class="px-4 py-1.5 ${isGu ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-purple-600 hover:bg-purple-700'} text-white rounded-lg text-xs font-bold shadow-sm"><i class="fa-solid fa-book-open me-1.5"></i>Buka Panduan Lengkap Tahap Ini</button>
+                    <button type="button" onclick="PANDUAN.bukaModul('${st.modulId}')" class="px-4 py-1.5 ${accentCls} text-white rounded-lg text-xs font-bold shadow-sm"><i class="fa-solid fa-book-open me-1.5"></i>Buka Panduan Lengkap Tahap Ini</button>
                 </div>
             </div>
         </div>`;
@@ -921,7 +1139,7 @@ const PANDUAN = (function () {
     function setFlow(f) { flowAktif = f; flowStepAktif = 0; render(); }
     function pilihStepAlur(idx) {
         const fl = FLOWS[flowAktif] || FLOWS.GU;
-        if (idx >= 0 && idx < fl.steps.length) { flowStepAktif = idx; render(); }
+        if (idx >= 0 && idx < fl.nodes.length) { flowStepAktif = idx; render(); }
     }
     function cari(val) {
         queryCari = String(val || '').trim();
@@ -952,6 +1170,14 @@ const PANDUAN = (function () {
         const mods = (roleFilter === 'ALL') ? MODULES : MODULES.filter(m => m.roles.includes(roleFilter));
         const labelRole = roleFilter === 'ALL' ? 'Semua Peran (Lengkap)' : ('Khusus Peran: ' + roleFilter);
         const ta = (typeof CONFIG !== 'undefined' && CONFIG.TAHUN_ANGGARAN) ? CONFIG.TAHUN_ANGGARAN : '2026';
+
+        const htmlBagan = ['GU', 'LS', 'NON_SPJ'].map(k => {
+            const fl = FLOWS[k];
+            return `<div class="bagan-box">
+                <div class="bagan-title">${e(fl.judul)}</div>
+                ${bangunSvgBagan(fl, false, '')}
+            </div>`;
+        }).join('');
 
         const htmlMods = mods.map((m, idx) => `
             <div class="mod">
@@ -989,6 +1215,9 @@ const PANDUAN = (function () {
             ol li { margin-bottom: 4px; }
             .tips { background: #fffbeb; border: 1px solid #fde68a; padding: 7px 10px; border-radius: 5px; margin-top: 6px; font-size: 10.5px; }
             .tips ul { margin: 4px 0 0 16px; padding: 0; }
+            .bagan-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; margin-bottom: 12px; page-break-inside: avoid; background: #f8fafc; }
+            .bagan-box svg { width: 100%; height: auto; min-width: 0 !important; display: block; }
+            .bagan-title { font-weight: bold; font-size: 11px; color: #101D38; margin-bottom: 4px; }
         </style></head><body>
             <div class="no-print"><button onclick="window.print()">Cetak / Simpan PDF (A4)</button></div>
             <div class="kop">
@@ -996,6 +1225,8 @@ const PANDUAN = (function () {
                 <p>DINAS PERUMAHAN RAKYAT, KAWASAN PERMUKIMAN, DAN PERTANAHAN KABUPATEN BLITAR &middot; TA ${e(String(ta))}</p>
                 <p><b>${e(labelRole)}</b></p>
             </div>
+            <h2>Bagan Alur Kerja Sistem (GU, LS &amp; PB Non-SPJ)</h2>
+            ${htmlBagan}
             ${htmlMods}
         </body></html>`);
         win.document.close();
