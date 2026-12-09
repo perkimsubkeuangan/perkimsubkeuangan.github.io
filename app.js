@@ -1,5 +1,5 @@
 // ========================================================
-// FILE 1/3: app.js  (Inti Aplikasi, State Global, Auth, Navigasi, Pagu & Super Admin)
+// FILE 2/5: app.js  (Inti Aplikasi, State Global, Auth, Navigasi, Pagu, Super Admin & Lazy Load PB — v83)
 // Pasangan file dalam halaman index.html (urutan pemuatan):
 //   1. config.js (Pengaturan URL API, Parameter BAP, Form Upload & apiPost)
 //   2. app.js    (Inti Aplikasi, State Global, Auth, Navigasi, Pagu & Super Admin)
@@ -309,7 +309,8 @@ function checkLogin() {
     if (btn) { btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i> Memeriksa...'; btn.disabled = true; }
     pe.classList.add('hidden');
 
-    apiPost({ action: 'login', username: uname, password: pass, includeData: true })
+    window._pbDataLoaded = false;
+    apiPost({ action: 'login', username: uname, password: pass, includeData: true, lazyPb: true })
         .then(res => {
             if (res.status === 'success') {
                 sessionStorage.setItem('sesi_token', res.token);
@@ -487,11 +488,14 @@ function terapkanDataServer_(data, modeRingan, opts) {
     }
     window.DATABASE_KONTRAK = data.kontrakLS || [];
     window.DATABASE_REKAP_LS = data.rekapPencairanLs || [];
-    if (Array.isArray(data.pbHeader)) window.DATABASE_PB_HEADER = data.pbHeader;
-    if (Array.isArray(data.pbDetail)) window.DATABASE_PB_DETAIL = data.pbDetail;
-    if (Array.isArray(data.bkuList)) window.DATABASE_BKU = data.bkuList;
-    if (Array.isArray(data.kwtList)) window.DATABASE_KWT_GU = data.kwtList;
-    if (Array.isArray(data.pajakGuList)) window.DATABASE_PAJAK_GU = data.pajakGuList;
+    if (data.pbLoaded === true || Array.isArray(data.pbHeader)) {
+        window._pbDataLoaded = true;
+        if (Array.isArray(data.pbHeader)) window.DATABASE_PB_HEADER = data.pbHeader;
+        if (Array.isArray(data.pbDetail)) window.DATABASE_PB_DETAIL = data.pbDetail;
+        if (Array.isArray(data.bkuList)) window.DATABASE_BKU = data.bkuList;
+        if (Array.isArray(data.kwtList)) window.DATABASE_KWT_GU = data.kwtList;
+        if (Array.isArray(data.pajakGuList)) window.DATABASE_PAJAK_GU = data.pajakGuList;
+    }
     spjData = (data.spj || []).reverse();
     realisasiPagu = data.realisasi || null;
     if (data.tahunAnggaran) {
@@ -507,7 +511,7 @@ function terapkanDataServer_(data, modeRingan, opts) {
     if (typeof BAP !== 'undefined') BAP.setelahLoad();
     if (typeof REKAP_LS !== 'undefined') REKAP_LS.render();
     if (typeof ARSIP_SPJ !== 'undefined') ARSIP_SPJ.render();
-    if (typeof PB !== 'undefined') PB.render();
+    if (typeof PB !== 'undefined' && window._pbDataLoaded) PB.render();
     if (!modeRingan) {
         const tbAkun = document.getElementById('tabelAkunBody'); if (tbAkun && tbAkun.innerHTML !== '') renderTabelAkunAdmin();
         const tbPen = document.getElementById('tabelPenyediaBody'); if (tbPen && tbPen.innerHTML !== '') renderTabelPenyediaAdmin();
@@ -523,7 +527,19 @@ function tarikDataDariServer(ringan = false, opts = {}) {
     const masterSiap = Array.isArray(window.DATABASE_AKUN) && window.DATABASE_AKUN.length > 0 && referensiData && Object.keys(referensiData).length > 0;
     const modeRingan = (ringan === true) && masterSiap;
     if (!modeRingan && !opts.tundaRender && (!spjData || spjData.length === 0)) tampilkanSkeletonSemua();
-    return apiPost({ action: modeRingan ? 'load_transaksi' : 'load' })
+    const vPbEl = document.getElementById('viewPb');
+    const sedangDiPb = !!(vPbEl && !vPbEl.classList.contains('hidden'));
+    const muatPbIkut = !!(opts.includePb || sedangDiPb);
+    if (opts.manual && !muatPbIkut) window._pbDataLoaded = false;
+
+    const reqPayload = {
+        action: modeRingan ? 'load_transaksi' : 'load',
+        lazyPb: true,
+        includePb: muatPbIkut
+    };
+    if (opts.manual) reqPayload.forceRefresh = true;
+
+    return apiPost(reqPayload)
         .then(data => {
             if (data.status !== 'success') { showToast("Gagal mengambil data dari server: " + (data.message || ''), 'error'); return false; }
             terapkanDataServer_(data, modeRingan, opts);
@@ -848,7 +864,7 @@ function setJenisTampilan(jenis) {
         const hAksi = document.getElementById('headerAksiSpj'); if (hAksi) hAksi.classList.add('hidden');
         if (title) title.innerText = 'Modul Pindahbuku & BKU';
         if (sub) sub.innerText = 'Surat Pemindahbukuan Dana, Lembar Verifikasi, BKU, Rekap Kwitansi & Pajak GU';
-        if (typeof PB !== 'undefined') PB.render();
+        if (typeof PB !== 'undefined') PB.bukaHalaman();
         return;
     }
 
@@ -1027,8 +1043,9 @@ function switchTabAdmin(tabName) {
     if (tabName === 'penyedia') renderTabelPenyediaAdmin();
     else if (tabName === 'referensi') renderTabelReferensiAdmin();
     else if (tabName === 'log') muatLogSistemAdmin();
-    else if (tabName === 'pb_config' && typeof PB !== 'undefined') PB.isiFormConfigPb();
-    else if (tabName === 'pb_penerima' && typeof PB !== 'undefined') PB.renderMasterPenerima();
+    else if ((tabName === 'pb_config' || tabName === 'pb_penerima') && typeof PB !== 'undefined') {
+        PB.pastikanDimuat().then(() => { PB.isiFormConfigPb(); PB.renderMasterPenerima(); });
+    }
 }
 
 function infoPasswordAkun(akun) {
@@ -1256,7 +1273,7 @@ function bukaModalSuperAdmin(tabAwal) {
     if (isAdmin) renderTabelAkunAdmin();
     renderTabelPenyediaAdmin();
     if (isAdmin) renderTabelReferensiAdmin();
-    if (isPbMgr && typeof PB !== 'undefined') { PB.isiFormConfigPb(); PB.renderMasterPenerima(); }
+    if (isPbMgr && typeof PB !== 'undefined' && window._pbDataLoaded) { PB.isiFormConfigPb(); PB.renderMasterPenerima(); }
     const defTab = isAdmin ? (tabAwal || 'pptk') : (tabAwal || 'penyedia');
     switchTabAdmin(defTab);
     openModal('modalSuperAdmin');

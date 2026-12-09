@@ -83,6 +83,66 @@ const PB = (function () {
     let formSumber = 'SPJ_GU';
     let formTargetSpjNom = 0;
     let editPenerimaId = '';
+    let _pbLoadPromise = null;
+
+    // ========================================================================
+    // LAZY LOAD MODUL PINDAHBUKU (load_pb)
+    // ========================================================================
+    function tampilkanSkeletonPb() {
+        if (typeof skeletonRowsHtml !== 'function') return;
+        const peta = [
+            ['tabelPbAntreanBody', 6],
+            ['tabelPbDaftarBody', 7],
+            ['tabelBkuBody', 9],
+            ['tabelKwtBody', 7],
+            ['tabelPajakGuBody', 8]
+        ];
+        peta.forEach(([id, cols]) => {
+            const el = $(id);
+            if (el) el.innerHTML = skeletonRowsHtml(cols, 4);
+        });
+    }
+
+    function muatDataPb(paksa = false, opts = {}) {
+        if (!bolehLihat()) return Promise.resolve(false);
+        if (!paksa && window._pbDataLoaded) return Promise.resolve(true);
+        if (_pbLoadPromise) return _pbLoadPromise;
+        if (!window._pbDataLoaded) tampilkanSkeletonPb();
+
+        _pbLoadPromise = apiPost({ action: 'load_pb', forceRefresh: !!opts.forceRefresh })
+            .then(res => {
+                if (res.status !== 'success') {
+                    showToast('Gagal memuat data Pindahbuku: ' + (res.message || ''), 'error');
+                    return false;
+                }
+                if (res.pbConfig) window.DATABASE_PB_CONFIG = res.pbConfig;
+                window.DATABASE_PB_PENERIMA = res.pbPenerima || [];
+                window.DATABASE_PB_HEADER = res.pbHeader || [];
+                window.DATABASE_PB_DETAIL = res.pbDetail || [];
+                window.DATABASE_BKU = res.bkuList || [];
+                window.DATABASE_KWT_GU = res.kwtList || [];
+                window.DATABASE_PAJAK_GU = res.pajakGuList || [];
+                window._pbDataLoaded = true;
+                render();
+                return true;
+            })
+            .catch(err => {
+                if (String(err.message) !== 'Sesi berakhir') showToast('Gagal memuat Modul Pindahbuku: ' + err.message, 'error');
+                return false;
+            })
+            .finally(() => { _pbLoadPromise = null; });
+        return _pbLoadPromise;
+    }
+
+    function pastikanDimuat() {
+        return window._pbDataLoaded ? Promise.resolve(true) : muatDataPb(false);
+    }
+
+    function bukaHalaman() {
+        if (window._pbDataLoaded) { render(); return; }
+        tampilkanSkeletonPb();
+        muatDataPb(false);
+    }
 
     // ========================================================================
     // NAVIGASI SUB-TAB & RENDER UTAMA
@@ -203,10 +263,12 @@ const PB = (function () {
     }
 
     // Dipanggil dari tombol "PB" di Modal Detail SPJ (#modalVerify)
-    function bukaDariSpj(idSpj) {
+    async function bukaDariSpj(idSpj) {
         if (!bolehLihat()) { showToast('Anda tidak memiliki akses Modul Pindahbuku.', 'warning'); return; }
         closeModal('modalVerify');
         setJenisTampilan('PB');
+        const ok = await pastikanDimuat();
+        if (!ok) return;
         const existing = listHeader().find(h => h.idSpj === String(idSpj));
         if (existing) {
             switchSubTab('daftar');
@@ -671,7 +733,7 @@ const PB = (function () {
                 });
                 closeModal('modalFormPb');
                 showToast(`Draft PB tersimpan (${res.noPbLengkap}). Silakan cetak, minta TTD & stempel Bank Jatim, lalu unggah Bukti Sah.`, 'success', 5500);
-                return tarikDataDariServer(true).then(() => { switchSubTab('daftar'); });
+                return muatDataPb(true).then(() => { switchSubTab('daftar'); });
             })
             .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
             .finally(() => { btn.disabled = false; btn.innerHTML = asli; });
@@ -693,7 +755,7 @@ const PB = (function () {
             .then(res => {
                 if (res.status !== 'success') { showToast('Gagal menghapus draft: ' + res.message, 'error'); return; }
                 showToast('Draft Surat PB dihapus.');
-                return tarikDataDariServer(true);
+                return muatDataPb(true);
             })
             .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
             .finally(() => { if (typeof setBusyOverlay === 'function') setBusyOverlay(false); });
@@ -771,7 +833,7 @@ const PB = (function () {
             }
             closeModal('modalUploadBuktiPb');
             if (typeof setBusyOverlay === 'function') setBusyOverlay(true, 'Memperbarui tampilan...', 'Menarik data transaksi terbaru...');
-            await tarikDataDariServer(true);
+            await tarikDataDariServer(true, { includePb: true });
             if (res.gantiBuktiSaja) {
                 showToast('File scan Bukti PB Sah berhasil diperbarui.');
             } else {
@@ -1150,7 +1212,7 @@ const PB = (function () {
                 if (res.status !== 'success') { showToast('Gagal menyimpan BKU: ' + res.message, 'error'); return; }
                 closeModal('modalBkuForm');
                 showToast('Transaksi BKU tersimpan.');
-                tarikDataDariServer(true);
+                return muatDataPb(true);
             })
             .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
             .finally(() => { btn.disabled = false; btn.innerHTML = asli; });
@@ -1164,7 +1226,7 @@ const PB = (function () {
             .then(res => {
                 if (res.status !== 'success') { showToast('Gagal menghapus: ' + res.message, 'error'); return; }
                 showToast('Baris BKU dihapus.');
-                return tarikDataDariServer(true);
+                return muatDataPb(true);
             })
             .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
             .finally(() => { if (typeof setBusyOverlay === 'function') setBusyOverlay(false); });
@@ -1228,7 +1290,7 @@ const PB = (function () {
         })
             .then(res => {
                 if (res.status !== 'success') { showToast('Gagal menyimpan kwitansi: ' + res.message, 'error'); return; }
-                closeModal('modalKwtForm'); showToast('Kwitansi tersimpan.'); return tarikDataDariServer(true);
+                closeModal('modalKwtForm'); showToast('Kwitansi tersimpan.'); return muatDataPb(true);
             })
             .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
             .finally(() => { btn.disabled = false; btn.innerHTML = asli; });
@@ -1242,7 +1304,7 @@ const PB = (function () {
             .then(res => {
                 if (res.status !== 'success') { showToast('Gagal menghapus: ' + res.message, 'error'); return; }
                 showToast('Kwitansi dihapus.');
-                return tarikDataDariServer(true);
+                return muatDataPb(true);
             })
             .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
             .finally(() => { if (typeof setBusyOverlay === 'function') setBusyOverlay(false); });
@@ -1343,7 +1405,7 @@ const PB = (function () {
         })
             .then(res => {
                 if (res.status !== 'success') { showToast('Gagal menyimpan pajak: ' + res.message, 'error'); return; }
-                closeModal('modalPajakGuForm'); showToast('Data Rekap Pajak tersimpan.'); return tarikDataDariServer(true);
+                closeModal('modalPajakGuForm'); showToast('Data Rekap Pajak tersimpan.'); return muatDataPb(true);
             })
             .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
             .finally(() => { btn.disabled = false; btn.innerHTML = asli; });
@@ -1357,7 +1419,7 @@ const PB = (function () {
             .then(res => {
                 if (res.status !== 'success') { showToast('Gagal menghapus: ' + res.message, 'error'); return; }
                 showToast('Baris pajak dihapus.');
-                return tarikDataDariServer(true);
+                return muatDataPb(true);
             })
             .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
             .finally(() => { if (typeof setBusyOverlay === 'function') setBusyOverlay(false); });
@@ -1519,7 +1581,7 @@ const PB = (function () {
     }
 
     return {
-        switchSubTab, render, bukaDariSpj,
+        muatDataPb, pastikanDimuat, bukaHalaman, switchSubTab, render, bukaDariSpj,
         bukaFormDariSpj, bukaFormNonSpj, bukaEdit, updateKegPb, updateSubPb,
         tambahBarisItem, hapusBarisItem, ubahFieldItem, simpanDraftPb, hapusDraft,
         bukaUploadBukti, prosesUploadBuktiSah,
