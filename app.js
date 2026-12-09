@@ -242,6 +242,54 @@ function tampilkanSkeletonSemua() {
     if (tbArs) tbArs.innerHTML = skeletonRowsHtml(7, 4);
 }
 
+// ---------- Indikator Loading Terpadu (Top Bar, Global Loader, Busy Overlay) ----------
+window._setTopLoading = function (aktif, pesan) {
+    const bar = document.getElementById('top-loading-bar');
+    const pill = document.getElementById('top-loading-pill');
+    const txt = document.getElementById('top-loading-text');
+    if (bar) bar.classList.toggle('hidden', !aktif);
+    if (pill) {
+        const loaderPenuhAktif = document.getElementById('global-loader') && !document.getElementById('global-loader').classList.contains('hidden');
+        const busyAktif = document.getElementById('action-busy-overlay') && !document.getElementById('action-busy-overlay').classList.contains('hidden');
+        pill.classList.toggle('hidden', !aktif || loaderPenuhAktif || busyAktif);
+    }
+    if (aktif && txt && pesan) txt.textContent = pesan;
+};
+
+function setGlobalLoader(tampil, judul, sub) {
+    const el = document.getElementById('global-loader');
+    if (!el) return;
+    if (tampil) {
+        if (judul && document.getElementById('global-loader-title')) document.getElementById('global-loader-title').textContent = judul;
+        if (sub && document.getElementById('global-loader-sub')) document.getElementById('global-loader-sub').textContent = sub;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+        const pill = document.getElementById('top-loading-pill');
+        if (pill) pill.classList.add('hidden');
+    } else {
+        el.classList.remove('flex');
+        el.classList.add('hidden');
+    }
+}
+
+function setBusyOverlay(tampil, judul, sub) {
+    const el = document.getElementById('action-busy-overlay');
+    if (!el) return;
+    if (tampil) {
+        const tEl = document.getElementById('action-busy-title');
+        const sEl = document.getElementById('action-busy-sub');
+        if (tEl) tEl.textContent = judul || 'Memproses...';
+        if (sEl) sEl.textContent = sub || 'Mohon tunggu sebentar, jangan tutup halaman ini.';
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+        const pill = document.getElementById('top-loading-pill');
+        if (pill) pill.classList.add('hidden');
+    } else {
+        el.classList.remove('flex');
+        el.classList.add('hidden');
+    }
+}
+
 function inisialisasiServer() { updateSapaanWaktu(); initPilihTahunLogin(); tampilkanFlashLogin(); }
 inisialisasiServer();
 
@@ -261,20 +309,36 @@ function checkLogin() {
     if (btn) { btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i> Memeriksa...'; btn.disabled = true; }
     pe.classList.add('hidden');
 
-    apiPost({ action: 'login', username: uname, password: pass })
+    apiPost({ action: 'login', username: uname, password: pass, includeData: true })
         .then(res => {
             if (res.status === 'success') {
                 sessionStorage.setItem('sesi_token', res.token);
                 setSesiUser(res.user);
                 document.getElementById('password-input').value = "";
-                return tarikDataDariServer().then(() => masukSistem());
+                setGlobalLoader(true, 'Masuk ke Sistem...', `Menyiapkan data TA ${tahun}...`);
+                if (res.data && res.data.status === 'success') {
+                    terapkanDataServer_(res.data, false, { tundaRender: true });
+                    masukSistem();
+                    setGlobalLoader(false);
+                    return;
+                }
+                return tarikDataDariServer(false, { tundaRender: true })
+                    .then(ok => {
+                        if (ok !== false) masukSistem();
+                        else {
+                            pe.innerText = "Login berhasil, tetapi gagal memuat data awal. Coba lagi.";
+                            pe.classList.remove('hidden');
+                        }
+                    })
+                    .finally(() => setGlobalLoader(false));
             }
             pe.innerText = res.message || "Username atau Password salah!";
             pe.classList.remove('hidden');
         })
         .catch(e => {
+            setGlobalLoader(false);
             if (String(e.message) === 'Sesi berakhir') return;
-            pe.innerText = "Gagal terhubung ke server. Periksa koneksi lalu coba lagi.";
+            pe.innerText = e.message || "Gagal terhubung ke server. Periksa koneksi lalu coba lagi.";
             pe.classList.remove('hidden');
         })
         .finally(() => { if (btn) { btn.innerHTML = teksAsli; btn.disabled = false; } });
@@ -390,9 +454,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const savedName = sessionStorage.getItem('sesiAktif_namaLengkap');
     
     if (savedRole && savedName && sessionStorage.getItem('sesi_token')) {
-        terapkanTahunAnggaran(sessionStorage.getItem('sesi_tahun') || '2026');
-        const loader = document.getElementById('global-loader');
-        if (loader) { loader.classList.remove('hidden'); loader.classList.add('flex'); }
+        const { tahun } = terapkanTahunAnggaran(sessionStorage.getItem('sesi_tahun') || '2026');
+        setGlobalLoader(true, 'Memuat Sistem...', `Menyinkronkan data TA ${tahun} dengan server...`);
         document.getElementById('login-screen').style.display = 'none';
 
         sesiAktif = { 
@@ -405,61 +468,77 @@ document.addEventListener('DOMContentLoaded', () => {
             wa: sessionStorage.getItem('sesiAktif_wa') || ''
         };
         
-        tarikDataDariServer().then(() => {
-            masukSistem();
-            if (loader) { loader.classList.remove('flex'); loader.classList.add('hidden'); }
-        });
+        tarikDataDariServer(false, { tundaRender: true })
+            .then(() => { masukSistem(); })
+            .finally(() => { setGlobalLoader(false); });
     }
 });
 
+function terapkanDataServer_(data, modeRingan, opts) {
+    opts = opts || {};
+    if (!modeRingan) {
+        if (data.user) setSesiUser(data.user);
+        window.DATABASE_AKUN = data.akun || [];
+        window.DATABASE_PENYEDIA = data.penyediaCV || [];
+        if (data.pagu) { CONFIG.PAGU_TAHUNAN = data.pagu.tahunan || 0; CONFIG.PAGU_TW = data.pagu.tw || [0, 0, 0, 0]; }
+        referensiData = data.referensi || {};
+        if (data.pbConfig !== undefined && data.pbConfig !== null) window.DATABASE_PB_CONFIG = data.pbConfig;
+        if (Array.isArray(data.pbPenerima)) window.DATABASE_PB_PENERIMA = data.pbPenerima;
+    }
+    window.DATABASE_KONTRAK = data.kontrakLS || [];
+    window.DATABASE_REKAP_LS = data.rekapPencairanLs || [];
+    if (Array.isArray(data.pbHeader)) window.DATABASE_PB_HEADER = data.pbHeader;
+    if (Array.isArray(data.pbDetail)) window.DATABASE_PB_DETAIL = data.pbDetail;
+    if (Array.isArray(data.bkuList)) window.DATABASE_BKU = data.bkuList;
+    if (Array.isArray(data.kwtList)) window.DATABASE_KWT_GU = data.kwtList;
+    if (Array.isArray(data.pajakGuList)) window.DATABASE_PAJAK_GU = data.pajakGuList;
+    spjData = (data.spj || []).reverse();
+    realisasiPagu = data.realisasi || null;
+    if (data.tahunAnggaran) {
+        CONFIG.TAHUN_ANGGARAN = data.tahunAnggaran;
+        const hv = document.getElementById('header-tahun-val'); if (hv) hv.innerText = String(data.tahunAnggaran);
+        const sv = document.getElementById('sidebar-tahun-txt'); if (sv) sv.innerText = 'TA ' + String(data.tahunAnggaran);
+        perbaruiBannerTahun();
+    }
+    if (opts.tundaRender) return;
+
+    renderTabelSpj(); hitungAnggaran();
+    if (!modeRingan) { isiDropdownProgram(); isiDropdownPptkUtama(); }
+    if (typeof BAP !== 'undefined') BAP.setelahLoad();
+    if (typeof REKAP_LS !== 'undefined') REKAP_LS.render();
+    if (typeof ARSIP_SPJ !== 'undefined') ARSIP_SPJ.render();
+    if (typeof PB !== 'undefined') PB.render();
+    if (!modeRingan) {
+        const tbAkun = document.getElementById('tabelAkunBody'); if (tbAkun && tbAkun.innerHTML !== '') renderTabelAkunAdmin();
+        const tbPen = document.getElementById('tabelPenyediaBody'); if (tbPen && tbPen.innerHTML !== '') renderTabelPenyediaAdmin();
+        const tbRef = document.getElementById('tabelReferensiBody'); if (tbRef && tbRef.innerHTML !== '') renderTabelReferensiAdmin();
+    }
+}
+
 // ringan = true (Smart Reload): hanya menarik data transaksi (Data_SPJ, DB_KONTRAK_LS, DB_PENCAIRAN_LS)
-// ringan = false (default: Login, Refresh manual, Panel Admin): muat penuh langsung dari semua Spreadsheet tanpa cache
-function tarikDataDariServer(ringan = false) {
+// ringan = false (default: Login, Refresh manual, Panel Admin): muat penuh langsung dari semua Spreadsheet
+function tarikDataDariServer(ringan = false, opts = {}) {
     const ic = document.getElementById('refresh-icon'); if (ic) ic.classList.add('animate-spin');
+    const btnRef = document.getElementById('btn-refresh-data'); if (btnRef) btnRef.disabled = true;
     const masterSiap = Array.isArray(window.DATABASE_AKUN) && window.DATABASE_AKUN.length > 0 && referensiData && Object.keys(referensiData).length > 0;
     const modeRingan = (ringan === true) && masterSiap;
-    if (!modeRingan && (!spjData || spjData.length === 0)) tampilkanSkeletonSemua();
+    if (!modeRingan && !opts.tundaRender && (!spjData || spjData.length === 0)) tampilkanSkeletonSemua();
     return apiPost({ action: modeRingan ? 'load_transaksi' : 'load' })
         .then(data => {
-            if (data.status !== 'success') { showToast("Gagal mengambil data dari server: " + (data.message || ''), 'error'); return; }
-            if (!modeRingan) {
-                if (data.user) setSesiUser(data.user);
-                window.DATABASE_AKUN = data.akun || [];
-                window.DATABASE_PENYEDIA = data.penyediaCV || [];
-                if (data.pagu) { CONFIG.PAGU_TAHUNAN = data.pagu.tahunan || 0; CONFIG.PAGU_TW = data.pagu.tw || [0, 0, 0, 0]; }
-                referensiData = data.referensi || {};
-                if (data.pbConfig) window.DATABASE_PB_CONFIG = data.pbConfig;
-                window.DATABASE_PB_PENERIMA = data.pbPenerima || [];
-            }
-            window.DATABASE_KONTRAK = data.kontrakLS || [];
-            window.DATABASE_REKAP_LS = data.rekapPencairanLs || [];
-            window.DATABASE_PB_HEADER = data.pbHeader || [];
-            window.DATABASE_PB_DETAIL = data.pbDetail || [];
-            window.DATABASE_BKU = data.bkuList || [];
-            window.DATABASE_KWT_GU = data.kwtList || [];
-            window.DATABASE_PAJAK_GU = data.pajakGuList || [];
-            spjData = (data.spj || []).reverse();
-            realisasiPagu = data.realisasi || null;
-            if (data.tahunAnggaran) {
-                CONFIG.TAHUN_ANGGARAN = data.tahunAnggaran;
-                const hv = document.getElementById('header-tahun-val'); if (hv) hv.innerText = String(data.tahunAnggaran);
-                const sv = document.getElementById('sidebar-tahun-txt'); if (sv) sv.innerText = 'TA ' + String(data.tahunAnggaran);
-                perbaruiBannerTahun();
-            }
-            renderTabelSpj(); hitungAnggaran();
-            if (!modeRingan) { isiDropdownProgram(); isiDropdownPptkUtama(); }
-            if (typeof BAP !== 'undefined') BAP.setelahLoad();
-            if (typeof REKAP_LS !== 'undefined') REKAP_LS.render();
-            if (typeof ARSIP_SPJ !== 'undefined') ARSIP_SPJ.render();
-            if (typeof PB !== 'undefined') PB.render();
-            if (!modeRingan) {
-                const tbAkun = document.getElementById('tabelAkunBody'); if (tbAkun && tbAkun.innerHTML !== '') renderTabelAkunAdmin();
-                const tbPen = document.getElementById('tabelPenyediaBody'); if (tbPen && tbPen.innerHTML !== '') renderTabelPenyediaAdmin();
-                const tbRef = document.getElementById('tabelReferensiBody'); if (tbRef && tbRef.innerHTML !== '') renderTabelReferensiAdmin();
-            }
+            if (data.status !== 'success') { showToast("Gagal mengambil data dari server: " + (data.message || ''), 'error'); return false; }
+            terapkanDataServer_(data, modeRingan, opts);
+            if (opts.manual) showToast('Data berhasil diperbarui.', 'success', 2200);
+            return true;
         })
-        .catch(e => console.error(e))
-        .finally(() => { if (ic) ic.classList.remove('animate-spin'); });
+        .catch(e => {
+            console.error(e);
+            if (String(e.message) !== 'Sesi berakhir') showToast('Gagal memuat data: ' + (e.message || 'Koneksi terputus.'), 'error');
+            return false;
+        })
+        .finally(() => {
+            if (ic) ic.classList.remove('animate-spin');
+            if (btnRef) btnRef.disabled = false;
+        });
 }
 
 function formatRupiah(amount) { return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(amount); }
@@ -971,7 +1050,8 @@ function badgeStatusAkun(status) {
 
 function renderTabelAkunAdmin() {
     const tbody = document.getElementById('tabelAkunBody'); const tbPptk = document.getElementById('tabelPptkBody');
-    if (!tbody || !tbPptk) return; tbody.innerHTML = ''; tbPptk.innerHTML = '';
+    if (!tbody || !tbPptk) return;
+    const rowsAkun = [], rowsPptk = [];
     (window.DATABASE_AKUN || []).forEach((akun, index) => {
         const nama = escapeHtml(akun.namaLengkap);
         const nonaktif = String(akun.status || 'AKTIF').toUpperCase() === 'NONAKTIF';
@@ -983,7 +1063,7 @@ function renderTabelAkunAdmin() {
             : `<button onclick="toggleStatusAkun(${index})" title="Nonaktifkan akun (putus akses &amp; jaga riwayat)" class="px-2 py-1 bg-slate-100 text-slate-600 border border-slate-300 rounded text-[10px] font-bold hover:bg-red-50 hover:text-red-600 hover:border-red-200 mr-1"><i class="fa-solid fa-power-off"></i></button>`;
 
         if (akun.role === 'PPTK') {
-            tbPptk.innerHTML += `
+            rowsPptk.push(`
             <tr class="hover:bg-slate-50 transition-colors ${rowDim}">
                 <td class="p-3 px-4 border-b border-slate-200 font-bold text-slate-800 text-xs">${nama}${unitTxt}</td>
                 <td class="p-3 px-4 border-b border-slate-200 text-slate-500 text-[11px]"><div class="font-mono">${escapeHtml(akun.nip || '-')}</div>${kontakTxt ? `<div class="text-[10px] text-slate-400 mt-0.5">${kontakTxt}</div>` : ''}</td>
@@ -992,7 +1072,7 @@ function renderTabelAkunAdmin() {
                     ${btnToggle}<button onclick="editDataPptk(${index})" title="Edit PPTK" class="px-2 py-1 bg-amber-50 text-amber-600 border border-amber-200 rounded text-[10px] font-bold hover:bg-amber-100"><i class="fa-solid fa-pen"></i></button>
                     <button onclick="hapusDataAkun(${index})" title="Hapus permanen" class="px-2 py-1 bg-red-50 text-red-600 border border-red-200 rounded text-[10px] font-bold hover:bg-red-100 ml-1"><i class="fa-solid fa-trash"></i></button>
                 </td>
-            </tr>`;
+            </tr>`);
         }
         const warna = { SUPER_ADMIN: 'bg-amber-50 text-amber-700 border-amber-200', PPTK: 'bg-blue-50 text-blue-700 border-blue-200', STAFF_PPK: 'bg-purple-50 text-purple-700 border-purple-200', VERIFIKATOR: 'bg-emerald-50 text-emerald-700 border-emerald-200', BENDAHARA: 'bg-teal-50 text-teal-700 border-teal-200', STAFF_KEUANGAN: 'bg-sky-50 text-sky-700 border-sky-200' }[akun.role] || 'bg-slate-100 text-slate-700 border-slate-200';
         const roleBadge = `<span class="px-2.5 py-1 ${warna} text-[10px] font-bold rounded-md border">${escapeHtml(akun.role)}</span>`;
@@ -1003,7 +1083,7 @@ function renderTabelAkunAdmin() {
         const identitasLogin = akun.username
             ? `<div class="text-blue-600 font-bold font-mono">${escapeHtml(akun.username)}</div>`
             : `<div class="text-red-500 italic text-[10px]">Belum Punya Akun</div>`;
-        tbody.innerHTML += `
+        rowsAkun.push(`
             <tr class="hover:bg-slate-50 transition-colors ${rowDim}">
                 <td class="p-3 px-4 border-b border-slate-200 font-bold text-slate-800 text-xs">${nama}${unitTxt}${kontakTxt ? `<div class="text-[10px] text-slate-400 font-normal">${kontakTxt}</div>` : ''}</td>
                 <td class="p-3 px-4 border-b border-slate-200 text-slate-500 text-[11px]">${identitasLogin}<div class="mt-1">${badgeStatusAkun(akun.status)}</div></td>
@@ -1013,18 +1093,23 @@ function renderTabelAkunAdmin() {
                     ${tombolUji}${tombolCabut}${btnToggle}<button onclick="editDataAkun(${index})" title="Edit akun" class="px-2 py-1 bg-amber-50 text-amber-600 border border-amber-200 rounded text-[10px] font-bold hover:bg-amber-100"><i class="fa-solid fa-pen"></i></button>
                     <button onclick="hapusDataAkun(${index})" title="Hapus permanen" class="px-2 py-1 bg-red-50 text-red-600 border border-red-200 rounded text-[10px] font-bold hover:bg-red-100 ml-1"><i class="fa-solid fa-trash"></i></button>
                 </td>
-            </tr>`;
+            </tr>`);
     });
+    tbPptk.innerHTML = rowsPptk.join('');
+    tbody.innerHTML = rowsAkun.join('');
     isiDropdownPptkUtama();
 }
 
 // Kirim perubahan akun ke server (server yang meng-hash password & memeriksa hak akses)
-function kirimAkunKeServer(payload, pesanSukses, btnId) {
+function kirimAkunKeServer(payload, pesanSukses, btnId, pesanBusy) {
     const btn = typeof btnId === 'string' ? document.getElementById(btnId) : btnId;
     const asli = btn ? btn.innerHTML : '';
+    const pakaiOverlay = !btn;
     if (btn) {
         btn.disabled = true;
         btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+    } else {
+        setBusyOverlay(true, pesanBusy || 'Memproses perubahan akun...');
     }
     return apiPost(payload)
         .then(res => {
@@ -1034,6 +1119,7 @@ function kirimAkunKeServer(payload, pesanSukses, btnId) {
         .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); return false; })
         .finally(() => {
             if (btn) { btn.disabled = false; btn.innerHTML = asli; }
+            if (pakaiOverlay) setBusyOverlay(false);
         });
 }
 
@@ -1117,7 +1203,7 @@ async function toggleStatusAkun(index) {
         tipe: akanAktif ? 'primary' : 'warning'
     });
     if (!ok) return;
-    kirimAkunKeServer({ action: 'akun_toggle_status', namaLengkap: ak.namaLengkap }, akanAktif ? 'Akun diaktifkan kembali.' : 'Akun dinonaktifkan & sesi dicabut.');
+    kirimAkunKeServer({ action: 'akun_toggle_status', namaLengkap: ak.namaLengkap }, akanAktif ? 'Akun diaktifkan kembali.' : 'Akun dinonaktifkan & sesi dicabut.', null, akanAktif ? 'Mengaktifkan akun...' : 'Menonaktifkan akun...');
 }
 async function cabutSesiAkun(index) {
     const ak = window.DATABASE_AKUN[index]; if (!ak || !ak.username) return;
@@ -1128,12 +1214,14 @@ async function cabutSesiAkun(index) {
         tipe: 'warning'
     });
     if (!ok) return;
+    setBusyOverlay(true, 'Mencabut sesi aktif...', `Memutus sesi ${ak.username}...`);
     apiPost({ action: 'akun_cabut_sesi', username: ak.username })
         .then(res => {
             if (res.status !== 'success') { showToast('Gagal: ' + res.message, 'error'); return; }
             showToast('Sesi ' + ak.username + ' berhasil dicabut.', 'success');
         })
-        .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); });
+        .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); })
+        .finally(() => setBusyOverlay(false));
 }
 async function hapusDataAkun(index) {
     const ak = window.DATABASE_AKUN[index]; if (!ak) return;
@@ -1144,7 +1232,7 @@ async function hapusDataAkun(index) {
         labelYa: 'Ya, Hapus Permanen',
         tipe: 'danger'
     });
-    if (ok) kirimAkunKeServer({ action: 'akun_hapus', namaLengkap: ak.namaLengkap }, 'Berhasil dihapus dari server.');
+    if (ok) kirimAkunKeServer({ action: 'akun_hapus', namaLengkap: ak.namaLengkap }, 'Berhasil dihapus dari server.', null, 'Menghapus akun...');
 }
 function bukaModalSuperAdmin(tabAwal) {
     const isAdmin = sesiAktif.role === 'SUPER_ADMIN';
@@ -1344,6 +1432,7 @@ async function hapusDataPenyedia(namaPelaksana) {
         tipe: 'danger'
     });
     if (!ok) return;
+    setBusyOverlay(true, 'Menghapus penyedia...', namaPelaksana);
     apiPost({ action: 'penyedia_hapus', pelaksana: namaPelaksana })
         .then(res => {
             if (res.status !== 'success') { showToast('Gagal menghapus: ' + res.message, 'error'); return; }
@@ -1353,7 +1442,8 @@ async function hapusDataPenyedia(namaPelaksana) {
                 showToast('Penyedia berhasil dihapus.');
             });
         })
-        .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); });
+        .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); })
+        .finally(() => setBusyOverlay(false));
 }
 
 // ============================================================================
@@ -1541,6 +1631,7 @@ async function hapusDataReferensi(idx) {
         tipe: 'danger'
     });
     if (!ok) return;
+    setBusyOverlay(true, 'Menghapus nomenklatur...', x.subKegiatan);
     apiPost({ action: 'referensi_hapus', program: x.program, kegiatan: x.kegiatan, subKegiatan: x.subKegiatan })
         .then(res => {
             if (res.status !== 'success') { showToast('Gagal menghapus: ' + res.message, 'error'); return; }
@@ -1550,7 +1641,8 @@ async function hapusDataReferensi(idx) {
                 showToast('Sub Kegiatan berhasil dihapus dari master.');
             });
         })
-        .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); });
+        .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); })
+        .finally(() => setBusyOverlay(false));
 }
 
 // ============================================================================
@@ -1817,8 +1909,15 @@ function simpanProfilMandiri(ev) {
     apiPost({ action: 'akun_update_profil', unitKerja, email, wa })
         .then(res => {
             if (res.status !== 'success') { showToast('Gagal menyimpan profil: ' + res.message, 'error'); return; }
-            if (res.user) setSesiUser(res.user);
-            tarikDataDariServer();
+            if (res.user) {
+                setSesiUser(res.user);
+                const ak = (window.DATABASE_AKUN || []).find(a =>
+                    (a.username && a.username.toLowerCase() === String(res.user.username || '').toLowerCase()) ||
+                    String(a.namaLengkap || '').trim() === String(res.user.namaLengkap || '').trim()
+                );
+                if (ak) { ak.unitKerja = res.user.unitKerja || ''; ak.email = res.user.email || ''; ak.wa = res.user.wa || ''; }
+                isiDropdownPptkUtama();
+            }
             closeModal('modalAkunSaya');
             showToast('Profil & kontak tersimpan.');
         })

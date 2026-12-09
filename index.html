@@ -7,8 +7,8 @@
     <title>Sistem ERP SPJ GU & LS - DISPERKIMTAN</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
     <script>
         tailwind.config = { 
@@ -31,17 +31,42 @@
       .font-credit { font-family: 'Montserrat', sans-serif; letter-spacing: 0.05em; }
 
       .kartu { background: #fff; border: 1px solid #e2e8f0; border-radius: .5rem; box-shadow: 0 1px 2px rgba(15, 23, 42, .05); }
+      @keyframes topBarSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+      .top-bar-runner { width: 32%; animation: topBarSlide 1.15s ease-in-out infinite; }
     </style>
 </head>
 <body class="bg-sipd-light font-sans text-sipd-slate h-screen overflow-hidden flex flex-col">
+    <!-- TOP PROGRESS BAR & STATUS PILL (indikator aktif setiap koneksi ke server) -->
+    <div id="top-loading-bar" class="fixed top-0 left-0 right-0 h-[3px] bg-emerald-100/80 z-[9998] overflow-hidden hidden pointer-events-none">
+        <div class="h-full bg-gradient-to-r from-sipd-emerald via-sky-500 to-sipd-emerald top-bar-runner rounded-r-full"></div>
+    </div>
+    <div id="top-loading-pill" class="fixed top-3 left-1/2 -translate-x-1/2 z-[9998] hidden pointer-events-none">
+        <div class="bg-sipd-navy/95 text-white px-3.5 py-1.5 rounded-full shadow-lg border border-white/15 flex items-center gap-2 text-[11px] font-semibold backdrop-blur-sm">
+            <i class="fa-solid fa-spinner fa-spin text-emerald-400"></i>
+            <span id="top-loading-text">Menyinkronkan data...</span>
+        </div>
+    </div>
+
+    <!-- ACTION BUSY OVERLAY (untuk aksi hapus / ubah status / upload PB sah agar anti double-click) -->
+    <div id="action-busy-overlay" class="fixed inset-0 bg-sipd-navy/50 backdrop-blur-[2px] z-[9990] hidden items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl border border-slate-200 px-6 py-5 max-w-xs w-full text-center">
+            <div class="w-11 h-11 mx-auto mb-3 relative">
+                <div class="absolute inset-0 border-4 border-slate-200 rounded-full"></div>
+                <div class="absolute inset-0 border-4 border-sipd-emerald rounded-full border-t-transparent animate-spin"></div>
+            </div>
+            <div id="action-busy-title" class="text-sm font-bold text-sipd-slate">Memproses...</div>
+            <div id="action-busy-sub" class="text-[11px] text-slate-500 mt-1 leading-relaxed">Mohon tunggu sebentar, jangan tutup halaman ini.</div>
+        </div>
+    </div>
+
     <!-- GLOBAL LOADING SCREEN -->
     <div id="global-loader" class="fixed inset-0 bg-sipd-light z-[9999] flex-col items-center justify-center hidden">
         <div class="w-16 h-16 mb-5 relative">
             <div class="absolute inset-0 border-4 border-slate-200 rounded-full"></div>
             <div class="absolute inset-0 border-4 border-sipd-emerald rounded-full border-t-transparent animate-spin"></div>
         </div>
-        <h2 class="text-xl font-bold text-sipd-slate tracking-tight mb-1">Memuat Sistem...</h2>
-        <p class="text-xs text-slate-500 font-medium tracking-wide">Menyinkronkan data dengan Database Server</p>
+        <h2 id="global-loader-title" class="text-xl font-bold text-sipd-slate tracking-tight mb-1">Memuat Sistem...</h2>
+        <p id="global-loader-sub" class="text-xs text-slate-500 font-medium tracking-wide">Menyinkronkan data dengan Database Server</p>
     </div>
 
     <!-- LOGIN SCREEN -->
@@ -170,7 +195,7 @@
                 
                 <div class="flex items-center gap-2 sm:gap-3 shrink-0">
                     <span id="header-tahun-badge" class="px-2.5 py-1 bg-sipd-navy text-white rounded text-[10px] font-bold tracking-wider shadow-sm"><i class="fa-regular fa-calendar me-1 text-emerald-400"></i>TA <span id="header-tahun-val">2026</span></span>
-                    <button onclick="tarikDataDariServer()" class="w-8 h-8 rounded-full bg-slate-50 border border-slate-200 text-slate-500 flex items-center justify-center hover:bg-slate-100 hover:text-sipd-emerald transition-colors shadow-sm" title="Refresh Data"><i class="fa-solid fa-rotate" id="refresh-icon"></i></button>
+                    <button id="btn-refresh-data" onclick="tarikDataDariServer(false, { manual: true })" class="w-8 h-8 rounded-full bg-slate-50 border border-slate-200 text-slate-500 flex items-center justify-center hover:bg-slate-100 hover:text-sipd-emerald disabled:opacity-50 transition-colors shadow-sm" title="Refresh Data"><i class="fa-solid fa-rotate" id="refresh-icon"></i></button>
                     <div class="relative">
                         <div onclick="toggleProfileMenu()" class="w-9 h-9 rounded-full border border-slate-200 flex items-center justify-center text-slate-500 cursor-pointer hover:border-sipd-emerald transition-colors bg-white shadow-sm overflow-hidden" title="Profil Akun"><i class="fa-solid fa-user"></i></div>
                         <div id="profileDropdown" class="hidden absolute right-0 mt-3 w-72 bg-white rounded-xl shadow-lg border border-slate-100 z-50 overflow-hidden transition-all origin-top-right">
@@ -2225,11 +2250,11 @@
         <button type="button" onclick="sembunyiToast()" class="text-white/60 hover:text-white text-xs ml-1 shrink-0"><i class="fa-solid fa-xmark"></i></button>
     </div>
 
-    <script src="config.js?v=76"></script>
-    <script src="app.js?v=81"></script>
-    <script src="spj.js?v=81"></script>
+    <script src="config.js?v=82"></script>
+    <script src="app.js?v=82"></script>
+    <script src="spj.js?v=82"></script>
     <script src="bap.js?v=80"></script>
-    <script src="pindahbuku.js?v=81"></script>
+    <script src="pindahbuku.js?v=82"></script>
     
     <script>
         const catatanRevisiArea = document.getElementById('catatanRevisiInput');

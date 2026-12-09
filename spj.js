@@ -243,7 +243,7 @@ function kirimPengajuanSpjBaru(e) {
                 }
             } else { showToast("GAGAL MENYIMPAN!\n" + (res.message || res.pesan || JSON.stringify(res)), 'error'); }
         })
-        .catch(err => showToast("KONEKSI TERPUTUS!\nError: " + err.message, 'error'))
+        .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast("KONEKSI TERPUTUS!\nError: " + err.message, 'error'); })
         .finally(() => { 
             btn.innerHTML = 'Lanjut ke Form Upload <i class="fa-solid fa-arrow-right"></i>'; 
             btn.disabled = false; 
@@ -578,7 +578,7 @@ function renderTabelSpj() {
         return;
     }
 
-    dataHalamanIni.forEach(item => {
+    const rowsHtml = dataHalamanIni.map(item => {
         const jenisSurat = String(item.jenisSurat || 'GU');
         let badge = `<span class="px-2.5 py-0.5 rounded-full border border-slate-200 font-bold text-slate-600 bg-slate-100 text-[10px] tracking-wide">MENUNGGU</span>`;
         if (item.status === 'DISETUJUI') {
@@ -615,7 +615,7 @@ function renderTabelSpj() {
         const belumUploadBadge = (!item.linkKeuangan || item.linkKeuangan === '-') && (!item.linkSpj || item.linkSpj === '-')
             ? '<div class="mt-1"><span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-200 text-[9px] font-bold">Belum Upload</span></div>' : '';
 
-        tbody.innerHTML += `
+        return `
             <tr class="${rowHover} border-b border-slate-100 transition-colors">
                 <td class="py-3.5 px-3.5 text-xs align-top whitespace-nowrap text-slate-500 font-medium">${formatTanggalIndo(item.createdAt)}</td>
                 <td class="py-3.5 px-3.5 text-xs align-top max-w-[180px] whitespace-normal break-words">
@@ -644,6 +644,7 @@ function renderTabelSpj() {
             </tr>
         `;
     });
+    tbody.innerHTML = rowsHtml.join('');
 }
 
 // Pemilik SPJ (PPTK) atau SUPER_ADMIN boleh mengunggah selama status BELUM_DIPROSES / REVISI
@@ -1071,8 +1072,14 @@ function bukaFormEdit() {
     closeModal('modalVerify'); openModal('modalNewSpj');
 }
 
-function actionSetujui() { pendingStatusChange = 'DISETUJUI'; prosesUpdateStatusAksi(); }
+let _sedangUpdateStatus = false;
+function actionSetujui() {
+    if (_sedangUpdateStatus) return;
+    pendingStatusChange = 'DISETUJUI';
+    prosesUpdateStatusAksi();
+}
 function toggleActionForm(type) {
+    if (_sedangUpdateStatus) return;
     if (type === 'SUDAH DIPINDAHBUKUKAN' && typeof PB !== 'undefined') {
         const item = spjData.find(i => String(i.id) === String(activeSelectedId));
         if (!item) return;
@@ -1092,19 +1099,45 @@ function toggleActionForm(type) {
 }
 
 function prosesUpdateStatusAksi() {
+    if (_sedangUpdateStatus) return;
     let payload = { action: 'update_status', id: activeSelectedId, status: pendingStatusChange, noPb: '', tglPb: '', catatanRevisi: '', buktiPb: '' };
     if (pendingStatusChange === 'REVISI' || pendingStatusChange === 'DITOLAK') { payload.catatanRevisi = document.getElementById('catatanRevisiInput').value; if(!payload.catatanRevisi) { showToast('Catatan wajib diisi!', 'warning'); return; } } 
     else if (pendingStatusChange === 'SUDAH DIPINDAHBUKUKAN') { payload.noPb = document.getElementById('noPbInput').value; payload.tglPb = document.getElementById('tglPbInput').value; payload.buktiPb = document.getElementById('buktiPbInput').value; if(!payload.noPb || !payload.tglPb) { showToast('No PB & Tgl wajib diisi!', 'warning'); return; } }
     
-    const btn = document.getElementById('btnConfirmAction'); if (btn) { btn.innerText = 'MEMPROSES...'; btn.disabled = true; }
-    
-    apiPost(payload)
+    _sedangUpdateStatus = true;
+    const semuaBtnIds = ['btnSetuju', 'btnRevisi', 'btnTolak', 'btnPb', 'btnEditTeksVerif', 'btnConfirmAction'];
+    semuaBtnIds.forEach(id => { const el = document.getElementById(id); if (el) el.disabled = true; });
+
+    const isSetuju = pendingStatusChange === 'DISETUJUI';
+    const btnSetuju = document.getElementById('btnSetuju');
+    const btnConfirm = document.getElementById('btnConfirmAction');
+    const asliSetuju = btnSetuju ? btnSetuju.innerHTML : '';
+    const asliConfirm = btnConfirm ? btnConfirm.innerHTML : 'Simpan';
+
+    if (isSetuju && btnSetuju) {
+        btnSetuju.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> PROSES...';
+    } else if (btnConfirm) {
+        btnConfirm.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>MEMPROSES...';
+    }
+
+    const labelStatus = isSetuju ? 'Menyetujui & mengirim email notifikasi...' : 'Menyimpan perubahan status SPJ...';
+    apiPost(payload, { label: labelStatus })
     .then(res => {
-        if(res.status === 'success') { showToast(`Sukses memperbarui status.`); document.getElementById('confirmActionContainer').classList.add('hidden'); tarikDataDariServer(true).then(() => { bukaModalVerifikasi(activeSelectedId); }); } 
-        else { showToast("GAGAL UPDATE:\n" + res.message, 'error'); }
+        if(res.status === 'success') {
+            showToast(`Sukses memperbarui status.`);
+            document.getElementById('confirmActionContainer').classList.add('hidden');
+            return tarikDataDariServer(true).then(() => { bukaModalVerifikasi(activeSelectedId); });
+        } else {
+            showToast("GAGAL UPDATE:\n" + res.message, 'error');
+        }
     })
-    .catch(err => { showToast("KONEKSI TERPUTUS:\n" + err.message, 'error'); })
-    .finally(() => { if (btn) { btn.innerText = 'Simpan'; btn.disabled = false; } });
+    .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast("KONEKSI TERPUTUS:\n" + err.message, 'error'); })
+    .finally(() => {
+        _sedangUpdateStatus = false;
+        semuaBtnIds.forEach(id => { const el = document.getElementById(id); if (el) el.disabled = false; });
+        if (isSetuju && btnSetuju) btnSetuju.innerHTML = asliSetuju;
+        if (btnConfirm) btnConfirm.innerHTML = asliConfirm;
+    });
 }
 
 function kirimEmailManual() {

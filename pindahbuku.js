@@ -653,9 +653,25 @@ const PB = (function () {
         apiPost(payload)
             .then(res => {
                 if (res.status !== 'success') { showToast('Gagal menyimpan PB: ' + res.message, 'error'); return; }
+                window.DATABASE_PB_PENERIMA = window.DATABASE_PB_PENERIMA || [];
+                formItems.forEach(it => {
+                    const nm = String(it.namaPenerima || '').trim();
+                    const rk = String(it.noRek || '').replace(/\s+/g, '');
+                    if (!nm || !rk) return;
+                    const ada = window.DATABASE_PB_PENERIMA.some(p =>
+                        String(p.nama || '').trim().toUpperCase() === nm.toUpperCase() && String(p.noRek || '').trim() === rk
+                    );
+                    if (!ada) {
+                        window.DATABASE_PB_PENERIMA.push({
+                            id: 'PEN-LOKAL-' + Date.now() + '-' + Math.floor(Math.random() * 999),
+                            nama: nm, noRek: rk, bank: String(it.bank || 'Bank Jatim').trim(),
+                            npwpNik: String(it.npwpNik || '').trim(), kategori: 'UMUM', status: 'AKTIF'
+                        });
+                    }
+                });
                 closeModal('modalFormPb');
                 showToast(`Draft PB tersimpan (${res.noPbLengkap}). Silakan cetak, minta TTD & stempel Bank Jatim, lalu unggah Bukti Sah.`, 'success', 5500);
-                return tarikDataDariServer(false).then(() => { switchSubTab('daftar'); });
+                return tarikDataDariServer(true).then(() => { switchSubTab('daftar'); });
             })
             .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
             .finally(() => { btn.disabled = false; btn.innerHTML = asli; });
@@ -672,13 +688,15 @@ const PB = (function () {
             tipe: 'danger'
         });
         if (!ok) return;
+        if (typeof setBusyOverlay === 'function') setBusyOverlay(true, 'Menghapus draft Surat PB...', h.noPbLengkap);
         apiPost({ action: 'pb_hapus', idPb })
             .then(res => {
                 if (res.status !== 'success') { showToast('Gagal menghapus draft: ' + res.message, 'error'); return; }
                 showToast('Draft Surat PB dihapus.');
-                tarikDataDariServer(true);
+                return tarikDataDariServer(true);
             })
-            .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); });
+            .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
+            .finally(() => { if (typeof setBusyOverlay === 'function') setBusyOverlay(false); });
     }
 
     // ========================================================================
@@ -723,6 +741,7 @@ const PB = (function () {
 
         const btn = $('btnSubmitBuktiPb'), asli = btn.innerHTML;
         btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Mengunggah &amp; Menyinkronkan...';
+        if (typeof setBusyOverlay === 'function') setBusyOverlay(true, 'Membaca file scan...', file.name);
 
         try {
             const b64 = await new Promise((resolve, reject) => {
@@ -731,6 +750,15 @@ const PB = (function () {
                 r.onerror = () => reject(new Error('Gagal membaca file scan.'));
                 r.readAsDataURL(file);
             });
+            if (typeof setBusyOverlay === 'function') {
+                setBusyOverlay(
+                    true,
+                    gantiBuktiSaja ? 'Memperbarui file scan Bukti PB...' : 'Mengunggah & Menyelesaikan PB...',
+                    gantiBuktiSaja
+                        ? 'Menyimpan file terbaru ke Google Drive...'
+                        : 'Menyimpan scan ke Drive & menyinkronkan SPJ GU, Email PPTK, BKU, Kwitansi & Pajak...'
+                );
+            }
             const res = await apiPost({
                 action: 'pb_upload_final',
                 idPb, tglCair, gantiBuktiSaja,
@@ -742,6 +770,8 @@ const PB = (function () {
                 return;
             }
             closeModal('modalUploadBuktiPb');
+            if (typeof setBusyOverlay === 'function') setBusyOverlay(true, 'Memperbarui tampilan...', 'Menarik data transaksi terbaru...');
+            await tarikDataDariServer(true);
             if (res.gantiBuktiSaja) {
                 showToast('File scan Bukti PB Sah berhasil diperbarui.');
             } else {
@@ -752,11 +782,11 @@ const PB = (function () {
                 if (res.jmlPajak) ringkas.push(`${res.jmlPajak} Rekap Pajak`);
                 showToast('Pindahbuku Selesai! ' + ringkas.join(' • '), 'success', 6000);
             }
-            await tarikDataDariServer(true);
         } catch (err) {
             if (String(err.message) !== 'Sesi berakhir') showToast('Gagal mengunggah bukti: ' + err.message, 'error');
         } finally {
             btn.disabled = false; btn.innerHTML = asli;
+            if (typeof setBusyOverlay === 'function') setBusyOverlay(false);
         }
     }
 
@@ -1129,10 +1159,15 @@ const PB = (function () {
     async function hapusBku(idBku) {
         const ok = await tanyaKonfirmasi({ judul: 'Hapus Baris BKU?', pesan: 'Baris transaksi BKU ini akan dihapus dan saldo berjalan akan dihitung ulang.', labelYa: 'Ya, Hapus', tipe: 'danger' });
         if (!ok) return;
-        apiPost({ action: 'bku_hapus', idBku }).then(res => {
-            if (res.status !== 'success') { showToast('Gagal menghapus: ' + res.message, 'error'); return; }
-            showToast('Baris BKU dihapus.'); tarikDataDariServer(true);
-        });
+        if (typeof setBusyOverlay === 'function') setBusyOverlay(true, 'Menghapus baris BKU...');
+        apiPost({ action: 'bku_hapus', idBku })
+            .then(res => {
+                if (res.status !== 'success') { showToast('Gagal menghapus: ' + res.message, 'error'); return; }
+                showToast('Baris BKU dihapus.');
+                return tarikDataDariServer(true);
+            })
+            .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
+            .finally(() => { if (typeof setBusyOverlay === 'function') setBusyOverlay(false); });
     }
 
     // ========================================================================
@@ -1190,19 +1225,27 @@ const PB = (function () {
         apiPost({
             action: 'kwt_simpan', idKwt: v('kwtFormId'), idPb: v('kwtPilihPb'),
             uraian: v('kwtUraian'), nominal: v('kwtNominal'), penerima: v('kwtPenerima')
-        }).then(res => {
-            if (res.status !== 'success') { showToast('Gagal menyimpan kwitansi: ' + res.message, 'error'); return; }
-            closeModal('modalKwtForm'); showToast('Kwitansi tersimpan.'); tarikDataDariServer(true);
-        }).finally(() => { btn.disabled = false; btn.innerHTML = asli; });
+        })
+            .then(res => {
+                if (res.status !== 'success') { showToast('Gagal menyimpan kwitansi: ' + res.message, 'error'); return; }
+                closeModal('modalKwtForm'); showToast('Kwitansi tersimpan.'); return tarikDataDariServer(true);
+            })
+            .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
+            .finally(() => { btn.disabled = false; btn.innerHTML = asli; });
     }
 
     async function hapusKwt(idKwt) {
         const ok = await tanyaKonfirmasi({ judul: 'Hapus Baris Kwitansi?', pesan: 'Data kwitansi ini akan dihapus dari Rekap Kwitansi GU.', labelYa: 'Ya, Hapus', tipe: 'danger' });
         if (!ok) return;
-        apiPost({ action: 'kwt_hapus', idKwt }).then(res => {
-            if (res.status !== 'success') { showToast('Gagal menghapus: ' + res.message, 'error'); return; }
-            showToast('Kwitansi dihapus.'); tarikDataDariServer(true);
-        });
+        if (typeof setBusyOverlay === 'function') setBusyOverlay(true, 'Menghapus kwitansi GU...');
+        apiPost({ action: 'kwt_hapus', idKwt })
+            .then(res => {
+                if (res.status !== 'success') { showToast('Gagal menghapus: ' + res.message, 'error'); return; }
+                showToast('Kwitansi dihapus.');
+                return tarikDataDariServer(true);
+            })
+            .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
+            .finally(() => { if (typeof setBusyOverlay === 'function') setBusyOverlay(false); });
     }
 
     // ========================================================================
@@ -1297,19 +1340,27 @@ const PB = (function () {
             jenisPajak: v('pjkJenisPajak'), dpp: v('pjkDpp'), jumlahPajak: v('pjkJumlah'),
             namaRekanan: v('pjkRekanan'), npwpNik: v('pjkNpwp'),
             ntpn: v('pjkNtpn'), idBilling: v('pjkBilling'), statusLapor: v('pjkStatus')
-        }).then(res => {
-            if (res.status !== 'success') { showToast('Gagal menyimpan pajak: ' + res.message, 'error'); return; }
-            closeModal('modalPajakGuForm'); showToast('Data Rekap Pajak tersimpan.'); tarikDataDariServer(true);
-        }).finally(() => { btn.disabled = false; btn.innerHTML = asli; });
+        })
+            .then(res => {
+                if (res.status !== 'success') { showToast('Gagal menyimpan pajak: ' + res.message, 'error'); return; }
+                closeModal('modalPajakGuForm'); showToast('Data Rekap Pajak tersimpan.'); return tarikDataDariServer(true);
+            })
+            .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
+            .finally(() => { btn.disabled = false; btn.innerHTML = asli; });
     }
 
     async function hapusPajak(idPajak) {
         const ok = await tanyaKonfirmasi({ judul: 'Hapus Baris Pajak?', pesan: 'Baris pajak ini akan dihapus dari Rekap Pajak GU.', labelYa: 'Ya, Hapus', tipe: 'danger' });
         if (!ok) return;
-        apiPost({ action: 'pajak_gu_hapus', idPajak }).then(res => {
-            if (res.status !== 'success') { showToast('Gagal menghapus: ' + res.message, 'error'); return; }
-            showToast('Baris pajak dihapus.'); tarikDataDariServer(true);
-        });
+        if (typeof setBusyOverlay === 'function') setBusyOverlay(true, 'Menghapus data pajak...');
+        apiPost({ action: 'pajak_gu_hapus', idPajak })
+            .then(res => {
+                if (res.status !== 'success') { showToast('Gagal menghapus: ' + res.message, 'error'); return; }
+                showToast('Baris pajak dihapus.');
+                return tarikDataDariServer(true);
+            })
+            .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
+            .finally(() => { if (typeof setBusyOverlay === 'function') setBusyOverlay(false); });
     }
 
     // ========================================================================
@@ -1400,22 +1451,29 @@ const PB = (function () {
             action: 'pb_penerima_simpan', id: editPenerimaId,
             nama: v('penPbNama'), noRek: v('penPbNoRek'), bank: v('penPbBank'),
             npwpNik: v('penPbNpwp'), kategori: v('penPbKategori'), status: 'AKTIF'
-        }).then(res => {
-            if (res.status !== 'success') { showToast('Gagal: ' + res.message, 'error'); return; }
-            if (res.penerima) window.DATABASE_PB_PENERIMA = res.penerima;
-            resetMasterPenerima(); renderMasterPenerima(); isiDatalistPenerima();
-            showToast('Master Penerima PB tersimpan.');
-        }).finally(() => { btn.disabled = false; btn.innerHTML = asli; });
+        })
+            .then(res => {
+                if (res.status !== 'success') { showToast('Gagal: ' + res.message, 'error'); return; }
+                if (res.penerima) window.DATABASE_PB_PENERIMA = res.penerima;
+                resetMasterPenerima(); renderMasterPenerima(); isiDatalistPenerima();
+                showToast('Master Penerima PB tersimpan.');
+            })
+            .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
+            .finally(() => { btn.disabled = false; btn.innerHTML = asli; });
     }
     async function hapusMasterPenerima(id) {
         if (!bolehKelola()) return;
         const ok = await tanyaKonfirmasi({ judul: 'Hapus Penerima dari Master?', pesan: 'Data rekening penerima ini akan dihapus dari daftar pilihan cepat.', labelYa: 'Ya, Hapus', tipe: 'danger' });
         if (!ok) return;
-        apiPost({ action: 'pb_penerima_hapus', id }).then(res => {
-            if (res.status !== 'success') { showToast('Gagal: ' + res.message, 'error'); return; }
-            if (res.penerima) window.DATABASE_PB_PENERIMA = res.penerima;
-            renderMasterPenerima(); isiDatalistPenerima(); showToast('Penerima dihapus.');
-        });
+        if (typeof setBusyOverlay === 'function') setBusyOverlay(true, 'Menghapus penerima PB...');
+        apiPost({ action: 'pb_penerima_hapus', id })
+            .then(res => {
+                if (res.status !== 'success') { showToast('Gagal: ' + res.message, 'error'); return; }
+                if (res.penerima) window.DATABASE_PB_PENERIMA = res.penerima;
+                renderMasterPenerima(); isiDatalistPenerima(); showToast('Penerima dihapus.');
+            })
+            .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
+            .finally(() => { if (typeof setBusyOverlay === 'function') setBusyOverlay(false); });
     }
 
     // ========================================================================

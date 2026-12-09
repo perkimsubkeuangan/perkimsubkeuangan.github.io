@@ -55,13 +55,99 @@ function paksaLogout(pesan) {
     window.location.href = "index.html";
 }
 
-function apiPost(payload) {
-    payload.token = sessionStorage.getItem('sesi_token') || '';
-    return fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', body: JSON.stringify(payload) })
-        .then(res => res.json())
+const _LABEL_AKSI_API = {
+    login: 'Memverifikasi akun...',
+    load: 'Memuat data sistem...',
+    load_transaksi: 'Menyinkronkan transaksi...',
+    load_pb: 'Memuat data Pindahbuku & BKU...',
+    create: 'Menyimpan pengajuan SPJ...',
+    update_status: 'Memperbarui status SPJ...',
+    update_data_teks: 'Menyimpan perubahan SPJ...',
+    delete_pengajuan: 'Menghapus pengajuan SPJ...',
+    upload_berkas: 'Mengunggah berkas ke Drive...',
+    hapus_berkas: 'Menghapus lampiran berkas...',
+    sync_drive_berkas: 'Memindai folder Google Drive...',
+    resend_email: 'Mengirim notifikasi email...',
+    create_bap: 'Menyimpan BAP LS baru...',
+    update_bap: 'Menyimpan perubahan BAP LS...',
+    delete_bap: 'Menghapus data BAP LS...',
+    pdf_bap: 'Membuat PDF BAP A4...',
+    rekap_ls_simpan: 'Menyimpan Rekap Pencairan LS...',
+    arsip_spj_simpan: 'Menyimpan status arsip...',
+    sync_pagu: 'Menyimpan pagu anggaran...',
+    akun_simpan: 'Menyimpan data akun...',
+    akun_hapus: 'Menghapus akun...',
+    akun_toggle_status: 'Mengubah status akun...',
+    akun_cabut_sesi: 'Mencabut sesi aktif...',
+    akun_update_profil: 'Menyimpan profil akun...',
+    akun_ganti_password: 'Memperbarui password...',
+    penyedia_simpan: 'Menyimpan data penyedia...',
+    penyedia_hapus: 'Menghapus data penyedia...',
+    referensi_simpan: 'Menyimpan Master Program...',
+    referensi_hapus: 'Menghapus Master Program...',
+    log_baca: 'Memuat log aktivitas...',
+    pb_simpan: 'Menyimpan draft Surat PB...',
+    pb_hapus: 'Menghapus draft Surat PB...',
+    pb_upload_final: 'Mengunggah bukti PB sah...',
+    pb_config_simpan: 'Menyimpan pengaturan PB...',
+    pb_penerima_simpan: 'Menyimpan penerima PB...',
+    pb_penerima_hapus: 'Menghapus penerima PB...',
+    bku_simpan: 'Menyimpan transaksi BKU...',
+    bku_hapus: 'Menghapus transaksi BKU...',
+    kwt_simpan: 'Menyimpan kwitansi GU...',
+    kwt_hapus: 'Menghapus kwitansi GU...',
+    pajak_gu_simpan: 'Menyimpan rekap pajak GU...',
+    pajak_gu_hapus: 'Menghapus data pajak GU...'
+};
+const _AKSI_TIMEOUT_PANJANG = ['upload_berkas', 'pdf_bap', 'pb_upload_final', 'sync_drive_berkas'];
+let _apiPendingCount = 0;
+
+function apiPost(payload, opts) {
+    opts = opts || {};
+    const bodyObj = Object.assign({}, payload, { token: sessionStorage.getItem('sesi_token') || '' });
+    const aksi = String(bodyObj.action || '');
+    const timeoutMs = Number(opts.timeoutMs) || (_AKSI_TIMEOUT_PANJANG.includes(aksi) ? 90000 : 45000);
+    const label = opts.label || _LABEL_AKSI_API[aksi] || 'Menghubungi server...';
+    const tampilBar = !opts.silent;
+
+    if (tampilBar) {
+        _apiPendingCount++;
+        if (typeof window._setTopLoading === 'function') window._setTopLoading(true, label);
+    }
+
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+
+    return fetch(CONFIG.APPS_SCRIPT_URL, {
+        method: 'POST',
+        body: JSON.stringify(bodyObj),
+        signal: controller ? controller.signal : undefined
+    })
+        .then(res => {
+            if (!res.ok) throw new Error('Server merespons status HTTP ' + res.status);
+            return res.json();
+        })
         .then(res => {
             if (res && res.status === 'auth') { paksaLogout(res.message); throw new Error('Sesi berakhir'); }
             return res;
+        })
+        .catch(err => {
+            if (err && err.name === 'AbortError') {
+                throw new Error('Waktu tunggu server habis (' + Math.round(timeoutMs / 1000) + ' dtk). Periksa koneksi internet lalu coba lagi.');
+            }
+            if (err && String(err.message) === 'Failed to fetch') {
+                throw new Error('Tidak dapat menjangkau server. Periksa koneksi internet Anda.');
+            }
+            throw err;
+        })
+        .finally(() => {
+            if (timer) clearTimeout(timer);
+            if (tampilBar) {
+                _apiPendingCount = Math.max(0, _apiPendingCount - 1);
+                if (_apiPendingCount === 0 && typeof window._setTopLoading === 'function') {
+                    window._setTopLoading(false);
+                }
+            }
         });
 }
 
