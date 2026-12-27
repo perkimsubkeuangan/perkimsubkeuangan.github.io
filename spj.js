@@ -126,7 +126,7 @@ function ubahLabelNpdKontrak() {
     } else {
         document.getElementById('label-npd-kontrak').innerText = 'Nomor NPD';
         const lblNom2 = document.getElementById('label-nominal'); if (lblNom2) lblNom2.innerText = 'Nominal Bruto (Rp)';
-        document.getElementById('inputNpd').placeholder = 'Cth: 001/NPD/2026';
+        document.getElementById('inputNpd').placeholder = 'Cth: 001/NPD/2027';
         document.getElementById('box-cv').classList.add('hidden');
         document.getElementById('box-tahap').classList.add('hidden');
 
@@ -465,7 +465,7 @@ function terapkanFilterDanSort() {
 function exportSpjExcel() {
     const data = getFilteredSpjData();
     if (!data.length) { showToast('Tidak ada data SPJ untuk diekspor.', 'warning'); return; }
-    const ta = String(CONFIG.TAHUN_ANGGARAN || '2026');
+    const ta = String(CONFIG.TAHUN_ANGGARAN || '2027');
     const head = ['No', 'Tanggal', 'Jenis', 'No. NPD / Kontrak', 'PPTK', 'Unit Kerja', 'Program', 'Kegiatan', 'Sub Kegiatan', 'Penyedia / CV', 'Tahap', 'Uraian', 'Nominal (Rp)', 'Status', 'No. PB', 'Tanggal PB'];
     const rows = data.map((x, i) => [
         i + 1, formatTanggalIndo(x.createdAt), x.jenisSurat || 'GU', x.npd || '-', x.pptk || '-', x.unitKerja || '-',
@@ -693,7 +693,7 @@ function aturanLampiran(item, adaFile) {
     return { tampilTombol, modeRevisi, bolehHapusAktif, bolehHapusRiwayat };
 }
 
-// Opsi 2 tampilan web: hilangkan awalan ID SPJ (mis. "SPJ-20261205-131757_") agar tombol lampiran
+// Opsi 2 tampilan web: hilangkan awalan ID SPJ (mis. "SPJ-20271205-131757_") agar tombol lampiran
 // tampil ringkas (mis. "Dok_Keuangan_REV1.pdf"). Di Google Drive nama tetap memuat ID SPJ untuk fitur Cek File Drive.
 function namaTampilBerkas(namaFile) {
     const raw = String(namaFile || 'Dokumen_Lampiran').trim();

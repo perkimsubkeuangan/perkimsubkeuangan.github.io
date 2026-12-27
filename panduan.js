@@ -43,7 +43,7 @@ const PANDUAN = (function () {
                 {
                     judul: 'Masuk ke Sistem (Login)',
                     langkah: [
-                        { judul: 'Pilih Tahun Anggaran terlebih dahulu', detail: 'Pada layar login, pilih Tahun Anggaran (mis. TA 2026 atau TA 2027) sebelum mengetik password. Setiap tahun anggaran terhubung ke database & folder Google Drive yang terpisah.' },
+                        { judul: 'Pilih Tahun Anggaran terlebih dahulu', detail: 'Pada layar login, pilih Tahun Anggaran (mis. TA 2027) sebelum mengetik password. Setiap tahun anggaran terhubung ke database & folder Google Drive yang terpisah.' },
                         { judul: 'Masukkan Username / NIP dan Kata Sandi', detail: 'Ketik Username (huruf kecil) dan Kata Sandi, lalu klik tombol Masuk Ke Sistem. Salah password 5 kali berturut-turut akan mengunci login selama 15 menit demi keamanan.' },
                         { judul: 'Perhatikan Banner Tahun Arsip / Uji Coba', detail: 'Jika masuk ke tahun anggaran lama (arsip) atau tahun depan (uji coba), sistem menampilkan banner penanda di atas halaman agar tidak salah input transaksi.' },
                         { judul: 'Gunakan tombol Refresh (pojok kanan atas)', detail: 'Klik ikon putar di header kapan saja untuk menarik data paling segar langsung dari server dan membersihkan cache sementara.' }
@@ -92,7 +92,7 @@ const PANDUAN = (function () {
                 }
             ],
             tips: [
-                'Penentuan Triwulan pada GU dibaca otomatis dari bulan pada Nomor NPD (contoh: .../P2/4/2026 masuk Triwulan II), sedangkan LS dibaca dari tanggal pengajuan.',
+                'Penentuan Triwulan pada GU dibaca otomatis dari bulan pada Nomor NPD (contoh: .../P2/4/2027 masuk Triwulan II), sedangkan LS dibaca dari tanggal pengajuan.',
                 'Pengajuan berstatus DITOLAK otomatis dikeluarkan dari perhitungan realisasi pagu.'
             ]
         },
@@ -358,7 +358,7 @@ const PANDUAN = (function () {
                     ringkas: 'PPTK mengisi formulir SPJ GU berbasis Nomor NPD dan mengunggah Slot 1 (Dok. Keuangan) serta Slot 2 (Dok. SPJ).',
                     detail: [
                         'File ≤ 10 MB diunggah langsung di aplikasi; file > 10 MB lewat Google Form (otomatis masuk folder GU/.../[No. NPD]/).',
-                        'Bulan pada Nomor NPD (mis. .../4/2026) menjadi dasar perhitungan realisasi Triwulan pada Dashboard.'
+                        'Bulan pada Nomor NPD (mis. .../4/2027) menjadi dasar perhitungan realisasi Triwulan pada Dashboard.'
                     ]
                 },
                 {
@@ -1169,7 +1169,7 @@ const PANDUAN = (function () {
     function cetak() {
         const mods = (roleFilter === 'ALL') ? MODULES : MODULES.filter(m => m.roles.includes(roleFilter));
         const labelRole = roleFilter === 'ALL' ? 'Semua Peran (Lengkap)' : ('Khusus Peran: ' + roleFilter);
-        const ta = (typeof CONFIG !== 'undefined' && CONFIG.TAHUN_ANGGARAN) ? CONFIG.TAHUN_ANGGARAN : '2026';
+        const ta = (typeof CONFIG !== 'undefined' && CONFIG.TAHUN_ANGGARAN) ? CONFIG.TAHUN_ANGGARAN : '2027';
 
         const htmlBagan = ['GU', 'LS', 'NON_SPJ'].map(k => {
             const fl = FLOWS[k];

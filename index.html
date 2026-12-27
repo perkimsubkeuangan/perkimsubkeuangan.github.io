@@ -139,7 +139,7 @@
             <div class="h-16 flex items-center justify-between px-6 border-b border-slate-100 flex-shrink-0">
                 <div class="flex items-center gap-3">
                     <div class="w-8 h-8 rounded bg-sipd-navy text-white shadow-sm flex items-center justify-center"><i class="fa-solid fa-layer-group text-sm"></i></div>
-                    <div><h1 class="text-sm font-bold text-sipd-slate tracking-tight leading-tight">ERP SPJ</h1><p class="text-[9px] text-slate-400 font-bold tracking-wider">KAB. BLITAR &middot; <span id="sidebar-tahun-txt">2026</span></p></div>
+                    <div><h1 class="text-sm font-bold text-sipd-slate tracking-tight leading-tight">ERP SPJ</h1><p class="text-[9px] text-slate-400 font-bold tracking-wider">KAB. BLITAR &middot; <span id="sidebar-tahun-txt">2027</span></p></div>
                 </div>
                 <button type="button" onclick="tutupMobileSidebar()" class="md:hidden w-7 h-7 rounded border border-slate-200 text-slate-500 hover:text-red-500 flex items-center justify-center"><i class="fa-solid fa-xmark text-xs"></i></button>
             </div>
@@ -196,7 +196,7 @@
                 </div>
                 
                 <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-                    <span id="header-tahun-badge" class="px-2.5 py-1 bg-sipd-navy text-white rounded text-[10px] font-bold tracking-wider shadow-sm"><i class="fa-regular fa-calendar me-1 text-emerald-400"></i>TA <span id="header-tahun-val">2026</span></span>
+                    <span id="header-tahun-badge" class="px-2.5 py-1 bg-sipd-navy text-white rounded text-[10px] font-bold tracking-wider shadow-sm"><i class="fa-regular fa-calendar me-1 text-emerald-400"></i>TA <span id="header-tahun-val">2027</span></span>
                     <button type="button" onclick="PANDUAN.buka()" class="h-8 px-2.5 sm:px-3 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center gap-1.5 hover:bg-emerald-100 transition-colors shadow-sm text-xs font-bold" title="Buka Panduan Interaktif"><i class="fa-solid fa-book-open"></i><span class="hidden sm:inline">Panduan</span></button>
                     <button id="btn-refresh-data" onclick="tarikDataDariServer(false, { manual: true })" class="w-8 h-8 rounded-full bg-slate-50 border border-slate-200 text-slate-500 flex items-center justify-center hover:bg-slate-100 hover:text-sipd-emerald disabled:opacity-50 transition-colors shadow-sm" title="Refresh Data"><i class="fa-solid fa-rotate" id="refresh-icon"></i></button>
                     <div class="relative">
@@ -316,7 +316,7 @@
                         <div class="lg:col-span-7 bg-white rounded-lg border border-slate-200 p-4 shadow-sm flex flex-col">
                             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                                 <div>
-                                    <h3 class="text-xs font-bold text-sipd-slate flex items-center gap-1.5" id="judulGrafikDashboard"><i class="fa-solid fa-chart-column text-sipd-emerald"></i> <span>Realisasi Anggaran Per Triwulan &mdash; TA <span id="labelTahunAnggaran">2026</span></span></h3>
+                                    <h3 class="text-xs font-bold text-sipd-slate flex items-center gap-1.5" id="judulGrafikDashboard"><i class="fa-solid fa-chart-column text-sipd-emerald"></i> <span>Realisasi Anggaran Per Triwulan &mdash; TA <span id="labelTahunAnggaran">2027</span></span></h3>
                                     <p class="text-[10px] text-slate-400 mt-0.5" id="subGrafikDashboard">Perbandingan Pagu, Realisasi Cair, dan Sedang Diproses</p>
                                 </div>
                                 <div class="flex items-center gap-1.5" id="headerTriwulan">
@@ -671,7 +671,7 @@
                         <div class="bg-white rounded-lg border border-slate-200 p-3.5 shadow-sm">
                             <div class="text-[10px] font-bold uppercase text-slate-500">Total Nominal Clear</div>
                             <div class="text-sm font-extrabold font-mono text-sipd-slate mt-1.5" id="arsipStatNominal">Rp 0</div>
-                            <div class="text-[10px] text-slate-400 mt-0.5">TA <span id="arsipJudulTahun">2026</span></div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">TA <span id="arsipJudulTahun">2027</span></div>
                         </div>
                     </div>
 
@@ -1056,7 +1056,7 @@
 </div>
                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
                     <div><label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Pengajuan <span class="text-red-500">*</span></label><input type="date" id="inputTanggal" required class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700"></div>
-                    <div><label class="block text-xs font-bold text-slate-700 mb-1"><span id="label-npd-kontrak">Nomor NPD</span> <span class="text-red-500">*</span></label><input type="text" id="inputNpd" required placeholder="Cth: 001/NPD/2026" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700"></div>
+                    <div><label class="block text-xs font-bold text-slate-700 mb-1"><span id="label-npd-kontrak">Nomor NPD</span> <span class="text-red-500">*</span></label><input type="text" id="inputNpd" required placeholder="Cth: 001/NPD/2027" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700"></div>
                     <div><label class="block text-xs font-bold text-slate-700 mb-1">Nama PPTK <span class="text-red-500">*</span></label><select id="inputPptk" required onchange="autoFillKontakPptk()" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm bg-white text-slate-700"></select></div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Unit Kerja <span class="text-red-500">*</span></label>
@@ -1135,7 +1135,7 @@
                     <div class="md:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">Uraian Pekerjaan <span class="text-red-500">*</span></label><textarea id="bapUraian" required rows="3" maxlength="1000" placeholder="Cth: Pembangunan Jalan Lingkungan Desa ..." class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700"></textarea></div>
 
                     <div class="md:col-span-2 pt-2 text-xs font-bold text-sipd-slate border-b border-slate-100 pb-2"><i class="fa-solid fa-file-lines me-2 text-blue-500"></i>Kontrak / SPK</div>
-                    <div class=""><label class="block text-xs font-bold text-slate-700 mb-1">Nomor Kontrak/SPK Awal <span class="text-red-500">*</span></label><input type="text" id="bapNoKontrak" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700" required maxlength="120" placeholder="Cth: 027/01/SPK/2026"></div>
+                    <div class=""><label class="block text-xs font-bold text-slate-700 mb-1">Nomor Kontrak/SPK Awal <span class="text-red-500">*</span></label><input type="text" id="bapNoKontrak" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700" required maxlength="120" placeholder="Cth: 027/01/SPK/2027"></div>
                     <div class=""><label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Kontrak/SPK Awal <span class="text-red-500">*</span></label><input type="date" id="bapTglKontrak" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700" required></div>
                     <div id="infoKontrak" class="hidden md:col-span-2 text-[11px] bg-blue-50 border border-blue-200 text-blue-800 rounded p-2"></div>
                     <div class=""><label class="block text-xs font-bold text-slate-700 mb-1">Nilai Kontrak Awal (Rp, termasuk PPN) <span class="text-red-500">*</span></label><input type="number" id="bapNilaiKontrak" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700 font-mono" required min="1" step="any"></div>
@@ -1932,7 +1932,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">No. SPM (Opsional)</label>
-                        <input type="text" id="pbNoSpm" placeholder="Cth: 35.05/03.0/.../2026" class="w-full px-3 py-1.5 border border-slate-300 rounded text-xs font-mono">
+                        <input type="text" id="pbNoSpm" placeholder="Cth: 35.05/03.0/.../2027" class="w-full px-3 py-1.5 border border-slate-300 rounded text-xs font-mono">
                     </div>
                 </div>
 

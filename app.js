@@ -68,7 +68,7 @@ function daftarServerTahun() {
         return window.SERVER_TAHUN;
     }
     // Fallback otomatis bila config.js belum ditambahkan SERVER_TAHUN
-    const taDef = String((typeof CONFIG !== 'undefined' && CONFIG.TAHUN_ANGGARAN) ? CONFIG.TAHUN_ANGGARAN : 2026);
+    const taDef = String((typeof CONFIG !== 'undefined' && CONFIG.TAHUN_ANGGARAN) ? CONFIG.TAHUN_ANGGARAN : 2027);
     const taNext = String(Number(taDef) + 1);
     const peta = {};
     peta[taDef] = {
@@ -87,11 +87,11 @@ function daftarServerTahun() {
 function terapkanTahunAnggaran(tahun) {
     const peta = daftarServerTahun();
     const keys = Object.keys(peta);
-    const t = peta[String(tahun)] ? String(tahun) : (keys[0] || '2026');
+    const t = peta[String(tahun)] ? String(tahun) : (keys[0] || '2027');
     const cfg = peta[t] || {};
     if (typeof CONFIG !== 'undefined') {
         if (cfg.appsScriptUrl) CONFIG.APPS_SCRIPT_URL = cfg.appsScriptUrl;
-        CONFIG.TAHUN_ANGGARAN = Number(t) || 2026;
+        CONFIG.TAHUN_ANGGARAN = Number(t) || 2027;
         CONFIG._TAHUN_TERPILIH = t;
         CONFIG._TAHUN_SIAP = !!cfg.appsScriptUrl;
         CONFIG._ACTIVE_FORMS = (cfg.forms && typeof cfg.forms === 'object') ? cfg.forms : null;
@@ -108,7 +108,7 @@ function initPilihTahunLogin() {
     const saved = sessionStorage.getItem('sesi_tahun');
     const keys = Object.keys(peta).sort((a, b) => Number(b) - Number(a));
     // Default ke tahun terakhir yang URL servernya sudah aktif
-    const defKey = (saved && peta[saved]) ? saved : (keys.find(k => peta[k] && peta[k].appsScriptUrl) || keys[0] || '2026');
+    const defKey = (saved && peta[saved]) ? saved : (keys.find(k => peta[k] && peta[k].appsScriptUrl) || keys[0] || '2027');
     sel.innerHTML = keys.map(k => `<option value="${escapeHtml(k)}">${escapeHtml(peta[k].label || ('TA ' + k))}</option>`).join('');
     sel.value = defKey;
     ubahTahunLogin();
@@ -133,14 +133,14 @@ function ubahTahunLogin() {
 let filterPemilikSpj = 'ALL';
 
 // Cek apakah Google Form (> 10 MB) tersedia khusus untuk tahun anggaran aktif.
-// Mencegah berkas tahun baru (mis. TA 2027) nyasar ke Google Form & Drive TA 2026.
+// Mencegah berkas tahun anggaran baru nyasar ke Google Form & Drive tahun anggaran sebelumnya.
 function adaFormUploadAktif(jenis) {
     const key = String(jenis || 'GU').toUpperCase();
     if (typeof CONFIG !== 'undefined' && CONFIG._ACTIVE_FORMS) {
         return !!(CONFIG._ACTIVE_FORMS[key] || CONFIG._ACTIVE_FORMS[key.toLowerCase()]);
     }
-    const taAktif = String((typeof CONFIG !== 'undefined' && (CONFIG._TAHUN_TERPILIH || CONFIG.TAHUN_ANGGARAN)) || '2026');
-    if (taAktif === '2026' && typeof FORM_UPLOAD !== 'undefined' && FORM_UPLOAD[key]) {
+    const taAktif = String((typeof CONFIG !== 'undefined' && (CONFIG._TAHUN_TERPILIH || CONFIG.TAHUN_ANGGARAN)) || '2027');
+    if (taAktif === '2027' && typeof FORM_UPLOAD !== 'undefined' && FORM_UPLOAD[key]) {
         return true;
     }
     return false;
@@ -189,7 +189,7 @@ function tampilkanFlashLogin() {
 function perbaruiBannerTahun() {
     const box = document.getElementById('bannerTahunStatus');
     if (!box) return;
-    const ta = Number(CONFIG.TAHUN_ANGGARAN) || 2026;
+    const ta = Number(CONFIG.TAHUN_ANGGARAN) || 2027;
     const thKini = new Date().getFullYear();
     const peta = daftarServerTahun();
     const labelTa = (peta[String(ta)] && peta[String(ta)].label) ? String(peta[String(ta)].label) : ('TA ' + ta);
@@ -299,7 +299,7 @@ function checkLogin() {
     const pass = document.getElementById('password-input').value;
     const pe = document.getElementById('pin-error');
     const selTh = document.getElementById('tahun-input');
-    const { tahun, cfg } = terapkanTahunAnggaran(selTh ? selTh.value : '2026');
+    const { tahun, cfg } = terapkanTahunAnggaran(selTh ? selTh.value : '2027');
     if (!cfg.appsScriptUrl) { pe.innerText = `Server Tahun Anggaran ${tahun} belum diaktifkan oleh Admin.`; pe.classList.remove('hidden'); return; }
     if (!uname || !pass) { pe.innerText = "Username dan Password wajib diisi!"; pe.classList.remove('hidden'); return; }
     sessionStorage.setItem('sesi_tahun', tahun);
@@ -435,9 +435,9 @@ function masukSistem() {
     if (fSpjP) { fSpjP.classList.toggle('hidden', !isPptk); if (!isPptk) { fSpjP.value = 'ALL'; filterPemilikSpj = 'ALL'; } }
     const fBapP = document.getElementById('filterPemilikBap');
     if (fBapP) { fBapP.classList.toggle('hidden', !isPptk); if (!isPptk) fBapP.value = 'ALL'; }
-    const hv = document.getElementById('header-tahun-val'); if (hv) hv.innerText = String(CONFIG.TAHUN_ANGGARAN || '2026');
+    const hv = document.getElementById('header-tahun-val'); if (hv) hv.innerText = String(CONFIG.TAHUN_ANGGARAN || '2027');
     perbaruiBannerTahun();
-    const sv = document.getElementById('sidebar-tahun-txt'); if (sv) sv.innerText = 'TA ' + String(CONFIG.TAHUN_ANGGARAN || '2026');
+    const sv = document.getElementById('sidebar-tahun-txt'); if (sv) sv.innerText = 'TA ' + String(CONFIG.TAHUN_ANGGARAN || '2027');
     
     // Atur Pagu: hanya SUPER_ADMIN
     document.querySelectorAll('.btn-edit-pagu').forEach(btn => btn.style.display = isAdmin ? 'block' : 'none');
@@ -455,7 +455,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const savedName = sessionStorage.getItem('sesiAktif_namaLengkap');
     
     if (savedRole && savedName && sessionStorage.getItem('sesi_token')) {
-        const { tahun } = terapkanTahunAnggaran(sessionStorage.getItem('sesi_tahun') || '2026');
+        const { tahun } = terapkanTahunAnggaran(sessionStorage.getItem('sesi_tahun') || '2027');
         setGlobalLoader(true, 'Memuat Sistem...', `Menyinkronkan data TA ${tahun} dengan server...`);
         document.getElementById('login-screen').style.display = 'none';
 
@@ -594,7 +594,7 @@ function renderGrafikDashboard() {
 
     if (ringkas) {
         // Grafik status berkas GU vs LS khusus PPTK
-        if (judulEl) judulEl.innerHTML = `<i class="fa-solid fa-chart-column text-sipd-emerald"></i> <span>Ringkasan Status Berkas SPJ &mdash; TA <span id="labelTahunAnggaran">${escapeHtml(String(CONFIG.TAHUN_ANGGARAN || '2026'))}</span></span>`;
+        if (judulEl) judulEl.innerHTML = `<i class="fa-solid fa-chart-column text-sipd-emerald"></i> <span>Ringkasan Status Berkas SPJ &mdash; TA <span id="labelTahunAnggaran">${escapeHtml(String(CONFIG.TAHUN_ANGGARAN || '2027'))}</span></span>`;
         if (subEl) subEl.textContent = (filterPemilikSpj === 'MINE') ? 'Perbandingan jumlah berkas GU & LS milik Anda' : 'Perbandingan jumlah berkas GU & LS seluruh PPTK';
 
         let gu = [0, 0, 0, 0, 0], ls = [0, 0, 0, 0, 0];
@@ -628,7 +628,7 @@ function renderGrafikDashboard() {
         return;
     }
 
-    if (judulEl) judulEl.innerHTML = `<i class="fa-solid fa-chart-column text-sipd-emerald"></i> <span>Realisasi Anggaran Per Triwulan &mdash; TA <span id="labelTahunAnggaran">${escapeHtml(String(CONFIG.TAHUN_ANGGARAN || '2026'))}</span></span>`;
+    if (judulEl) judulEl.innerHTML = `<i class="fa-solid fa-chart-column text-sipd-emerald"></i> <span>Realisasi Anggaran Per Triwulan &mdash; TA <span id="labelTahunAnggaran">${escapeHtml(String(CONFIG.TAHUN_ANGGARAN || '2027'))}</span></span>`;
     if (subEl) subEl.textContent = 'Perbandingan Pagu, Realisasi Cair, dan Pengajuan Dalam Proses';
 
     const paguTw = CONFIG.PAGU_TW || [0, 0, 0, 0];
@@ -663,7 +663,7 @@ function renderGrafikDashboard() {
     });
 }
 
-// Realisasi dihitung di SERVER (Code.gs): GU = bulan pada nomor NPD (.../P2/4/2026 = bulan 4),
+// Realisasi dihitung di SERVER (Code.gs): GU = bulan pada nomor NPD (.../P2/4/2027 = bulan 4),
 // LS = tanggal pengajuan. PPTK hanya menerima ringkasan; VERIFIKATOR/BENDAHARA/PIMPINAN/SUPER_ADMIN menerima rincian.
 function hitungAnggaran() {
     const real = realisasiPagu || { ringkasan: true, totalCair: 0 };
@@ -707,7 +707,7 @@ function hitungAnggaran() {
                 </div>`;
             }).join('');
         }
-        let cat = 'Triwulan ditentukan dari bulan pada nomor NPD (contoh <b>.../P2/<u>4</u>/2026</b> = bulan 4) untuk GU, dan dari tanggal pengajuan untuk LS. “Cair” = GU sudah dipindahbukukan &amp; LS sudah disetujui; “Proses” = diajukan namun belum selesai (ditolak tidak dihitung).';
+        let cat = 'Triwulan ditentukan dari bulan pada nomor NPD (contoh <b>.../P2/<u>4</u>/2027</b> = bulan 4) untuk GU, dan dari tanggal pengajuan untuk LS. “Cair” = GU sudah dipindahbukukan &amp; LS sudah disetujui; “Proses” = diajukan namun belum selesai (ditolak tidak dihitung).';
         if (real.tanpaPeriode) cat += ` <span class="text-amber-600">${real.tanpaPeriode} pengajuan tidak terhitung karena bulan tidak dapat dibaca.</span>`;
         if (real.luarTahun) cat += ` <span class="text-slate-500">${real.luarTahun} pengajuan di luar TA ${CONFIG.TAHUN_ANGGARAN} tidak dihitung.</span>`;
         const elCat = document.getElementById('infoPaguCatatan'); if (elCat) elCat.innerHTML = cat;
@@ -1756,7 +1756,7 @@ function renderTabelLogAdmin() {
 function exportLogSistemExcel() {
     const rows = getFilteredLogAdmin();
     if (!rows.length) { showToast('Tidak ada data log untuk diekspor.', 'warning'); return; }
-    const ta = String(CONFIG.TAHUN_ANGGARAN || '2026');
+    const ta = String(CONFIG.TAHUN_ANGGARAN || '2027');
     const head = ['No', 'Waktu', 'Jenis Aktivitas', 'Pelaku', 'Detail'];
     const data = rows.map((r, i) => [i + 1, r.waktu, r.jenis, r.pelaku, r.detail]);
     const namaFile = `LOG_AKTIVITAS_ERP_${ta}`;
@@ -2272,7 +2272,7 @@ const REKAP_LS = (function () {
         const tbody = $('tabelRekapLsBody');
         const tfoot = $('tabelRekapLsFoot');
         if (!tbody) return;
-        const jTh = $('rlsJudulTahun'); if (jTh) jTh.innerText = 'TA ' + String(CONFIG.TAHUN_ANGGARAN || '2026');
+        const jTh = $('rlsJudulTahun'); if (jTh) jTh.innerText = 'TA ' + String(CONFIG.TAHUN_ANGGARAN || '2027');
 
         const semua = susunData();
         cacheBaris = semua;
@@ -2502,7 +2502,7 @@ const REKAP_LS = (function () {
     function exportExcel() {
         const data = susunData();
         if (!data.length) { showToast('Belum ada data kontrak LS yang disetujui untuk diekspor.', 'warning'); return; }
-        const ta = String(CONFIG.TAHUN_ANGGARAN || '2026');
+        const ta = String(CONFIG.TAHUN_ANGGARAN || '2027');
         const head = [
             'NO', 'KODE', 'NO KONTRAK', 'PENYEDIA', 'URAIAN PEKERJAAN',
             'NILAI', 'SPM UM', 'NILAI UM', 'SPM TERMIN', 'NILAI TERMIN', 'SELISIH',
@@ -2617,7 +2617,7 @@ const ARSIP_SPJ = (function () {
     function render() {
         const tbody = $('tabelArsipBody');
         if (!tbody) return;
-        const thEl = $('arsipJudulTahun'); if (thEl) thEl.textContent = String(CONFIG.TAHUN_ANGGARAN || '2026');
+        const thEl = $('arsipJudulTahun'); if (thEl) thEl.textContent = String(CONFIG.TAHUN_ANGGARAN || '2027');
 
         const semua = getDataClear();
         let guCnt = 0, lsCnt = 0, belum = 0, sudah = 0, totNom = 0;
@@ -2764,7 +2764,7 @@ const ARSIP_SPJ = (function () {
     function exportExcel() {
         const data = getDataClear();
         if (!data.length) { showToast('Belum ada SPJ Clear untuk diekspor.', 'warning'); return; }
-        const ta = String(CONFIG.TAHUN_ANGGARAN || '2026');
+        const ta = String(CONFIG.TAHUN_ANGGARAN || '2027');
         const head = ['No', 'Tanggal', 'Jenis', 'No. NPD / Kontrak', 'PPTK', 'Unit Kerja', 'Penyedia / CV', 'Tahap', 'Uraian', 'Nominal (Rp)', 'No. PB', 'Tanggal PB', 'Status Arsip', 'No. Ordner / Rak', 'Tanggal Arsip', 'Petugas Arsip'];
         const rows = data.map((x, i) => [
             i + 1, formatTanggalIndo(x.createdAt), x.jenisSurat || 'GU', x.npd || '-', x.pptk || '-', x.unitKerja || '-',

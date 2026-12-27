@@ -585,7 +585,7 @@ const BAP = (function () {
     }
 
     const retensi = (t.retensi && skema === 'RETENSI') ? Math.round(aktif * BAP_CONFIG.retensiPersen) : 0;
-    const pengUm = 0; // Pola Excel REKAP LS 2026: UM sudah diperhitungkan di Sisa % x Nilai Kontrak Aktif
+    const pengUm = 0; // Pola Excel REKAP LS 2027: UM sudah diperhitungkan di Sisa % x Nilai Kontrak Aktif
     const sebelum = kr.earlier.reduce((a, x) => a + Math.round(Number(x.pembayaranBapIni) || 0), 0);
     const sesudah = kr.later.reduce((a, x) => a + Math.round(Number(x.pembayaranBapIni) || 0), 0);
     const hit = hitungInti({ aktif, bruto, retensi, pengUm, sebelum, tarif: tarifPphTahap(t) });

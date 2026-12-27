@@ -532,7 +532,7 @@ const PB = (function () {
         else if (sk === 'PPH21_15') { it.jenisPajak = 'PPh 21 (15%)'; it.dpp = b; it.potPajak = Math.round(b * 0.15); }
         else if (sk === 'PPH23_2') { it.jenisPajak = 'PPh 23 (2%)'; it.dpp = b; it.potPajak = Math.round(b * 0.02); }
         else if (sk === 'MAMIN_PPH21') {
-            // Pola BKU 2026: Pajak Daerah 10% (10/110) + PPh 21 2,5% dari DPP (100/110)
+            // Pola BKU 2027: Pajak Daerah 10% (10/110) + PPh 21 2,5% dari DPP (100/110)
             const dpp = Math.round((100 / 110) * b);
             const pjkDaerah = Math.round(dpp * 0.10);
             const pph21 = Math.round(dpp * 0.025);
@@ -927,7 +927,7 @@ const PB = (function () {
                     <td>Dari</td><td>:</td><td>Pengguna Anggaran</td>
                 </tr>
                 <tr>
-                    <td>Tahun Anggaran</td><td>:</td><td>${e(String(CONFIG.TAHUN_ANGGARAN || '2026'))}</td>
+                    <td>Tahun Anggaran</td><td>:</td><td>${e(String(CONFIG.TAHUN_ANGGARAN || '2027'))}</td>
                     <td>Nomor</td><td>:</td><td style="word-break:break-all;"><b>${e(h.noPbLengkap)}</b></td>
                 </tr>
                 <tr>
@@ -1010,7 +1010,7 @@ const PB = (function () {
         if (!h) { showToast('Data PB tidak ditemukan.', 'error'); return; }
         const c = cfg();
         const tglTeks = tglPanjang(h.tglVerif || h.tglPb);
-        const noVerifTampil = `${c.kode_verif_prefix || '940'}/${String(h.noVerifUrut || h.noPbUrut).padStart(6, '0')}/${c.kode_skpd}/${CONFIG.TAHUN_ANGGARAN || '2026'}`;
+        const noVerifTampil = `${c.kode_verif_prefix || '940'}/${String(h.noVerifUrut || h.noPbUrut).padStart(6, '0')}/${c.kode_skpd}/${CONFIG.TAHUN_ANGGARAN || '2027'}`;
 
         const itemsA = [
             'Apakah nota pesanan/yang dipersamakan telah ada',
@@ -1558,7 +1558,7 @@ const PB = (function () {
     }
 
     function exportExcel(jenis) {
-        const ta = String(CONFIG.TAHUN_ANGGARAN || '2026');
+        const ta = String(CONFIG.TAHUN_ANGGARAN || '2027');
         if (jenis === 'PB') {
             const head = ['No', 'No. PB', 'Tgl PB', 'Sumber', 'No. NPD', 'Sub Kegiatan / Uraian', 'Bruto', 'Potongan Pajak', 'Potongan Bank', 'Netto', 'Status', 'Tgl Cair', 'Link Bukti Sah'];
             const rows = listHeader().map((h, i) => [i + 1, h.noPbLengkap, formatTanggalIndo(h.tglPb), h.sumber, h.noNpd, h.subKegiatan || h.uraian, h.totalBruto, h.totalPajak, h.totalPotBank, h.totalNetto, h.statusPb, formatTanggalIndo(h.tglCair), h.linkBuktiPb]);
