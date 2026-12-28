@@ -241,7 +241,7 @@ const BAP = (function () {
         if ($('bapPilihUm')) { $('bapPilihUm').required = false; $('bapPilihUm').value = ''; }
         $('btnSubmitBap').innerHTML = NAMA_TOMBOL_SIMPAN;
         $('judulFormBap').textContent = 'Form Input BAP LS';
-        $('subJudulFormBap').textContent = 'Isi data kontrak & pembayaran. Dokumen BAP dibuat dari template Spreadsheet.';
+        $('subJudulFormBap').textContent = 'Isi data kontrak & pembayaran. Dokumen BAP dicetak instan dalam format resmi A4.';
         $('bapNoBap').readOnly = true;
         isiPicker(false);
         isiDropdownProgram();
@@ -835,7 +835,7 @@ const BAP = (function () {
         if (!k) { showToast('Data BAP tidak ditemukan. Muat ulang halaman.', 'error'); return; }
         const ok = await tanyaKonfirmasi({
             judul: 'Hapus Permanen Data BAP?',
-            pesan: 'Baris BAP pada Spreadsheet akan dihapus permanen dan tidak dapat dikembalikan.',
+            pesan: 'Data BAP pada database server akan dihapus permanen dan tidak dapat dikembalikan.',
             detailList: [
                 ['No. BAP', k.noBap || '-'],
                 ['No. Kontrak', `${k.noKontrak || '-'} (${k.tahapBayar || '-'})`],

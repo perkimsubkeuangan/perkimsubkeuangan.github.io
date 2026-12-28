@@ -124,6 +124,7 @@ const PB = (function () {
                 window.DATABASE_PAJAK_GU = res.pajakGuList || [];
                 window._pbDataLoaded = true;
                 render();
+                if (typeof NOTIF !== 'undefined') NOTIF.perbarui(false);
                 return true;
             })
             .catch(err => {
@@ -1598,8 +1599,8 @@ const PB = (function () {
     function exportExcel(jenis) {
         const ta = String(CONFIG.TAHUN_ANGGARAN || '2027');
         if (jenis === 'PB') {
-            const head = ['No', 'No. PB', 'Tgl PB', 'Sumber', 'No. NPD', 'Sub Kegiatan / Uraian', 'Bruto', 'Potongan Pajak', 'Potongan Bank', 'Netto', 'Status', 'Tgl Cair', 'Link Bukti Sah'];
-            const rows = listHeader().map((h, i) => [i + 1, h.noPbLengkap, formatTanggalIndo(h.tglPb), h.sumber, h.noNpd, h.subKegiatan || h.uraian, h.totalBruto, h.totalPajak, h.totalPotBank, h.totalNetto, h.statusPb, formatTanggalIndo(h.tglCair), h.linkBuktiPb]);
+            const head = ['No', 'No. PB', 'Tgl PB', 'Sumber', 'No. SPJ', 'No. NPD', 'Sub Kegiatan / Uraian', 'Bruto', 'Potongan Pajak', 'Potongan Bank', 'Netto', 'Status', 'Tgl Cair', 'Link Bukti Sah'];
+            const rows = listHeader().map((h, i) => [i + 1, h.noPbLengkap, formatTanggalIndo(h.tglPb), h.sumber, h.noSpj || '', h.noNpd, h.subKegiatan || h.uraian, h.totalBruto, h.totalPajak, h.totalPotBank, h.totalNetto, h.statusPb, formatTanggalIndo(h.tglCair), h.linkBuktiPb]);
             unduhExcel(head, rows, 'PINDAHBUKU_' + ta, 'REKAP_PINDAHBUKU_' + ta);
         } else if (jenis === 'BKU') {
             const { rows } = hitungSaldoBku();

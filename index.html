@@ -213,6 +213,32 @@
                     <span id="header-tahun-badge" class="px-2.5 py-1 bg-sipd-navy text-white rounded text-[10px] font-bold tracking-wider shadow-sm"><i class="fa-regular fa-calendar me-1 text-emerald-400"></i>TA <span id="header-tahun-val">2027</span></span>
                     <button type="button" onclick="PANDUAN.buka()" class="h-8 px-2.5 sm:px-3 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center gap-1.5 hover:bg-emerald-100 transition-colors shadow-sm text-xs font-bold" title="Buka Panduan Interaktif"><i class="fa-solid fa-book-open"></i><span class="hidden sm:inline">Panduan</span></button>
                     <button id="btn-refresh-data" onclick="tarikDataDariServer(false, { manual: true })" class="w-8 h-8 rounded-full bg-slate-50 border border-slate-200 text-slate-500 flex items-center justify-center hover:bg-slate-100 hover:text-sipd-emerald disabled:opacity-50 transition-colors shadow-sm" title="Refresh Data"><i class="fa-solid fa-rotate" id="refresh-icon"></i></button>
+                    <!-- LONCENG NOTIFIKASI AKUN (SEMUA 7 ROLE — 0 KUOTA EMAIL & 0 STORAGE) -->
+                    <div class="relative" id="notifWrap">
+                        <button type="button" id="btnNotifBell" onclick="NOTIF.toggle()" class="relative w-8 h-8 rounded-full bg-slate-50 border border-slate-200 text-slate-600 flex items-center justify-center hover:bg-amber-50 hover:text-amber-600 hover:border-amber-200 transition-colors shadow-sm" title="Notifikasi Akun">
+                            <i class="fa-solid fa-bell text-xs"></i>
+                            <span id="notif-badge" class="hidden absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-red-600 text-white text-[9px] font-extrabold flex items-center justify-center shadow ring-2 ring-white">0</span>
+                        </button>
+                        <div id="notifDropdown" class="hidden absolute right-0 mt-3 w-[330px] sm:w-[390px] bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden origin-top-right">
+                            <div class="px-4 py-3 bg-sipd-navy text-white flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="text-xs font-bold flex items-center gap-1.5"><i class="fa-solid fa-bell text-amber-400"></i> Notifikasi Akun <span id="notif-unread-pill" class="hidden text-[9.5px] px-1.5 py-0.5 rounded-full bg-red-500 text-white font-extrabold"></span></div>
+                                    <div id="notif-role-sub" class="text-[10px] text-slate-300 mt-0.5 truncate">Memantau antrean &amp; status terbaru</div>
+                                </div>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    <button type="button" onclick="NOTIF.cekSekarang()" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-[11px]" title="Cek pembaruan sekarang"><i class="fa-solid fa-arrows-rotate"></i></button>
+                                    <button type="button" onclick="NOTIF.tandaiSemuaDibaca()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-emerald-500/80 text-[10px] font-bold text-white transition-colors" title="Tandai semua sudah dibaca">Baca Semua</button>
+                                </div>
+                            </div>
+                            <div id="notif-list" class="max-h-[360px] overflow-y-auto divide-y divide-slate-100 bg-white">
+                                <div class="p-6 text-center text-xs text-slate-400">Belum ada notifikasi.</div>
+                            </div>
+                            <div class="px-3.5 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                                <span id="notif-last-check"><i class="fa-regular fa-clock me-1"></i>Auto-cek tiap 2 mnt</span>
+                                <button type="button" id="btnNotifDesktop" onclick="NOTIF.toggleDesktop()" class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold text-[10px] flex items-center gap-1 transition-colors"><i class="fa-solid fa-desktop text-[9px]"></i> <span>Notif Desktop</span></button>
+                            </div>
+                        </div>
+                    </div>
                     <div class="relative">
                         <div onclick="toggleProfileMenu()" class="w-9 h-9 rounded-full border border-slate-200 flex items-center justify-center text-slate-500 cursor-pointer hover:border-sipd-emerald transition-colors bg-white shadow-sm overflow-hidden" title="Profil Akun"><i class="fa-solid fa-user"></i></div>
                         <div id="profileDropdown" class="hidden absolute right-0 mt-3 w-72 bg-white rounded-xl shadow-lg border border-slate-100 z-50 overflow-hidden transition-all origin-top-right">
@@ -1118,7 +1144,7 @@
     <div id="modalFormBap" class="fixed inset-0 bg-sipd-navy/60 backdrop-blur-sm z-[200] hidden flex items-start justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-lg shadow-xl max-w-4xl w-full my-8 relative border border-slate-200">
             <div class="flex justify-between items-center p-5 border-b border-slate-100 bg-slate-50 rounded-t-lg">
-                <div><h2 id="judulFormBap" class="text-base font-bold text-sipd-slate">Form Input BAP LS</h2><p id="subJudulFormBap" class="text-[10px] text-slate-500 mt-0.5">Isi data kontrak &amp; pembayaran. Dokumen BAP dibuat dari template Spreadsheet.</p></div>
+                <div><h2 id="judulFormBap" class="text-base font-bold text-sipd-slate">Form Input BAP LS</h2><p id="subJudulFormBap" class="text-[10px] text-slate-500 mt-0.5">Isi data kontrak &amp; pembayaran. Dokumen BAP dicetak instan dalam format resmi A4.</p></div>
                 <button type="button" onclick="BAP.tutupForm()" class="w-8 h-8 rounded bg-white border border-slate-200 text-slate-500 hover:text-red-500 shadow-sm flex items-center justify-center transition-colors"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <form id="formBap" class="p-6" onsubmit="BAP.simpan(event)" autocomplete="off">
@@ -1787,7 +1813,7 @@
         </div>
     </div>
 
-    <!-- MODAL PREVIEW BAP: PDF A4 hasil generate Spreadsheet template (ditampilkan di <iframe>) -->
+    <!-- MODAL PREVIEW BAP: Dokumen A4 resmi instan (ditampilkan di <iframe>) -->
     <div id="modalPreviewBap" class="fixed inset-0 bg-sipd-navy/60 backdrop-blur-sm z-[250] hidden flex items-start justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-lg shadow-xl max-w-5xl w-full my-4 relative border border-slate-200">
             <div class="flex justify-between items-center p-4 border-b border-slate-100 bg-slate-50 rounded-t-lg gap-3">
@@ -1817,7 +1843,7 @@
                     <button type="button" onclick="BAP.tutupPreview()" class="px-5 py-2 bg-slate-100 text-slate-600 font-bold rounded hover:bg-slate-200 transition-colors text-xs border border-slate-200">Tutup</button>
                 </div>
 
-                <div id="statusPdfLoading" class="hidden text-center py-16 text-slate-500"><i class="fa-solid fa-spinner fa-spin text-2xl text-blue-500"></i><div class="mt-3 text-sm font-medium">Membuat PDF dari Spreadsheet template...</div><div class="text-[11px] text-slate-400 mt-1">Biasanya 5&ndash;15 detik. Jangan tutup jendela ini.</div></div>
+                <div id="statusPdfLoading" class="hidden text-center py-16 text-slate-500"><i class="fa-solid fa-spinner fa-spin text-2xl text-blue-500"></i><div class="mt-3 text-sm font-medium">Menyiapkan pratinjau dokumen BAP A4...</div><div class="text-[11px] text-slate-400 mt-1">Mohon tunggu sebentar.</div></div>
                 <div id="statusPdfError" class="hidden text-center py-12">
                     <i class="fa-solid fa-triangle-exclamation text-2xl text-red-500"></i>
                     <div id="pesanPdfError" class="mt-3 text-sm text-red-600 font-medium max-w-xl mx-auto break-words"></div>
@@ -2321,11 +2347,11 @@
     </div>
 
     <script src="config.js?v=95"></script>
-    <script src="app.js?v=96"></script>
-    <script src="spj.js?v=95"></script>
-    <script src="bap.js?v=94"></script>
-    <script src="pindahbuku.js?v=96"></script>
-    <script src="panduan.js?v=90"></script>
+    <script src="app.js?v=97"></script>
+    <script src="spj.js?v=97"></script>
+    <script src="bap.js?v=97"></script>
+    <script src="pindahbuku.js?v=97"></script>
+    <script src="panduan.js?v=97"></script>
     
     <script>
         const catatanRevisiArea = document.getElementById('catatanRevisiInput');

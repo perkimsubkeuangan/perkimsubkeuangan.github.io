@@ -243,8 +243,11 @@ async function kirimPengajuanSpjBaru(e) {
                 // ... [LANJUTAN KODE DIV SUKSES SEPERTI SEMULA] ... 
 
                 if (isEditMode) {
+                    const infoRevTeks = (res.statusBaru === 'SUDAH_REVISI')
+                        ? `<p class="text-xs text-sky-700 bg-sky-50 border border-sky-200 rounded-lg px-3 py-2 max-w-md mx-auto">Status pengajuan otomatis diperbarui ke <b>SUDAH_REVISI</b> dan pemberitahuan telah dikirim ke Tim Verifikator.</p>`
+                        : '';
                     const divSukses = document.createElement('div'); divSukses.id = "pesanSuksesDiv"; divSukses.className = "text-center py-6 space-y-4";
-                    divSukses.innerHTML = `<div class="text-5xl text-emerald-500 mb-2"><i class="fa-solid fa-circle-check"></i></div><h3 class="text-lg font-bold text-slate-800">Perbaikan Data Berhasil!</h3><button onclick="closeModal('modalNewSpj');" class="mt-4 px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold shadow-md">Tutup</button>`;
+                    divSukses.innerHTML = `<div class="text-5xl text-emerald-500 mb-2"><i class="fa-solid fa-circle-check"></i></div><h3 class="text-lg font-bold text-slate-800">Perbaikan Data Berhasil!</h3>${infoRevTeks}<button onclick="closeModal('modalNewSpj');" class="mt-4 px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold shadow-md">Tutup</button>`;
                     document.getElementById('formNewSpj').parentElement.appendChild(divSukses);
                 } else {
 
@@ -1387,7 +1390,7 @@ async function hapusPengajuan(id, btn) {
     if (jenis === 'LS' && item.namaCv) detailList.splice(2, 0, ['Penyedia', item.namaCv]);
     const ok = await tanyaKonfirmasi({
         judul: `Hapus Permanen SPJ ${jenis}?`,
-        pesan: 'Baris pengajuan pada Spreadsheet akan dihapus permanen dan tidak dapat dikembalikan.',
+        pesan: 'Data pengajuan pada database server akan dihapus permanen dan tidak dapat dikembalikan.',
         detailList,
         catatan: (item.status === 'SUDAH DIPINDAHBUKUKAN' ? 'PERHATIAN: Pengajuan ini sudah dipindahbukukan; realisasi pagu akan berkurang. ' : '') + 'Berkas yang sudah diunggah di Google Drive tidak ikut terhapus.',
         labelYa: 'Ya, Hapus Permanen',

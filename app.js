@@ -355,14 +355,24 @@ function togglePassword() {
 }
 
 function toggleProfileMenu() {
+    const nd = document.getElementById('notifDropdown'); if (nd) nd.classList.add('hidden');
     const dd = document.getElementById('profileDropdown');
     if(dd.classList.contains('hidden')) { dd.classList.remove('hidden'); } else { dd.classList.add('hidden'); }
 }
 
 document.addEventListener('click', function(event) {
-    const dropdown = document.getElementById('profileDropdown'); if (!dropdown) return;
-    const profileBtn = dropdown.previousElementSibling;
-    if (!dropdown.contains(event.target) && !profileBtn.contains(event.target)) { dropdown.classList.add('hidden'); }
+    const dropdown = document.getElementById('profileDropdown');
+    if (dropdown) {
+        const profileBtn = dropdown.previousElementSibling;
+        if (!dropdown.contains(event.target) && (!profileBtn || !profileBtn.contains(event.target))) {
+            dropdown.classList.add('hidden');
+        }
+    }
+    const notifWrap = document.getElementById('notifWrap');
+    const notifDd = document.getElementById('notifDropdown');
+    if (notifWrap && notifDd && !notifWrap.contains(event.target)) {
+        notifDd.classList.add('hidden');
+    }
 });
 
 function setSesiUser(u) {
@@ -459,6 +469,7 @@ function masukSistem() {
         && !(savedMenu === 'ARSIP' && !bisaLihatArsip());
     const tampilanAwal = isStafPpk ? 'BAP' : (isStafKeu ? 'ARSIP' : (menuDiizinkan ? savedMenu : (filterJenis || 'ALL')));
     setJenisTampilan(tampilanAwal);
+    if (typeof NOTIF !== 'undefined') { NOTIF.perbarui(true); NOTIF.mulaiAutoCek(); }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -534,6 +545,7 @@ function terapkanDataServer_(data, modeRingan, opts) {
     if (typeof REKAP_LS !== 'undefined') REKAP_LS.render();
     if (typeof ARSIP_SPJ !== 'undefined') ARSIP_SPJ.render();
     if (typeof PB !== 'undefined' && window._pbDataLoaded) PB.render();
+    if (typeof NOTIF !== 'undefined') NOTIF.perbarui(false);
     if (!modeRingan) {
         const tbAkun = document.getElementById('tabelAkunBody'); if (tbAkun && tbAkun.innerHTML !== '') renderTabelAkunAdmin();
         const tbPen = document.getElementById('tabelPenyediaBody'); if (tbPen && tbPen.innerHTML !== '') renderTabelPenyediaAdmin();
@@ -542,13 +554,18 @@ function terapkanDataServer_(data, modeRingan, opts) {
 }
 
 // ringan = true (Smart Reload): hanya menarik data transaksi (Data_SPJ, DB_KONTRAK_LS, DB_PENCAIRAN_LS)
-// ringan = false (default: Login, Refresh manual, Panel Admin): muat penuh langsung dari semua Spreadsheet
+// ringan = false (default: Login, Refresh manual, Panel Admin): muat penuh langsung dari database Supabase
 function tarikDataDariServer(ringan = false, opts = {}) {
-    const ic = document.getElementById('refresh-icon'); if (ic) ic.classList.add('animate-spin');
-    const btnRef = document.getElementById('btn-refresh-data'); if (btnRef) btnRef.disabled = true;
+    const isSilent = !!opts.silent;
+    const ic = document.getElementById('refresh-icon');
+    const btnRef = document.getElementById('btn-refresh-data');
+    if (!isSilent) {
+        if (ic) ic.classList.add('animate-spin');
+        if (btnRef) btnRef.disabled = true;
+    }
     const masterSiap = Array.isArray(window.DATABASE_AKUN) && window.DATABASE_AKUN.length > 0 && referensiData && Object.keys(referensiData).length > 0;
     const modeRingan = (ringan === true) && masterSiap;
-    if (!modeRingan && !opts.tundaRender && (!spjData || spjData.length === 0)) tampilkanSkeletonSemua();
+    if (!isSilent && !modeRingan && !opts.tundaRender && (!spjData || spjData.length === 0)) tampilkanSkeletonSemua();
     const vPbEl = document.getElementById('viewPb');
     const sedangDiPb = !!(vPbEl && !vPbEl.classList.contains('hidden'));
     const muatPbIkut = !!(opts.includePb || sedangDiPb);
@@ -561,21 +578,26 @@ function tarikDataDariServer(ringan = false, opts = {}) {
     };
     if (opts.manual) reqPayload.forceRefresh = true;
 
-    return apiPost(reqPayload)
+    return apiPost(reqPayload, { silent: isSilent })
         .then(data => {
-            if (data.status !== 'success') { showToast("Gagal mengambil data dari server: " + (data.message || ''), 'error'); return false; }
+            if (data.status !== 'success') {
+                if (!isSilent) showToast("Gagal mengambil data dari server: " + (data.message || ''), 'error');
+                return false;
+            }
             terapkanDataServer_(data, modeRingan, opts);
             if (opts.manual) showToast('Data berhasil diperbarui.', 'success', 2200);
             return true;
         })
         .catch(e => {
             console.error(e);
-            if (String(e.message) !== 'Sesi berakhir') showToast('Gagal memuat data: ' + (e.message || 'Koneksi terputus.'), 'error');
+            if (!isSilent && String(e.message) !== 'Sesi berakhir') showToast('Gagal memuat data: ' + (e.message || 'Koneksi terputus.'), 'error');
             return false;
         })
         .finally(() => {
-            if (ic) ic.classList.remove('animate-spin');
-            if (btnRef) btnRef.disabled = false;
+            if (!isSilent) {
+                if (ic) ic.classList.remove('animate-spin');
+                if (btnRef) btnRef.disabled = false;
+            }
         });
 }
 
@@ -1918,7 +1940,9 @@ document.addEventListener('keydown', (ev) => {
         return;
     }
 
-    // 4. Jika tidak ada modal terbuka, tutup dropdown profil atau drawer sidebar mobile
+    // 4. Jika tidak ada modal terbuka, tutup dropdown notifikasi/profil atau drawer sidebar mobile
+    const nd = document.getElementById('notifDropdown');
+    if (nd && !nd.classList.contains('hidden')) nd.classList.add('hidden');
     const dd = document.getElementById('profileDropdown');
     if (dd && !dd.classList.contains('hidden')) dd.classList.add('hidden');
     if (typeof tutupMobileSidebar === 'function') tutupMobileSidebar();
@@ -2012,7 +2036,7 @@ async function unduhBackupLengkapExcel() {
         addSheet('Data_SPJ', d.spj, ['id','createdAt','npd','jenisSurat','pptk','emailPptk','wa','unitKerja','program','kegiatan','subKegiatan','uraian','nominal','status','noPb','tglPb','namaCv','tahap','kodeBap','noAntreanLs','statusArsip','noOrdner','linkKeuangan','linkSpj','linkRevisi']);
         addSheet('DB_KONTRAK_LS', d.kontrakLS, ['kodeSpj','noBap','tglBap','noKontrak','tglKontrak','tahapBayar','pptk','pelaksana','program','kegiatan','subKegiatan','uraian','nilaiKontrak','addNilai','nilaiKontrakAktif','persenBayar','nilaiBayar','potRetensi','pembayaranBapIni','dak','dau','dpp','ppn','jenisPph','nilaiPph','nilaiBersih','kodeBerkas']);
         addSheet('DB_PENCAIRAN_LS', d.rekapPencairanLs, ['noKontrak','kodeBerkas','spmUm','ppnUm','pphUm','spmTermin','ppnTermin','pphTermin','catatan','diubah','oleh']);
-        addSheet('DB_PB_HEADER', d.pbHeader, ['idPb','noPbUrut','noPbLengkap','tglPb','sumber','idSpj','noNpd','noSpm','subKegiatan','uraian','totalBruto','totalPajak','totalPotBank','totalNetto','statusPb','tglCair','linkBuktiPb']);
+        addSheet('DB_PB_HEADER', d.pbHeader, ['idPb','noPbUrut','noPbLengkap','tglPb','sumber','idSpj','noNpd','noSpj','noSpm','subKegiatan','uraian','totalBruto','totalPajak','totalPotBank','totalNetto','statusPb','tglCair','linkBuktiPb']);
         addSheet('DB_PB_DETAIL', d.pbDetail, ['idDetail','idPb','noUrut','keterangan','namaPenerima','noRek','bank','npwpNik','bruto','jenisPajak','dpp','potPajak','potBank','netto']);
         addSheet('DB_BKU', d.bkuList, ['noUrut','tgl','jenis','uraian','noBukti','noNpd','noSpm','penerimaan','penarikanTunai','penarikanNonTunai','jumlahPenarikan','keterangan']);
         addSheet('DB_KWT_GU', d.kwtList, ['noKwtUrut','noKwtLengkap','tglPb','noPbLengkap','subKegiatan','uraian','nominal','penerima']);
@@ -2828,8 +2852,8 @@ const ARSIP_SPJ = (function () {
                 ? '<span class="px-1.5 py-0.5 rounded border font-bold text-[9px] bg-purple-50 text-purple-700 border-purple-200">LS</span>'
                 : '<span class="px-1.5 py-0.5 rounded border font-bold text-[9px] bg-indigo-50 text-indigo-700 border-indigo-200">GU</span>';
 
-            const btnKeu = tombolFileSlotHtml(x.linkKeuangan, isLs ? 'Kwitansi' : 'Dok. Keuangan', 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200');
-            const btnSpj = tombolFileSlotHtml(x.linkSpj, isLs ? 'Berkas LS' : 'Dok. SPJ', 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200');
+            const btnKeu = tombolFileSlotHtml(x.linkKeuangan, isLs ? 'Kwitansi' : 'Dokumen Keuangan', 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200');
+            const btnSpj = tombolFileSlotHtml(x.linkSpj, isLs ? 'Berkas LS' : 'Dokumen SPJ GU', 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200');
             const btnPb = (!isLs && x.buktiPb && String(x.buktiPb).startsWith('http'))
                 ? `<button type="button" onclick="unduhBuktiPbAman({ idSpj: '${escapeHtml(String(x.id))}' }, this)" class="inline-flex items-center gap-1 px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-[10px] font-bold whitespace-nowrap cursor-pointer"><i class="fa-solid fa-receipt text-[9px]"></i>Bukti PB</button>` : '';
             const kodeBap = cariKodeBapUntukSpj(x);
@@ -3013,4 +3037,554 @@ async function unduhBuktiPbAman(opts, btnEl) {
         }
     }
 }
+
+// ================== SISTEM NOTIFIKASI LONCENG PER AKUN (SEMUA 7 ROLE — 0 KUOTA EMAIL) ==================
+const NOTIF = (() => {
+    let daftarItem = [];
+    let timerAuto = null;
+    let pernahInisialisasi = false;
+    let jejakSebelumnya = new Set();
+
+    function kunciRead() {
+        const u = String((sesiAktif && sesiAktif.username) || 'anon').toLowerCase();
+        const ta = String(CONFIG.TAHUN_ANGGARAN || '2027');
+        return `erp_notif_read_v1_${u}_${ta}`;
+    }
+    function bacaRead() {
+        try { return JSON.parse(localStorage.getItem(kunciRead()) || '{}') || {}; } catch (e) { return {}; }
+    }
+    function simpanRead(obj) {
+        try {
+            // Pangkas agar localStorage tetap ramping (maks 300 kunci terakhir)
+            const keys = Object.keys(obj || {});
+            if (keys.length > 300) {
+                const pruned = {};
+                keys.slice(-250).forEach(k => { pruned[k] = obj[k]; });
+                localStorage.setItem(kunciRead(), JSON.stringify(pruned));
+                return;
+            }
+            localStorage.setItem(kunciRead(), JSON.stringify(obj || {}));
+        } catch (e) {}
+    }
+
+    function kunciDesktop() { return 'erp_notif_desktop_on'; }
+    function desktopAktif() {
+        try { return localStorage.getItem(kunciDesktop()) === '1' && typeof Notification !== 'undefined' && Notification.permission === 'granted'; }
+        catch (e) { return false; }
+    }
+
+    function bangunDaftarNotif() {
+        const role = String((sesiAktif && sesiAktif.role) || '');
+        const nama = String((sesiAktif && sesiAktif.namaLengkap) || '').trim();
+        if (!role) return [];
+
+        const items = [];
+        const spj = Array.isArray(spjData) ? spjData : [];
+        const kontrak = Array.isArray(window.DATABASE_KONTRAK) ? window.DATABASE_KONTRAK : [];
+        const rekapLs = Array.isArray(window.DATABASE_REKAP_LS) ? window.DATABASE_REKAP_LS : [];
+        const pbHdr = Array.isArray(window.DATABASE_PB_HEADER) ? window.DATABASE_PB_HEADER : [];
+
+        // Peta cepat kodeBap / noKontrak+tahap yang sudah diajukan SPJ LS
+        const bapSudahSpj = new Set();
+        spj.forEach(x => {
+            if (String(x.jenisSurat) === 'LS') {
+                if (x.kodeBap) bapSudahSpj.add(String(x.kodeBap).trim());
+                bapSudahSpj.add(String(x.npd || '').trim() + '||' + String(x.tahap || '').trim());
+            }
+        });
+        const kontrakHasBap = (k) => bapSudahSpj.has(String(k.kodeSpj || '').trim()) || bapSudahSpj.has(String(k.noKontrak || '').trim() + '||' + String(k.tahapBayar || '').trim());
+
+        const addItem = (it) => items.push(it);
+        const singkat = (s, maks = 68) => {
+            const t = String(s || '-').trim();
+            return t.length > maks ? t.slice(0, maks) + '…' : t;
+        };
+
+        // 1. PPTK: fokus pada pengajuan & BAP miliknya sendiri
+        if (role === 'PPTK') {
+            spj.filter(x => String(x.pptk || '').trim() === nama).forEach(x => {
+                const st = String(x.status || '');
+                const labelDok = `${x.jenisSurat || 'GU'} • ${x.npd || x.id}`;
+                if (st === 'REVISI') {
+                    addItem({
+                        key: `spj_${x.id}_REVISI_${String(x.catatanRevisi || '').slice(0, 24)}`,
+                        prio: 1,
+                        warna: 'amber',
+                        ikon: 'fa-solid fa-triangle-exclamation',
+                        judul: 'Perlu Revisi Berkas / Data',
+                        sub: `${labelDok} — ${singkat(x.catatanRevisi && x.catatanRevisi !== '-' ? x.catatanRevisi : x.uraian)}`,
+                        meta: `${formatRupiah(x.nominal || 0)} • Klik untuk perbaiki`,
+                        aksi: { tipe: 'spj', id: x.id }
+                    });
+                } else if (st === 'SUDAH DIPINDAHBUKUKAN') {
+                    addItem({
+                        key: `spj_${x.id}_PB_${x.noPb || x.tglPb || ''}`,
+                        prio: 2,
+                        warna: 'blue',
+                        ikon: 'fa-solid fa-receipt',
+                        judul: 'Dana Sudah Dipindahbukukan (Bukti PB Siap)',
+                        sub: `${labelDok} — ${singkat(x.uraian)}`,
+                        meta: `${x.noPb ? 'No. PB: ' + x.noPb + ' • ' : ''}Klik untuk unduh Bukti PB`,
+                        aksi: { tipe: 'spj', id: x.id }
+                    });
+                } else if (st === 'DISETUJUI') {
+                    addItem({
+                        key: `spj_${x.id}_DISETUJUI`,
+                        prio: 3,
+                        warna: 'emerald',
+                        ikon: 'fa-solid fa-circle-check',
+                        judul: `SPJ ${x.jenisSurat || 'GU'} Disetujui Verifikator`,
+                        sub: `${labelDok} — ${singkat(x.uraian)}`,
+                        meta: String(x.jenisSurat) === 'GU' ? 'Serahkan berkas fisik untuk proses PB' : 'Selesai diverifikasi (masuk Rekap LS)',
+                        aksi: { tipe: 'spj', id: x.id }
+                    });
+                } else if (st === 'DITOLAK') {
+                    addItem({
+                        key: `spj_${x.id}_DITOLAK`,
+                        prio: 2,
+                        warna: 'red',
+                        ikon: 'fa-solid fa-circle-xmark',
+                        judul: 'Pengajuan SPJ Ditolak',
+                        sub: `${labelDok} — ${singkat(x.catatanRevisi && x.catatanRevisi !== '-' ? x.catatanRevisi : x.uraian)}`,
+                        meta: formatRupiah(x.nominal || 0),
+                        aksi: { tipe: 'spj', id: x.id }
+                    });
+                }
+            });
+            // BAP milik PPTK yang belum diajukan SPJ LS
+            kontrak.filter(k => String(k.pptk || '').trim() === nama && !kontrakHasBap(k)).forEach(k => {
+                addItem({
+                    key: `bap_unsub_${k.kodeSpj}`,
+                    prio: 4,
+                    warna: 'purple',
+                    ikon: 'fa-solid fa-file-signature',
+                    judul: 'BAP LS Siap Diajukan SPJ LS',
+                    sub: `${k.noKontrak} (${k.tahapBayar}) — ${singkat(k.pelaksana)}`,
+                    meta: `${formatRupiah(k.pembayaranBapIni || 0)} • Klik buka Modul BAP LS`,
+                    aksi: { tipe: 'menu', menu: 'BAP' }
+                });
+            });
+        }
+
+        // 2. VERIFIKATOR: SPJ baru & Revisi masuk
+        if (role === 'VERIFIKATOR' || role === 'SUPER_ADMIN') {
+            spj.filter(x => x.status === 'SUDAH_REVISI').forEach(x => {
+                addItem({
+                    key: `ver_rev_${x.id}_${String(x.riwayatLog || '').slice(0, 22)}`,
+                    prio: 1,
+                    warna: 'sky',
+                    ikon: 'fa-solid fa-rotate',
+                    judul: 'Revisi Masuk — Perlu Cek Ulang',
+                    sub: `${x.jenisSurat || 'GU'} • ${x.npd || x.id} (${x.pptk || '-'})`,
+                    meta: `${formatRupiah(x.nominal || 0)} • Status SUDAH_REVISI`,
+                    aksi: { tipe: 'spj', id: x.id }
+                });
+            });
+            spj.filter(x => x.status === 'BELUM_DIPROSES').forEach(x => {
+                addItem({
+                    key: `ver_new_${x.id}`,
+                    prio: 2,
+                    warna: 'amber',
+                    ikon: 'fa-solid fa-inbox',
+                    judul: `Antrean Verifikasi Baru (${x.jenisSurat || 'GU'})`,
+                    sub: `${x.npd || x.id} — ${x.pptk || '-'}`,
+                    meta: `${formatRupiah(x.nominal || 0)} • ${singkat(x.uraian, 40)}`,
+                    aksi: { tipe: 'spj', id: x.id }
+                });
+            });
+        }
+
+        // 3. BENDAHARA: Antrean Siap PB, Draft PB Menunggu Scan Bank, Rekap LS tanpa SPM, Antrean Verifikasi
+        if (role === 'BENDAHARA' || role === 'SUPER_ADMIN') {
+            const idSpjSudahPb = new Set(pbHdr.filter(h => h.idSpj).map(h => String(h.idSpj)));
+            spj.filter(x => String(x.jenisSurat) === 'GU' && x.status === 'DISETUJUI' && !idSpjSudahPb.has(String(x.id))).forEach(x => {
+                addItem({
+                    key: `ben_pb_${x.id}`,
+                    prio: 1,
+                    warna: 'cyan',
+                    ikon: 'fa-solid fa-money-bill-transfer',
+                    judul: 'SPJ GU Siap Dibuatkan Surat PB',
+                    sub: `${x.npd || x.id} (${x.pptk || '-'}) — ${singkat(x.uraian, 45)}`,
+                    meta: `${formatRupiah(x.nominal || 0)} • Klik buka Antrean PB`,
+                    aksi: { tipe: 'pb', subTab: 'antrean' }
+                });
+            });
+            pbHdr.filter(h => h.statusPb === 'MENUNGGU_BUKTI_BANK').forEach(h => {
+                addItem({
+                    key: `ben_draft_${h.idPb}`,
+                    prio: 2,
+                    warna: 'amber',
+                    ikon: 'fa-solid fa-cloud-arrow-up',
+                    judul: 'Draft PB Menunggu Scan Bukti Bank',
+                    sub: `${h.noPbLengkap || h.idPb} — ${singkat(h.subKegiatan || h.uraian, 45)}`,
+                    meta: `${formatRupiah(h.totalBruto || 0)} • Upload Bukti Sah`,
+                    aksi: { tipe: 'pb', subTab: 'daftar' }
+                });
+            });
+            // Kontrak LS Disetujui belum diisi No. SPM
+            const mapRekap = {};
+            rekapLs.forEach(r => { mapRekap[String(r.noKontrak || '').trim()] = r; });
+            const lsSetuju = spj.filter(x => String(x.jenisSurat) === 'LS' && x.status === 'DISETUJUI');
+            const cekKontrakSpm = new Set();
+            lsSetuju.forEach(x => {
+                const nk = String(x.npd || '').trim();
+                if (!nk || cekKontrakSpm.has(nk)) return;
+                const rk = mapRekap[nk];
+                const tahap = String(x.tahap || '');
+                const perluUm = (tahap === 'UM' || tahap === 'UM JASA') && (!rk || !rk.spmUm);
+                const perluTm = (tahap !== 'UM' && tahap !== 'UM JASA') && (!rk || !rk.spmTermin);
+                if (perluUm || perluTm) {
+                    cekKontrakSpm.add(nk);
+                    addItem({
+                        key: `ben_spm_${nk}_${tahap}`,
+                        prio: 3,
+                        warna: 'teal',
+                        ikon: 'fa-solid fa-table-list',
+                        judul: 'SPJ LS Disetujui — Belum Diisi No. SPM',
+                        sub: `${nk} (${tahap || 'LS'}) — ${x.namaCv || x.pptk || '-'}`,
+                        meta: `${formatRupiah(x.nominal || 0)} • Klik buka Rekap LS`,
+                        aksi: { tipe: 'menu', menu: 'REKAP_LS' }
+                    });
+                }
+            });
+            if (role === 'BENDAHARA') {
+                const antreVer = spj.filter(x => x.status === 'BELUM_DIPROSES' || x.status === 'SUDAH_REVISI').length;
+                if (antreVer > 0) {
+                    addItem({
+                        key: `ben_ver_cnt_${antreVer}`,
+                        prio: 4,
+                        warna: 'slate',
+                        ikon: 'fa-solid fa-clipboard-check',
+                        judul: `${antreVer} Pengajuan Menunggu Verifikasi`,
+                        sub: 'Antrean SPJ berstatus BELUM_DIPROSES / SUDAH_REVISI',
+                        meta: 'Klik untuk melihat daftar SPJ',
+                        aksi: { tipe: 'menu', menu: 'ALL' }
+                    });
+                }
+            }
+        }
+
+        // 4. STAFF_PPK: BAP belum diajukan SPJ, SPJ LS REVISI, Kontrak UM siap pelunasan
+        if (role === 'STAFF_PPK') {
+            spj.filter(x => String(x.jenisSurat) === 'LS' && x.status === 'REVISI').forEach(x => {
+                addItem({
+                    key: `ppk_rev_${x.id}_${String(x.catatanRevisi || '').slice(0, 20)}`,
+                    prio: 1,
+                    warna: 'amber',
+                    ikon: 'fa-solid fa-triangle-exclamation',
+                    judul: 'SPJ LS Memerlukan Revisi',
+                    sub: `${x.npd || x.id} (${x.tahap || '-'}) — ${singkat(x.catatanRevisi && x.catatanRevisi !== '-' ? x.catatanRevisi : x.uraian)}`,
+                    meta: `PPTK: ${x.pptk || '-'} • Cek Modul BAP LS`,
+                    aksi: { tipe: 'menu', menu: 'BAP' }
+                });
+            });
+            kontrak.filter(k => !kontrakHasBap(k)).forEach(k => {
+                addItem({
+                    key: `ppk_bap_${k.kodeSpj}`,
+                    prio: 2,
+                    warna: 'blue',
+                    ikon: 'fa-solid fa-print',
+                    judul: 'BAP LS Belum Diajukan SPJ oleh PPTK',
+                    sub: `${k.noKontrak} (${k.tahapBayar}) — ${singkat(k.pelaksana)}`,
+                    meta: `PPTK: ${k.pptk || '-'} • ${formatRupiah(k.pembayaranBapIni || 0)}`,
+                    aksi: { tipe: 'menu', menu: 'BAP' }
+                });
+            });
+            const adaPelunasan = new Set(kontrak.filter(k => k.tahapBayar === 'I (100)' || k.tahapBayar === '100 JASA').map(k => String(k.noKontrak || '').trim()));
+            kontrak.filter(k => (k.tahapBayar === 'UM' || k.tahapBayar === 'UM JASA') && !adaPelunasan.has(String(k.noKontrak || '').trim())).forEach(k => {
+                addItem({
+                    key: `ppk_um_${k.noKontrak}`,
+                    prio: 3,
+                    warna: 'purple',
+                    ikon: 'fa-solid fa-layer-group',
+                    judul: 'Kontrak Baru Tahap UM (Belum Pelunasan 100%)',
+                    sub: `${k.noKontrak} — ${singkat(k.pelaksana)}`,
+                    meta: `Tahap lanjutan: ${k.tahapBayar === 'UM' ? 'I (100)' : '100 JASA'}`,
+                    aksi: { tipe: 'menu', menu: 'BAP' }
+                });
+            });
+        }
+
+        // 5. STAFF_KEUANGAN: SPJ Clear belum diarsipkan (belum ada Ordner)
+        if (role === 'STAFF_KEUANGAN' || role === 'SUPER_ADMIN') {
+            const belumArsip = spj.filter(x => {
+                const isClear = (String(x.jenisSurat) === 'GU' && x.status === 'SUDAH DIPINDAHBUKUKAN')
+                    || (String(x.jenisSurat) === 'LS' && x.status === 'DISETUJUI');
+                return isClear && x.statusArsip !== 'SUDAH_DIARSIPKAN';
+            });
+            belumArsip.slice(0, role === 'SUPER_ADMIN' ? 6 : 25).forEach(x => {
+                addItem({
+                    key: `ars_${x.id}`,
+                    prio: role === 'STAFF_KEUANGAN' ? 1 : 3,
+                    warna: 'sky',
+                    ikon: 'fa-solid fa-box-archive',
+                    judul: `SPJ ${x.jenisSurat || 'GU'} Clear — Belum Diarsipkan`,
+                    sub: `${x.npd || x.id} (${x.pptk || '-'}) — ${singkat(x.uraian, 42)}`,
+                    meta: `${formatRupiah(x.nominal || 0)} • Klik untuk catat No. Ordner`,
+                    aksi: { tipe: 'menu', menu: 'ARSIP' }
+                });
+            });
+        }
+
+        // 6. PIMPINAN & SUPER_ADMIN: Peringatan Pagu & Ringkasan Pencairan Terbaru
+        if (role === 'PIMPINAN' || role === 'SUPER_ADMIN') {
+            const real = realisasiPagu || {};
+            const paguTh = Number(CONFIG.PAGU_TAHUNAN) || 0;
+            const cairTh = Number(real.totalCair) || 0;
+            if (paguTh > 0 && cairTh > paguTh) {
+                addItem({
+                    key: `pagu_minus_${cairTh}_${paguTh}`,
+                    prio: 1,
+                    warna: 'red',
+                    ikon: 'fa-solid fa-triangle-exclamation',
+                    judul: 'Peringatan: Realisasi Melebihi Pagu Tahunan',
+                    sub: `Cair ${formatRupiah(cairTh)} dari Pagu ${formatRupiah(paguTh)}`,
+                    meta: 'Periksa rincian triwulan di Dashboard',
+                    aksi: { tipe: 'menu', menu: 'ALL' }
+                });
+            } else if (paguTh > 0 && (cairTh / paguTh) >= 0.85) {
+                const pct = ((cairTh / paguTh) * 100).toFixed(1);
+                addItem({
+                    key: `pagu_85_${Math.floor(cairTh / paguTh * 20)}`,
+                    prio: 2,
+                    warna: 'amber',
+                    ikon: 'fa-solid fa-chart-line',
+                    judul: `Serapan Anggaran Mencapai ${pct}%`,
+                    sub: `Realisasi cair ${formatRupiah(cairTh)} dari ${formatRupiah(paguTh)}`,
+                    meta: 'Pantau sisa pagu di Dashboard',
+                    aksi: { tipe: 'menu', menu: 'ALL' }
+                });
+            }
+            if (real.luarTahun > 0) {
+                addItem({
+                    key: `pagu_luar_${real.luarTahun}`,
+                    prio: 2,
+                    warna: 'amber',
+                    ikon: 'fa-regular fa-calendar-xmark',
+                    judul: `${real.luarTahun} Pengajuan Bertanggal di Luar TA ${CONFIG.TAHUN_ANGGARAN}`,
+                    sub: 'Belum mengurangi Pagu tahun aktif sampai tanggal disesuaikan',
+                    meta: 'Periksa daftar SPJ di Dashboard',
+                    aksi: { tipe: 'menu', menu: 'ALL' }
+                });
+            }
+            if (role === 'PIMPINAN') {
+                const tertunda = spj.filter(x => x.status === 'BELUM_DIPROSES' || x.status === 'SUDAH_REVISI').length;
+                if (tertunda > 0) {
+                    addItem({
+                        key: `pim_tunda_${tertunda}`,
+                        prio: 3,
+                        warna: 'amber',
+                        ikon: 'fa-solid fa-hourglass-half',
+                        judul: `${tertunda} SPJ Menunggu Verifikasi Keuangan`,
+                        sub: 'Ringkasan antrean pengajuan aktif saat ini',
+                        meta: 'Klik untuk pantau di Dashboard',
+                        aksi: { tipe: 'menu', menu: 'ALL' }
+                    });
+                }
+                spj.filter(x => x.status === 'SUDAH DIPINDAHBUKUKAN' || (String(x.jenisSurat) === 'LS' && x.status === 'DISETUJUI'))
+                    .slice(0, 6).forEach(x => {
+                        addItem({
+                            key: `pim_cair_${x.id}_${x.status}`,
+                            prio: 4,
+                            warna: 'emerald',
+                            ikon: 'fa-solid fa-circle-check',
+                            judul: `Pencairan ${x.jenisSurat || 'GU'} Selesai`,
+                            sub: `${x.npd || x.id} (${x.pptk || '-'})`,
+                            meta: `${formatRupiah(x.nominal || 0)} • ${x.status}`,
+                            aksi: { tipe: 'spj', id: x.id }
+                        });
+                    });
+            }
+        }
+
+        items.sort((a, b) => (a.prio || 9) - (b.prio || 9));
+        return items.slice(0, 35);
+    }
+
+    function kelasWarna(w) {
+        return {
+            amber:   'bg-amber-100 text-amber-700 border-amber-200',
+            red:     'bg-red-100 text-red-700 border-red-200',
+            emerald: 'bg-emerald-100 text-emerald-700 border-emerald-200',
+            blue:    'bg-blue-100 text-blue-700 border-blue-200',
+            sky:     'bg-sky-100 text-sky-700 border-sky-200',
+            cyan:    'bg-cyan-100 text-cyan-700 border-cyan-200',
+            teal:    'bg-teal-100 text-teal-700 border-teal-200',
+            purple:  'bg-purple-100 text-purple-700 border-purple-200',
+            slate:   'bg-slate-100 text-slate-700 border-slate-200'
+        }[w] || 'bg-slate-100 text-slate-700 border-slate-200';
+    }
+
+    function updateTombolDesktop() {
+        const btn = document.getElementById('btnNotifDesktop');
+        if (!btn) return;
+        const on = desktopAktif();
+        btn.className = on
+            ? 'px-2 py-1 rounded border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[10px] flex items-center gap-1 transition-colors'
+            : 'px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold text-[10px] flex items-center gap-1 transition-colors';
+        btn.innerHTML = `<i class="fa-solid fa-desktop text-[9px]"></i> <span>${on ? 'Desktop: AKTIF' : 'Notif Desktop'}</span>`;
+    }
+
+    function renderUI() {
+        const readMap = bacaRead();
+        const unreadItems = daftarItem.filter(it => !readMap[it.key]);
+        const jmlUnread = unreadItems.length;
+
+        const badge = document.getElementById('notif-badge');
+        if (badge) {
+            badge.textContent = jmlUnread > 99 ? '99+' : String(jmlUnread);
+            badge.classList.toggle('hidden', jmlUnread === 0);
+        }
+        const pill = document.getElementById('notif-unread-pill');
+        if (pill) {
+            pill.textContent = `${jmlUnread} baru`;
+            pill.classList.toggle('hidden', jmlUnread === 0);
+        }
+        const sub = document.getElementById('notif-role-sub');
+        if (sub) {
+            const rl = (sesiAktif && sesiAktif.role) ? sesiAktif.role.replace('_', ' ') : '';
+            sub.textContent = `${rl} • ${daftarItem.length} pemberitahuan aktif`;
+        }
+        const lst = document.getElementById('notif-list');
+        if (lst) {
+            if (!daftarItem.length) {
+                lst.innerHTML = `<div class="p-8 text-center">
+                    <div class="w-10 h-10 mx-auto rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center mb-2"><i class="fa-solid fa-check-double"></i></div>
+                    <div class="text-xs font-bold text-slate-600">Semua beres!</div>
+                    <div class="text-[11px] text-slate-400 mt-0.5">Tidak ada antrean atau pemberitahuan baru untuk akun Anda.</div>
+                </div>`;
+            } else {
+                lst.innerHTML = daftarItem.map((it, idx) => {
+                    const sudahBaca = !!readMap[it.key];
+                    return `<button type="button" onclick="NOTIF.klikItem(${idx})" class="w-full text-left px-3.5 py-2.5 flex items-start gap-2.5 transition-colors ${sudahBaca ? 'bg-white hover:bg-slate-50 opacity-75' : 'bg-amber-50/40 hover:bg-amber-50/80'}">
+                        <div class="w-7 h-7 rounded-lg border flex items-center justify-center text-xs shrink-0 mt-0.5 ${kelasWarna(it.warna)}"><i class="${it.ikon}"></i></div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center justify-between gap-1.5">
+                                <span class="text-[11.5px] font-bold text-slate-800 truncate">${escapeHtml(it.judul)}</span>
+                                ${!sudahBaca ? '<span class="w-2 h-2 rounded-full bg-red-500 shrink-0" title="Belum dibaca"></span>' : ''}
+                            </div>
+                            <div class="text-[11px] text-slate-600 leading-snug mt-0.5 line-clamp-2">${escapeHtml(it.sub)}</div>
+                            <div class="text-[10px] text-slate-400 mt-0.5 truncate">${escapeHtml(it.meta)}</div>
+                        </div>
+                    </button>`;
+                }).join('');
+            }
+        }
+        const lc = document.getElementById('notif-last-check');
+        if (lc) {
+            const d = new Date();
+            const jam = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+            lc.innerHTML = `<i class="fa-regular fa-clock me-1"></i>Dicek ${jam} &bull; auto 2 mnt`;
+        }
+        updateTombolDesktop();
+    }
+
+    function perbarui(awal) {
+        if (!sesiAktif || !sesiAktif.role) return;
+        daftarItem = bangunDaftarNotif();
+        const readMap = bacaRead();
+
+        // Kirim Notif Desktop hanya untuk item yang benar-benar baru muncul setelah inisialisasi awal
+        if (pernahInisialisasi && !awal && desktopAktif()) {
+            const baruMuncul = daftarItem.filter(it => !readMap[it.key] && !jejakSebelumnya.has(it.key));
+            if (baruMuncul.length) {
+                try {
+                    const top = baruMuncul[0];
+                    const n = new Notification(
+                        baruMuncul.length === 1 ? top.judul : `${baruMuncul.length} Notifikasi Baru — ERP SPJ`,
+                        { body: top.sub, icon: 'favicon.png' }
+                    );
+                    n.onclick = () => { window.focus(); klikItem(daftarItem.indexOf(top)); n.close(); };
+                } catch (e) {}
+            }
+        }
+        jejakSebelumnya = new Set(daftarItem.map(it => it.key));
+        pernahInisialisasi = true;
+        renderUI();
+    }
+
+    function toggle() {
+        const pd = document.getElementById('profileDropdown'); if (pd) pd.classList.add('hidden');
+        const dd = document.getElementById('notifDropdown');
+        if (!dd) return;
+        const akanBuka = dd.classList.contains('hidden');
+        dd.classList.toggle('hidden');
+        if (akanBuka) renderUI();
+    }
+
+    function klikItem(idx) {
+        const it = daftarItem[idx];
+        if (!it) return;
+        const readMap = bacaRead();
+        readMap[it.key] = Date.now();
+        simpanRead(readMap);
+        const dd = document.getElementById('notifDropdown');
+        if (dd) dd.classList.add('hidden');
+        renderUI();
+
+        const ak = it.aksi || {};
+        if (ak.tipe === 'spj' && ak.id && typeof bukaModalVerifikasi === 'function') {
+            bukaModalVerifikasi(ak.id);
+        } else if (ak.tipe === 'pb') {
+            setJenisTampilan('PB');
+            if (ak.subTab && typeof PB !== 'undefined' && typeof PB.switchSubTab === 'function') {
+                setTimeout(() => PB.switchSubTab(ak.subTab), 80);
+            }
+        } else if (ak.tipe === 'menu' && ak.menu) {
+            setJenisTampilan(ak.menu);
+        }
+    }
+
+    function tandaiSemuaDibaca() {
+        const readMap = bacaRead();
+        const now = Date.now();
+        daftarItem.forEach(it => { readMap[it.key] = now; });
+        simpanRead(readMap);
+        renderUI();
+        showToast('Semua notifikasi ditandai sudah dibaca.', 'info', 2200);
+    }
+
+    function cekSekarang() {
+        const dd = document.getElementById('notifDropdown');
+        tarikDataDariServer(true, { manual: true, includePb: sesiAktif && (sesiAktif.role === 'BENDAHARA' || sesiAktif.role === 'SUPER_ADMIN') })
+            .then(() => { if (dd && !dd.classList.contains('hidden')) renderUI(); });
+    }
+
+    async function toggleDesktop() {
+        if (typeof Notification === 'undefined') {
+            showToast('Browser ini belum mendukung Notifikasi Desktop.', 'warning');
+            return;
+        }
+        if (desktopAktif()) {
+            try { localStorage.removeItem(kunciDesktop()); } catch (e) {}
+            updateTombolDesktop();
+            showToast('Notifikasi Desktop dimatikan.', 'info', 2200);
+            return;
+        }
+        let perm = Notification.permission;
+        if (perm === 'default') perm = await Notification.requestPermission();
+        if (perm === 'granted') {
+            try { localStorage.setItem(kunciDesktop(), '1'); } catch (e) {}
+            updateTombolDesktop();
+            showToast('Notifikasi Desktop aktif! Pop-up akan muncul saat ada pembaruan baru.', 'success', 3500);
+        } else {
+            showToast('Izin Notifikasi Desktop diblokir browser. Aktifkan dari ikon gembok di bilah alamat.', 'warning', 4500);
+        }
+    }
+
+    function mulaiAutoCek() {
+        if (timerAuto) clearInterval(timerAuto);
+        timerAuto = setInterval(() => {
+            if (document.hidden || !sessionStorage.getItem('sesi_token') || !sesiAktif || !sesiAktif.role) return;
+            const adaOverlay = ['action-busy-overlay', 'global-loader', 'overlayUnggah'].some(id => {
+                const el = document.getElementById(id);
+                return el && !el.classList.contains('hidden') && window.getComputedStyle(el).display !== 'none';
+            });
+            if (adaOverlay) return;
+            tarikDataDariServer(true, { silent: true, includePb: !!window._pbDataLoaded });
+        }, 120000);
+    }
+
+    return { perbarui, toggle, klikItem, tandaiSemuaDibaca, cekSekarang, toggleDesktop, mulaiAutoCek };
+})();
 
