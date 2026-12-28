@@ -439,8 +439,11 @@ function masukSistem() {
     perbaruiBannerTahun();
     const sv = document.getElementById('sidebar-tahun-txt'); if (sv) sv.innerText = 'TA ' + String(CONFIG.TAHUN_ANGGARAN || '2027');
     
-    // Atur Pagu: hanya SUPER_ADMIN
-    document.querySelectorAll('.btn-edit-pagu').forEach(btn => btn.style.display = isAdmin ? 'block' : 'none');
+    // Atur Pagu: hanya SUPER_ADMIN (pakai toggle class hidden agar tidak bentrok dengan Tailwind)
+    document.querySelectorAll('.btn-edit-pagu').forEach(btn => {
+        btn.classList.toggle('hidden', !isAdmin);
+        btn.style.display = isAdmin ? '' : 'none';
+    });
     // Buat Pengajuan: hanya PPTK & SUPER_ADMIN
     document.querySelectorAll('.btn-buat-spj').forEach(btn => { const li = btn.closest('li'); (li || btn).style.display = bisaBuatSpj() ? '' : 'none'; });
     
@@ -1096,6 +1099,8 @@ function renderTabelAkunAdmin() {
         const roleBadge = `<span class="px-2.5 py-1 ${warna} text-[10px] font-bold rounded-md border">${escapeHtml(akun.role)}</span>`;
         const infoPw = infoPasswordAkun(akun);
         const tombolUji = akun.username ? `<button onclick="bukaUjiPassword(${index})" title="Uji kecocokan password" class="px-2 py-1 bg-sky-50 text-sky-700 border border-sky-200 rounded text-[10px] font-bold hover:bg-sky-100 mr-1"><i class="fa-solid fa-key"></i></button>` : '';
+        const tombolBukaKunci = (akun.username && !nonaktif)
+            ? `<button onclick="bukaKunciLoginAkun(${index})" title="Buka kunci login (reset jeda 15 menit salah password)" class="px-2 py-1 bg-teal-50 text-teal-700 border border-teal-200 rounded text-[10px] font-bold hover:bg-teal-100 mr-1"><i class="fa-solid fa-unlock"></i></button>` : '';
         const tombolCabut = (akun.username && !nonaktif && akun.username.toLowerCase() !== String(sesiAktif.username || '').toLowerCase())
             ? `<button onclick="cabutSesiAkun(${index})" title="Keluarkan paksa (cabut sesi aktif)" class="px-2 py-1 bg-purple-50 text-purple-700 border border-purple-200 rounded text-[10px] font-bold hover:bg-purple-100 mr-1"><i class="fa-solid fa-right-from-bracket"></i></button>` : '';
         const identitasLogin = akun.username
@@ -1108,7 +1113,7 @@ function renderTabelAkunAdmin() {
                 <td class="p-3 px-4 border-b border-slate-200 text-xs">${roleBadge}</td>
                 <td class="p-3 px-4 border-b border-slate-200 text-xs">${infoPw}</td>
                 <td class="p-3 px-4 border-b border-slate-200 text-center whitespace-nowrap">
-                    ${tombolUji}${tombolCabut}${btnToggle}<button onclick="editDataAkun(${index})" title="Edit akun" class="px-2 py-1 bg-amber-50 text-amber-600 border border-amber-200 rounded text-[10px] font-bold hover:bg-amber-100"><i class="fa-solid fa-pen"></i></button>
+                    ${tombolUji}${tombolBukaKunci}${tombolCabut}${btnToggle}<button onclick="editDataAkun(${index})" title="Edit akun" class="px-2 py-1 bg-amber-50 text-amber-600 border border-amber-200 rounded text-[10px] font-bold hover:bg-amber-100"><i class="fa-solid fa-pen"></i></button>
                     <button onclick="hapusDataAkun(${index})" title="Hapus permanen" class="px-2 py-1 bg-red-50 text-red-600 border border-red-200 rounded text-[10px] font-bold hover:bg-red-100 ml-1"><i class="fa-solid fa-trash"></i></button>
                 </td>
             </tr>`);
@@ -1237,6 +1242,25 @@ async function cabutSesiAkun(index) {
         .then(res => {
             if (res.status !== 'success') { showToast('Gagal: ' + res.message, 'error'); return; }
             showToast('Sesi ' + ak.username + ' berhasil dicabut.', 'success');
+        })
+        .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); })
+        .finally(() => setBusyOverlay(false));
+}
+async function bukaKunciLoginAkun(index) {
+    const ak = window.DATABASE_AKUN[index]; if (!ak || !ak.username) return;
+    const ok = await tanyaKonfirmasi({
+        judul: 'Buka Kunci Login (Reset Jeda 15 Menit)?',
+        pesan: `Hitung percobaan gagal login & OTP untuk "${ak.namaLengkap}" (${ak.username}) akan direset ke 0.`,
+        catatan: 'Pengguna dapat langsung mencoba login kembali tanpa menunggu jeda 15 menit.',
+        labelYa: 'Ya, Buka Kunci',
+        tipe: 'info'
+    });
+    if (!ok) return;
+    setBusyOverlay(true, 'Membuka kunci login...', `Mereset batas percobaan untuk ${ak.username}...`);
+    apiPost({ action: 'akun_buka_kunci', username: ak.username }, { label: 'Membuka kunci login...' })
+        .then(res => {
+            if (res.status !== 'success') { showToast('Gagal: ' + res.message, 'error'); return; }
+            showToast('Kunci login ' + ak.username + ' berhasil dibuka. User bisa langsung login kembali.', 'success', 4500);
         })
         .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); })
         .finally(() => setBusyOverlay(false));

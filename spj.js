@@ -748,7 +748,7 @@ function jadikanLink(textUrl, item, slot) {
 
     const adaForm = typeof adaFormUploadAktif === 'function' ? adaFormUploadAktif(formType) : true;
     const tombolForm = adaForm
-        ? `<a href="${escapeHtml(urlFormUploadAktif(formType, idItem))}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 ${clsForm} rounded text-[10px] font-bold"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i> ${labelForm} <span class="font-normal opacity-80">(&gt; 10 MB)</span></a>`
+        ? `<a href="${escapeHtml(urlFormUploadAktif(formType, idItem))}" onclick="tandaiUploadGForm('${idq}')" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 ${clsForm} rounded text-[10px] font-bold"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i> ${labelForm} <span class="font-normal opacity-80">(&gt; 10 MB)</span></a>`
         : catatanFormBelumAktifHtml();
     const duaTombol = () => `<div class="flex flex-wrap gap-1.5 mt-2">
         <button type="button" onclick="pilihBerkas('${idq}','${slotTarget}')" class="px-2.5 py-1.5 ${clsLangsung} rounded text-[10px] font-bold shadow-sm"><i class="fa-solid fa-cloud-arrow-up me-1"></i> ${labelLangsung} <span class="font-normal opacity-80">(&le; 10 MB)</span></button>
@@ -877,21 +877,17 @@ function bukaModalVerifikasi(id) {
     
     const boxBerkas = document.getElementById('berkas-area-gu');
     if (String(item.jenisSurat) === 'LS') {
-        boxBerkas.innerHTML = `<div class="text-sm"><span class="font-bold text-slate-700 block mb-1">1. Kwitansi Kontrak / SPK</span><div id="linkDokKeuangan"></div></div><div class="text-sm mt-3"><span class="font-bold text-slate-700 block mb-1">2. Berkas Pencairan LS</span><div id="linkDokSpj"></div></div>`;
+        boxBerkas.innerHTML = `<div class="text-sm"><span class="font-bold text-slate-700 block mb-1">1. Kwitansi</span><div id="linkDokKeuangan"></div></div><div class="text-sm mt-3"><span class="font-bold text-slate-700 block mb-1">2. Berkas Pencairan LS</span><div id="linkDokSpj"></div></div>`;
     } else {
-        boxBerkas.innerHTML = `<div class="text-sm"><span class="font-bold text-slate-700 block mb-1">1. Dok. Keuangan (SPP/SPM/Pajak)</span><div id="linkDokKeuangan"></div></div><div class="text-sm mt-3"><span class="font-bold text-slate-700 block mb-1">2. SPJ Fungsional (Kwitansi/Nota/Absen)</span><div id="linkDokSpj"></div></div>`;
+        boxBerkas.innerHTML = `<div class="text-sm"><span class="font-bold text-slate-700 block mb-1">1. Dokumen Keuangan</span><div id="linkDokKeuangan"></div></div><div class="text-sm mt-3"><span class="font-bold text-slate-700 block mb-1">2. Dokumen SPJ GU</span><div id="linkDokSpj"></div></div>`;
     }
     
     document.getElementById('linkDokKeuangan').innerHTML = jadikanLink(item.linkKeuangan, item, 'keuangan'); 
     document.getElementById('linkDokSpj').innerHTML = jadikanLink(item.linkSpj, item, 'spj'); 
     const isAdminDetail = sesiAktif.role === 'SUPER_ADMIN';
-    const adaFormRev = typeof adaFormUploadAktif === 'function' ? adaFormUploadAktif('REVISI') : true;
-    const btnFormRevAdmin = adaFormRev
-        ? `<a href="${escapeHtml(urlFormUploadAktif('REVISI', item.id))}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 bg-white text-blue-700 hover:bg-blue-50 border border-blue-300 rounded text-[10px] font-bold"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i> Via Google Form <span class="font-normal opacity-80">(&gt; 10 MB)</span></a>`
-        : catatanFormBelumAktifHtml();
-    // Ikon hapus pada 3. Riwayat Versi Lama / Revisi khusus SUPER_ADMIN agar jejak audit tidak terhapus PPTK
-    document.getElementById('linkDokRevisi').innerHTML = renderListRevisi(item.linkRevisi, item.id, isAdminDetail) + (isAdminDetail
-        ? `<div class="flex flex-wrap gap-1.5 mt-2"><button type="button" onclick="pilihBerkas('${escapeHtml(String(item.id))}','revisi')" class="px-2.5 py-1.5 bg-blue-600 text-white hover:bg-blue-700 rounded text-[10px] font-bold shadow-sm"><i class="fa-solid fa-cloud-arrow-up me-1"></i> Upload Revisi <span class="font-normal opacity-80">(admin, &le; 10 MB)</span></button>${btnFormRevAdmin}</div>` : '');
+    // 3. Riwayat Versi Lama / Revisi hanya menampilkan daftar arsip versi lama (tanpa tombol upload revisi terpisah);
+    // ikon hapus khusus SUPER_ADMIN agar jejak audit tidak terhapus PPTK.
+    document.getElementById('linkDokRevisi').innerHTML = renderListRevisi(item.linkRevisi, item.id, isAdminDetail);
 
     const buktiPbBox = document.getElementById('detailBuktiPbBox');
     if (item.status === 'SUDAH DIPINDAHBUKUKAN' && item.buktiPb) {
@@ -1044,7 +1040,13 @@ function bukaModalVerifikasi(id) {
                 if (item.status === 'BELUM_DIPROSES') {
                     teksEl.innerText = "Anda masih dapat mengubah data teks atau melengkapi/menghapus berkas di panel sebelah kiri sebelum diverifikasi.";
                 } else if (item.status === 'SUDAH_REVISI') {
-                    teksEl.innerHTML = "<span class='text-sky-700 font-bold'>Status: SUDAH REVISI.</span> Menunggu pemeriksaan ulang Verifikator. Bila masih ada dokumen yang perlu direvisi lagi, gunakan tombol <b>Revisi</b> di panel sebelah kiri.";
+                    let catTerakhir = (item.catatanRevisi && item.catatanRevisi !== '-') ? item.catatanRevisi : '';
+                    if (!catTerakhir && item.riwayatLog) {
+                        const mCat = String(item.riwayatLog).match(/\]\s*REVISI\s+oleh\s+[^\n]*?-\s*Catatan:\s*([^\n]+)/i);
+                        if (mCat && mCat[1]) catTerakhir = mCat[1].trim();
+                    }
+                    const blokCat = catTerakhir ? `<div class="mt-2 pt-2 border-t border-amber-200/80"><b class='text-amber-800'>Catatan Verifikator Terakhir:</b><br>${teksCatatan(catTerakhir)}</div>` : '';
+                    teksEl.innerHTML = "<span class='text-sky-700 font-bold'>Status: SUDAH REVISI.</span> Menunggu pemeriksaan ulang Verifikator. Bila masih ada dokumen yang perlu direvisi lagi, gunakan tombol <b>Revisi</b> di panel sebelah kiri." + blokCat;
                 } else if (item.status === 'REVISI') {
                     teksEl.innerHTML = "<b class='text-amber-800'>Catatan Verifikator:</b><br>" + teksCatatan(item.catatanRevisi || "-");
                 }
@@ -1319,8 +1321,8 @@ function pilihBerkas(idSpj, slot) {
 
 // Panel unggah pada layar "berhasil disimpan": dua pilihan
 function panelUploadHtml(idSpj, jenis) {
-    const l1 = jenis === 'LS' ? 'Kwitansi Kontrak / SPK' : 'Dok. Keuangan (SPP/SPM/Pajak)';
-    const l2 = jenis === 'LS' ? 'Berkas Pencairan LS' : 'SPJ Fungsional (Kwitansi/Nota/Absen)';
+    const l1 = jenis === 'LS' ? 'Kwitansi' : 'Dokumen Keuangan';
+    const l2 = jenis === 'LS' ? 'Berkas Pencairan LS' : 'Dokumen SPJ GU';
     const kotak = (slot, label, no) => `<div><label class="block text-xs font-bold text-slate-700 mb-1">${no}. ${label}</label>
         <input type="file" id="fileUp_${slot}" multiple accept="${ACCEPT_UNGGAH}" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:bg-blue-100 file:text-blue-700 file:font-bold">
         <div id="statusUp_${slot}" class="text-[11px] mt-1 space-y-0.5"></div></div>`;
@@ -1332,8 +1334,8 @@ function panelUploadHtml(idSpj, jenis) {
         ${(typeof adaFormUploadAktif === 'function' ? adaFormUploadAktif(jenis) : true) ? `
         <div class="flex items-center gap-2 text-[10px] text-slate-400"><div class="flex-1 h-px bg-slate-200"></div>ATAU<div class="flex-1 h-px bg-slate-200"></div></div>
         <div class="text-[11px] font-bold text-slate-600">Pilihan 2 &mdash; Untuk file lebih dari 10 MB</div>
-        <a href="${escapeHtml(urlFormUploadAktif(jenis, idSpj))}" target="_blank" rel="noopener noreferrer" class="block w-full text-center py-2.5 bg-white border-2 border-blue-600 text-blue-700 hover:bg-blue-50 font-bold rounded-lg text-sm"><i class="fa-solid fa-arrow-up-right-from-square me-2"></i> Upload via Google Form</a>
-        <p class="text-[10px] text-slate-500 leading-relaxed">ID Pengajuan terisi otomatis. Setelah mengirim Form, tunggu &plusmn; 1 menit lalu tekan tombol <b>Refresh</b> pada tabel agar berkas tampil.</p>` : `
+        <a href="${escapeHtml(urlFormUploadAktif(jenis, idSpj))}" onclick="tandaiUploadGForm('${escapeHtml(idSpj)}')" target="_blank" rel="noopener noreferrer" class="block w-full text-center py-2.5 bg-white border-2 border-blue-600 text-blue-700 hover:bg-blue-50 font-bold rounded-lg text-sm"><i class="fa-solid fa-arrow-up-right-from-square me-2"></i> Upload via Google Form</a>
+        <p class="text-[10px] text-slate-500 leading-relaxed">ID Pengajuan terisi otomatis. Setelah mengirim Form lalu kembali ke tab ini, aplikasi akan <b>otomatis menyinkronkan</b> berkas dalam beberapa detik.</p>` : `
         <p class="text-[10px] text-slate-500 bg-white border border-slate-200 rounded p-2 leading-relaxed"><i class="fa-solid fa-circle-info text-blue-500 me-1"></i>Upload via Google Form (&gt; 10 MB) untuk TA ${escapeHtml(String((typeof CONFIG !== 'undefined' && CONFIG.TAHUN_ANGGARAN) || ''))} belum diaktifkan. Kompres atau pecah berkas menjadi &le; 10 MB per file lalu gunakan tombol <b>Unggah Berkas</b> di atas.</p>`}
         <button type="button" onclick="closeModal('modalNewSpj')" class="w-full text-xs text-slate-500 hover:text-slate-800 underline">Unggah nanti (lewat tombol Detail pada tabel)</button>
     </div>`;
@@ -1412,3 +1414,77 @@ function koreksiHalamanSpj() {
     const maks = Math.max(1, Math.ceil(getFilteredSpjData().length / rowsPerPage));
     if (currentPage > maks) currentPage = maks;
 }
+
+// ================== AUTO-REFRESH OTOMATIS SETELAH UPLOAD VIA GOOGLE FORM ==================
+let _menungguUploadGForm = null;
+let _timerAutoSyncGForm = [];
+
+function _sidikLampiranSpj(idSpj) {
+    const it = (spjData || []).find(x => String(x.id) === String(idSpj));
+    if (!it) return '';
+    return [it.linkKeuangan || '', it.linkSpj || '', it.linkRevisi || '', it.status || ''].join('||');
+}
+
+function tandaiUploadGForm(idSpj) {
+    if (!idSpj) return;
+    _menungguUploadGForm = {
+        id: String(idSpj),
+        waktu: Date.now(),
+        sidikAwal: _sidikLampiranSpj(idSpj),
+        sedangCek: false
+    };
+}
+
+function _bersihkanTimerGForm() {
+    _timerAutoSyncGForm.forEach(t => clearTimeout(t));
+    _timerAutoSyncGForm = [];
+}
+
+function _cekOtomatisSetelahGForm() {
+    if (!_menungguUploadGForm || _menungguUploadGForm.sedangCek) return;
+    const info = _menungguUploadGForm;
+    // Batas tunggu maksimal 15 menit sejak klik tombol Form
+    if (Date.now() - info.waktu > 15 * 60 * 1000) {
+        _menungguUploadGForm = null;
+        return;
+    }
+    info.sedangCek = true;
+    _bersihkanTimerGForm();
+
+    // Cek berjenjang (1.5s, 4.5s, 8.5s) karena trigger Google Form -> Drive -> Supabase butuh ±2-6 detik
+    const jadwalMs = [1500, 4500, 8500];
+    let selesai = false;
+
+    jadwalMs.forEach((delay, idx) => {
+        const tm = setTimeout(async () => {
+            if (selesai || !sessionStorage.getItem('sesi_token')) return;
+            try {
+                await tarikDataDariServer(true);
+                const sidikBaru = _sidikLampiranSpj(info.id);
+                if (sidikBaru && sidikBaru !== info.sidikAwal) {
+                    selesai = true;
+                    _bersihkanTimerGForm();
+                    _menungguUploadGForm = null;
+                    if (String(activeSelectedId) === info.id) {
+                        const modalEl = document.getElementById('modalVerify');
+                        if (modalEl && !modalEl.classList.contains('hidden')) bukaModalVerifikasi(info.id);
+                    }
+                    showToast('Berkas dari Google Form berhasil tersinkronisasi otomatis!', 'success', 4000);
+                } else if (idx === jadwalMs.length - 1) {
+                    _menungguUploadGForm = null;
+                }
+            } catch (e) {
+                if (idx === jadwalMs.length - 1) _menungguUploadGForm = null;
+            }
+        }, delay);
+        _timerAutoSyncGForm.push(tm);
+    });
+}
+
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') _cekOtomatisSetelahGForm();
+});
+window.addEventListener('focus', () => {
+    _cekOtomatisSetelahGForm();
+});
+
