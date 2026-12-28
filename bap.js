@@ -56,8 +56,8 @@ const BAP = (function () {
 
     // Contoh kalimat standar pernyataan (kalimat sebenarnya ada di tab template Spreadsheet; dipakai bila kolom pernyataan dikosongkan)
     function pernyataanDefault(tahap, uraian) {
-        if (tahap === 'UM JASA') return 'Pihak Kedua telah menyusun data pada laporan pendahuluan yang sesuai dengan kondisi di lapangan';
-        if (tahap === '100 JASA') return `Pihak Kedua telah menyerahkan hasil pekerjaan sesuai dengan dokumen ${uraian || '................'} (Laporan Akhir)`;
+        if (tahap === 'UM JASA') return `Pihak Kedua telah menyusun data pada laporan pendahuluan sesuai dengan kondisi di lapangan (${uraian || '-'})`;
+        if (tahap === '100 JASA') return `Pihak Kedua telah menyerahkan hasil pekerjaan sesuai dengan Dokumen ${uraian || '-'}`;
         return '';
     }
 
@@ -912,13 +912,19 @@ const BAP = (function () {
         });
 
         const aktif = Number(rec.addNilai) > 0 ? Math.round(Number(rec.addNilai)) : Math.round(Number(rec.nilaiKontrak) || 0);
-        const bruto = Math.round(Number(rec.nilaiBayar) || 0);
+        const brutoRaw = Math.round(Number(rec.nilaiBayar) || 0);
+        const pengUmRaw = Math.round(Number(rec.potPengUm) || 0);
+        const bruto = pengUmRaw > 0 ? Math.max(0, brutoRaw - pengUmRaw) : brutoRaw;
         const retensi = Math.round(Number(rec.potRetensi) || 0);
         const pengUm = 0;
         const hit = hitungInti({ aktif, bruto, retensi, pengUm, sebelum, tarif: tarifPphTahap(cfg) });
         const dak = Math.round(Number(rec.dak) || 0);
         const dau = hit.bayarIni - dak;
-        const persenTampil = persenId(rec.persenBayar || (aktif > 0 ? (bruto / aktif) * 100 : 0));
+
+        const persenNum = (pengUmRaw > 0 || rowUm) && aktif > 0
+            ? (bruto / aktif) * 100
+            : (Number(rec.persenBayar) || (aktif > 0 ? (bruto / aktif) * 100 : 0));
+        const persenTampil = persenId(Math.round(persenNum * 100) / 100);
 
         const tb = pecahTgl(rec.tglBap);
         const hari = tb ? HARI_ID[new Date(Date.UTC(tb.y, tb.m - 1, tb.d)).getUTCDay()] : '-';
@@ -926,7 +932,22 @@ const BAP = (function () {
         const blnTxt = tb ? BULAN_ID[tb.m - 1] : '-';
         const thTerb = tb ? terbilangId(tb.y) : '-';
         const tglBapTxt = tb ? tglPanjangId(rec.tglBap) : '-';
+        const tahunAnggaranTampil = tb ? String(tb.y) : String(CONFIG.TAHUN_ANGGARAN || 2027);
         const logoUrl = new URL('Logo_KabBlitar.png', window.location.href).href;
+
+        // Format akuntansi sesuai Excel: _(* #,##0_);_(* (#,##0);_(* "-"_);_(@_)
+        const fmtAkun = (n) => {
+            const vNum = Math.round(Number(n) || 0);
+            return vNum === 0 ? '-' : angkaId(vNum);
+        };
+        const fmtRpAkun = (n) => {
+            const vNum = Math.round(Number(n) || 0);
+            return vNum === 0 ? 'Rp -' : 'Rp ' + angkaId(vNum);
+        };
+
+        // Normalisasi NIP PPK agar tidak dobel "NIP. NIP."
+        const nipPpkRaw = String(m.ppkNip || '').trim();
+        const nipPpkTampil = nipPpkRaw ? (/^NIP\b/i.test(nipPpkRaw) ? nipPpkRaw : 'NIP. ' + nipPpkRaw) : '-';
 
         const fmtJam = (src) => {
             if (!src || !src.jamPenjamin) return null;
@@ -938,152 +959,261 @@ const BAP = (function () {
                 berlaku: src.jamBerlaku ? (tglPanjangId(src.jamBerlaku) + (src.jamBerlakuAkhir ? ' s.d. ' + tglPanjangId(src.jamBerlakuAkhir) : '')) : '-'
             };
         };
-        const jamUm = fmtJam(rec.tahapBayar === 'UM' ? rec : (rec.tahapBayar === 'I (100)' ? rowUm : null));
+        const jamUm = fmtJam((rec.tahapBayar === 'UM' || rec.tahapBayar === 'UM JASA') ? rec : (rec.tahapBayar === 'I (100)' ? rowUm : null));
         const jamPm = fmtJam((rec.tahapBayar === 'I (100)' || rec.tahapBayar === '100') ? rec : null);
 
-        // Helper blok kiri-kanan rapi untuk Poin II.8 (a, b, c)
-        const subPoin8Jaminan = (abjad, judulKiri, labelJam, j) => {
-            if (!j) return '';
-            return `
-            <tr>
-                <td class="vtop" style="width:4%;">${abjad}.</td>
-                <td class="vtop" style="width:32%;padding-right:8px;">${judulKiri}</td>
-                <td class="vtop" style="width:64%;">
-                    <div>Dengan <b>${labelJam}</b> oleh : <b>${e(j.penjamin)}</b></div>
-                    <table class="subgrid">
-                        <tr>
-                            <td style="width:16%;">Nomor</td><td style="width:2%;">:</td><td style="width:38%;">${e(j.no)}</td>
-                            <td style="width:17%;">Tanggal</td><td style="width:2%;">:</td><td style="width:25%;">${e(j.tgl)}</td>
-                        </tr>
-                        <tr>
-                            <td>Sebesar</td><td>:</td><td class="mono">Rp ${angkaId(j.nilai)},-</td>
-                            <td>Berlaku</td><td>:</td><td>${e(j.berlaku)}</td>
-                        </tr>
-                    </table>
-                </td>
-            </tr>`;
-        };
+        // Helper baris blok Poin II.8 persis struktur template Excel (kiri D..M, kanan N..T)
+        const blokJaminanHtml = (abjad, judulKiriHtml, labelJam, j) => `
+            <table class="p8">
+                <tr>
+                    <td class="p8-abj">${abjad}.</td>
+                    <td class="p8-kiri">${judulKiriHtml}</td>
+                    <td class="p8-kanan">Dengan <b>${labelJam}</b> oleh :</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td></td>
+                    <td class="p8-kanan b">${e(j ? j.penjamin : '-')}</td>
+                </tr>
+            </table>
+            <table class="p8-sub">
+                <tr>
+                    <td class="s-abj"></td>
+                    <td class="s-lbl1">Nomor</td><td class="s-kol">:</td><td class="s-val1">${e(j ? j.no : '-')}</td>
+                    <td class="s-lbl2">Tanggal</td><td class="s-kol">:</td><td class="s-val2">${e(j ? j.tgl : '-')}</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td>Sebesar</td><td class="s-kol">:</td><td class="mono">${j ? fmtRpAkun(j.nilai) : '-'}</td>
+                    <td>berlaku dari tanggal</td><td class="s-kol"></td><td>${e(j ? j.berlaku : '-')}</td>
+                </tr>
+            </table>`;
 
-        const subPoin8Teks = (abjad, judulKiri, isiKanan) => `
-            <tr>
-                <td class="vtop" style="width:4%;">${abjad}.</td>
-                <td class="vtop" style="width:32%;padding-right:8px;">${judulKiri}</td>
-                <td class="vtop" style="width:64%;">${isiKanan}</td>
-            </tr>`;
+        const blokTeksRetensiHtml = (abjad, judulKiriHtml) => `
+            <table class="p8">
+                <tr>
+                    <td class="p8-abj">${abjad}.</td>
+                    <td class="p8-kiri">${judulKiriHtml}</td>
+                    <td class="p8-kanan">Dengan Potongan Retensi 5% dari Nilai Kontrak (tanpa Jaminan Pemeliharaan)</td>
+                </tr>
+            </table>`;
 
-        const subPoin8Bast = (abjad, judulKiri, tglBast, noBast, kalimat) => `
-            <tr>
-                <td class="vtop" style="width:4%;">${abjad}.</td>
-                <td class="vtop" style="width:32%;padding-right:8px;">${judulKiri}</td>
-                <td class="vtop" style="width:64%;">
-                    <table class="subgrid">
-                        <tr>
-                            <td style="width:16%;">Tanggal</td><td style="width:2%;">:</td><td style="width:36%;">${e(tglPanjangId(tglBast))}</td>
-                            <td style="width:15%;">Nomor</td><td style="width:2%;">:</td><td style="width:29%;">${e(noBast || '-')}</td>
-                        </tr>
-                    </table>
-                    <div style="margin-top:2px;">${kalimat}</div>
-                </td>
-            </tr>`;
+        const blokKosongTermynHtml = (abjad) => `
+            <table class="p8" style="margin-top:4px;">
+                <tr>
+                    <td class="p8-abj">${abjad}.</td>
+                    <td class="p8-kiri">Pembayaran Termyn Ke &hellip;&hellip;&hellip;&hellip;&hellip;</td>
+                    <td class="p8-kanan">Sesuai Berita Acara &hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;</td>
+                </tr>
+            </table>
+            <table class="p8-sub">
+                <tr>
+                    <td class="s-abj"></td>
+                    <td class="s-lbl1">tanggal</td><td class="s-kol">:</td><td class="s-val1">-</td>
+                    <td class="s-lbl2">Nomor</td><td class="s-kol">:</td><td class="s-val2">-</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td colspan="6">Yang Menyatakan bahwa prestasi kemajuan fisik pekerjaan telah mencapai &hellip;&hellip;.. %.</td>
+                </tr>
+            </table>`;
 
-        // Susun isi Poin II.8 per tahap (kiri = jenis pembayaran / dokumen, kanan = jaminan / rincian BAST)
-        let poin8Rows = '';
+        const blokBastBarisHtml = (tglBast, noBast, kalimatHtml, judulDiAtas) => `
+            <table class="p8-sub">
+                ${judulDiAtas ? `<tr><td class="s-abj"></td><td colspan="6">${judulDiAtas}</td></tr>` : ''}
+                <tr>
+                    <td class="s-abj"></td>
+                    <td class="s-lbl1">tanggal</td><td class="s-kol">:</td><td class="s-val1">${e(tglBast ? tglPanjangId(tglBast) : '-')}</td>
+                    <td class="s-lbl2">Nomor</td><td class="s-kol">:</td><td class="s-val2">${e(noBast || '-')}</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td colspan="6">${kalimatHtml}</td>
+                </tr>
+            </table>`;
+
+        // Redaksi Poin II.8 per tahap (persis 5 tab template Excel resmi DISPERKIMTAN)
+        let poin8Html = '';
         if (rec.tahapBayar === 'UM') {
-            poin8Rows += subPoin8Jaminan('a', 'Pembayaran <b>Uang Muka</b>', 'Jaminan Uang Muka', jamUm);
+            poin8Html += blokJaminanHtml('a', 'Pembayaran <b>Uang Muka</b>', 'Jaminan Uang Muka', jamUm);
+            poin8Html += blokKosongTermynHtml('b');
         } else if (rec.tahapBayar === 'I (100)') {
-            poin8Rows += subPoin8Jaminan('a', 'Pembayaran <b>Uang Muka</b>', 'Jaminan Uang Muka', jamUm);
+            poin8Html += blokJaminanHtml('a', 'Pembayaran <b>Uang Muka</b>', 'Jaminan Uang Muka', jamUm);
             if (jamPm) {
-                poin8Rows += subPoin8Jaminan('b', 'Pembayaran <b>Termyn I (100%)</b>', 'Jaminan Pemeliharaan', jamPm);
+                poin8Html += `<div style="margin-top:4px;">${blokJaminanHtml('b', 'Pembayaran <b>Termyn I (100%)</b>', 'Jaminan Pemeliharaan', jamPm)}</div>`;
             } else {
-                poin8Rows += subPoin8Teks('b', 'Pembayaran <b>Termyn I (100%)</b>', 'Dengan Potongan <b>Retensi 5%</b> dari Nilai Kontrak (tanpa Jaminan Pemeliharaan)');
+                poin8Html += `<div style="margin-top:4px;">${blokTeksRetensiHtml('b', 'Pembayaran <b>Termyn I (100%)</b>')}</div>`;
             }
-            poin8Rows += subPoin8Bast('c', 'Berita Acara Serah Terima (BAST)', rec.bastTgl, rec.bastNo,
-                'Yang Menyatakan bahwa prestasi kemajuan fisik pekerjaan telah mencapai <b>100 %</b>.');
+            poin8Html += blokBastBarisHtml(
+                rec.bastTgl, rec.bastNo,
+                'Yang Menyatakan bahwa prestasi kemajuan fisik pekerjaan telah mencapai <b>100 %</b>.',
+                'Sesuai dengan Berita Acara Serah Terima Pekerjaan (BAST):'
+            );
         } else if (rec.tahapBayar === '100') {
             if (jamPm) {
-                poin8Rows += subPoin8Jaminan('a', 'Pembayaran <b>Termyn (100%)</b>', 'Jaminan Pemeliharaan', jamPm);
+                poin8Html += blokJaminanHtml('a', 'Pembayaran <b>Termyn (100%)</b>', 'Jaminan Pemeliharaan', jamPm);
             } else {
-                poin8Rows += subPoin8Teks('a', 'Pembayaran <b>Termyn 100%</b>', 'Dengan Potongan <b>Retensi 5%</b> dari Nilai Kontrak (tanpa Jaminan Pemeliharaan)');
+                poin8Html += blokTeksRetensiHtml('a', 'Pembayaran <b>Termyn (100%)</b>');
             }
-            poin8Rows += subPoin8Bast('b', 'Berita Acara Serah Terima (BAST)', rec.bastTgl, rec.bastNo,
-                'Yang Menyatakan bahwa prestasi kemajuan fisik pekerjaan telah mencapai <b>100 %</b>.');
+            poin8Html += `
+                <table class="p8" style="margin-top:4px;">
+                    <tr>
+                        <td class="p8-abj">b.</td>
+                        <td class="p8-kiri">Pembayaran <b>Termyn 100%</b></td>
+                        <td class="p8-kanan">Sesuai Berita Acara Serah Terima Pekerjaan (BAST)</td>
+                    </tr>
+                </table>`;
+            poin8Html += blokBastBarisHtml(
+                rec.bastTgl, rec.bastNo,
+                'Yang Menyatakan bahwa prestasi kemajuan fisik pekerjaan telah mencapai <b>100 %</b>.',
+                ''
+            );
         } else if (rec.tahapBayar === 'UM JASA') {
-            const perny = rec.pernyataan ? rec.pernyataan.replace(/\.\s*$/, '') : pernyataanDefault('UM JASA', rec.uraian);
-            if (jamUm) poin8Rows += subPoin8Jaminan('a', 'Pembayaran <b>Uang Muka</b>', 'Jaminan Uang Muka', jamUm);
-            else poin8Rows += subPoin8Teks('a', 'Pembayaran <b>Uang Muka</b>', 'Jasa Konsultansi / Pengawasan');
-            poin8Rows += subPoin8Bast('b', 'Berita Acara Pemeriksaan', rec.bastTgl, rec.bastNo,
-                `Yang Menyatakan bahwa ${e(perny)}.`);
+            const kalUmJasa = rec.pernyataan
+                ? `Yang Menyatakan bahwa ${e(rec.pernyataan.replace(/\.\s*$/, ''))}.`
+                : `Yang Menyatakan bahwa Pihak Kedua telah menyusun data pada laporan pendahuluan sesuai dengan kondisi di lapangan (${e(rec.uraian || '-')}).`;
+            poin8Html += `
+                <table class="p8">
+                    <tr>
+                        <td class="p8-abj">a.</td>
+                        <td class="p8-kiri">Pembayaran <b>Uang Muka</b></td>
+                        <td class="p8-kanan">Sesuai Berita Acara Pemeriksaan</td>
+                    </tr>
+                </table>`;
+            poin8Html += blokBastBarisHtml(rec.bastTgl, rec.bastNo, kalUmJasa, '');
+            if (jamUm) {
+                poin8Html += `
+                <table class="p8-sub" style="margin-top:3px;">
+                    <tr><td class="s-abj"></td><td colspan="6">Dengan <b>Jaminan Uang Muka</b> oleh : <b>${e(jamUm.penjamin)}</b></td></tr>
+                    <tr>
+                        <td class="s-abj"></td>
+                        <td class="s-lbl1">Nomor</td><td class="s-kol">:</td><td class="s-val1">${e(jamUm.no)}</td>
+                        <td class="s-lbl2">Tanggal</td><td class="s-kol">:</td><td class="s-val2">${e(jamUm.tgl)}</td>
+                    </tr>
+                    <tr>
+                        <td></td>
+                        <td>Sebesar</td><td class="s-kol">:</td><td class="mono">${fmtRpAkun(jamUm.nilai)}</td>
+                        <td>berlaku dari tanggal</td><td class="s-kol"></td><td>${e(jamUm.berlaku)}</td>
+                    </tr>
+                </table>`;
+            }
+            poin8Html += blokKosongTermynHtml('b');
         } else if (rec.tahapBayar === '100 JASA') {
-            const perny = rec.pernyataan
-                ? ('Pihak Kedua telah menyerahkan hasil pekerjaan sesuai dengan dokumen ' + rec.pernyataan.replace(/\.\s*$/, ''))
-                : pernyataanDefault('100 JASA', rec.uraian);
-            poin8Rows += subPoin8Teks('a', 'Pembayaran <b>Termyn 100%</b>', 'Jasa Konsultansi / Pengawasan');
-            poin8Rows += subPoin8Bast('b', 'Berita Acara Serah Terima (BAST)', rec.bastTgl, rec.bastNo,
-                `Yang Menyatakan bahwa ${e(perny)}.`);
+            const kal100Jasa = rec.pernyataan
+                ? `Yang Menyatakan bahwa ${e(rec.pernyataan.replace(/\.\s*$/, ''))}.`
+                : `Yang Menyatakan bahwa Pihak Kedua telah menyerahkan hasil pekerjaan sesuai dengan Dokumen ${e(rec.uraian || '-')}.`;
+            poin8Html += `
+                <table class="p8">
+                    <tr>
+                        <td class="p8-abj">a.</td>
+                        <td class="p8-kiri">Pembayaran <b>Termyn 100%</b></td>
+                        <td class="p8-kanan">Sesuai Berita Acara Serah Terima Pekerjaan (BAST)</td>
+                    </tr>
+                </table>`;
+            poin8Html += blokBastBarisHtml(rec.bastTgl, rec.bastNo, kal100Jasa, '');
+            poin8Html += blokKosongTermynHtml('b');
         }
 
-        // Susun Romawi I (Dasar Pembayaran) dengan nomor urut 1, 2 (a-d) & kolom kiri (Nomor) - kanan (Tanggal) sejajar
-        const spdData = [
-            ['a', 'SPD Triwulan I',   m.spd1No, m.spd1Tgl],
-            ['b', 'SPD Triwulan II',  m.spd2No, m.spd2Tgl],
-            ['c', 'SPD Triwulan III', m.spd3No, m.spd3Tgl],
-            ['d', 'SPD Triwulan IV',  m.spd4No, m.spd4Tgl]
-        ];
-        const spdRows = spdData.map(([abj, lbl, no, tgl]) => `
+        // Sub-tabel DPA & SPD (Nomor kiri, Tanggal kanan persis Excel)
+        const spdRows = [
+            ['a.', m.spd1No, m.spd1Tgl],
+            ['b.', m.spd2No, m.spd2Tgl],
+            ['c.', m.spd3No, m.spd3Tgl],
+            ['d.', m.spd4No, m.spd4Tgl]
+        ].map(([abj, no, tgl]) => `
             <tr>
-                <td style="width:4%;"></td>
-                <td style="width:4%;">${abj}.</td>
-                <td style="width:24%;">${lbl}</td>
-                <td style="width:2%;">:</td>
-                <td style="width:38%;">Nomor ${e(no || '-')}</td>
-                <td style="width:28%;">Tanggal : ${e(tgl || '-')}</td>
+                <td class="rom-sp"></td><td class="no-sp"></td>
+                <td class="abj-sp">${abj}</td>
+                <td class="lbl-nt">Nomor</td><td class="kol">:</td>
+                <td class="val-no">${e(no || '-')}</td>
+                <td class="lbl-tg">Tanggal</td><td class="kol">:</td>
+                <td class="val-tg">${e(tgl || '-')}</td>
             </tr>`).join('');
 
         const r1 = hit.rekap[0], r2 = hit.rekap[1], r3 = hit.rekap[2], r4 = hit.rekap[3], r5 = hit.rekap[4];
 
         return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>${e(rec.noBap || 'BAP LS')}</title>
         <style>
-            @page { size: A4 portrait; margin: 11mm 13mm; }
+            @page { size: A4 portrait; margin: 10mm 11mm; }
             * { box-sizing: border-box; }
-            body { font-family: Tahoma, Arial, Helvetica, sans-serif; font-size: 9.4pt; line-height: 1.35; color: #000; margin: 0; padding: 14px; background: #fff; }
+            body { font-family: Tahoma, Arial, Helvetica, sans-serif; font-size: 9pt; line-height: 1.32; color: #000; margin: 0; padding: 12px; background: #fff; }
             @media print { body { padding: 0; } .no-print { display: none !important; } .hal2 { page-break-before: always; break-before: page; } }
-            @media screen { body { max-width: 210mm; margin: 0 auto; padding: 12mm 13mm; background: #fff; box-shadow: 0 0 0 1px #e2e8f0; } .hal2 { margin-top: 22px; padding-top: 16px; border-top: 2px dashed #cbd5e1; } }
+            @media screen { body { max-width: 210mm; margin: 0 auto; padding: 10mm 11mm; background: #fff; box-shadow: 0 0 0 1px #e2e8f0; } .hal2 { margin-top: 22px; padding-top: 14px; border-top: 2px dashed #cbd5e1; } }
+
             .kop { display: flex; align-items: center; border-bottom: 3px double #000; padding-bottom: 6px; margin-bottom: 8px; }
-            .kop img { width: 56px; height: 56px; object-fit: contain; margin-right: 12px; }
+            .kop img { width: 64px; height: 64px; object-fit: contain; margin-right: 10px; flex-shrink: 0; }
             .kop-txt { flex: 1; text-align: center; }
-            .kop-txt .k1 { font-size: 11pt; font-weight: bold; }
-            .kop-txt .k2 { font-size: 11.5pt; font-weight: bold; margin-top: 1px; }
-            .kop-txt .k3 { font-size: 8.5pt; margin-top: 1px; }
-            .kop-txt .k4 { font-size: 10pt; letter-spacing: 5px; margin-top: 2px; font-weight: bold; }
-            .kop-txt .k5 { font-size: 8pt; margin-top: 1px; }
-            .judul { text-align: center; font-weight: bold; font-size: 11pt; text-decoration: underline; margin-top: 6px; }
-            .nomor { text-align: center; font-size: 9.4pt; margin-bottom: 8px; }
-            p.pembuka { text-align: justify; margin: 5px 0 7px 0; }
+            .kop-txt .k1 { font-size: 10.5pt; font-weight: normal; }
+            .kop-txt .k2 { font-size: 10.8pt; font-weight: bold; margin-top: 1px; }
+            .kop-txt .k3 { font-size: 8.3pt; margin-top: 1px; }
+            .kop-txt .k4 { font-size: 10.2pt; letter-spacing: 3px; margin-top: 1px; font-weight: normal; }
+            .kop-txt .k5 { font-size: 8.2pt; margin-top: 1px; }
+
+            .judul { text-align: center; font-weight: bold; font-size: 10.8pt; text-decoration: underline; margin-top: 6px; }
+            .nomor { text-align: center; font-size: 9.2pt; margin: 1px 0 8px 0; }
+            p.pembuka { text-align: justify; margin: 4px 0 7px 0; }
+
             table { width: 100%; border-collapse: collapse; }
-            td, th { padding: 1.8px 3px; vertical-align: top; }
-            .vtop { vertical-align: top; }
-            .sec { font-weight: bold; margin: 9px 0 3px 0; }
-            table.info td { padding: 1.6px 3px; }
-            table.subgrid { width: 100%; border-collapse: collapse; margin-top: 1px; }
-            table.subgrid td { padding: 1px 2px; font-size: 9pt; }
-            table.poin8 td { padding: 2.5px 3px; }
-            table.hitung td { padding: 2.2px 3px; }
-            table.rekap { margin-top: 6px; border: 1px solid #000; font-size: 9pt; }
-            table.rekap th, table.rekap td { border: 1px solid #000; padding: 4px 5px; }
-            table.rekap th { background: #f3f4f6; text-align: center; font-weight: bold; }
-            .tr { text-align: right; } .tc { text-align: center; } .b { font-weight: bold; } .mono { font-variant-numeric: tabular-nums; }
-            .garistot { border-top: 1px solid #000; }
-            .ttd-wrap { display: flex; justify-content: space-between; margin-top: 26px; page-break-inside: avoid; }
-            .ttd-col { width: 46%; text-align: center; }
-            .ttd-space { height: 62px; }
+            td, th { padding: 1.5px 2px; vertical-align: top; }
+            .b { font-weight: bold; } .tc { text-align: center; } .tr { text-align: right; } .mono { font-variant-numeric: tabular-nums; }
+
+            .rom-sp { width: 4%; } .no-sp { width: 3.5%; } .abj-sp { width: 3.5%; } .kol { width: 2%; text-align: center; }
+
+            /* Romawi I */
+            table.t-pihak td { padding: 1.7px 2px; }
+            table.t-pihak .lbl1 { width: 16%; }
+
+            /* Romawi II */
+            table.t-dasar td { padding: 1.6px 2px; }
+            table.t-dasar .lbl-nt { width: 8%; }
+            table.t-dasar .val-no { width: 44%; word-break: break-word; }
+            table.t-dasar .lbl-tg { width: 9%; }
+            table.t-dasar .val-tg { width: 18%; white-space: nowrap; }
+            table.t-dasar .lbl-ii { width: 37%; }
+            table.t-dasar .sub-lbl { width: 6%; }
+            table.t-dasar .sub-val { width: 47.5%; }
+
+            /* Poin II.8 */
+            .p8-wrap { margin-left: 4%; width: 96%; }
+            table.p8 td { padding: 1.5px 2px; }
+            table.p8 .p8-abj { width: 3.8%; padding-left: 3.6%; }
+            table.p8 .p8-kiri { width: 42.2%; }
+            table.p8 .p8-kanan { width: 54%; }
+            table.p8-sub td { padding: 1.3px 2px; font-size: 8.8pt; }
+            table.p8-sub .s-abj { width: 7.4%; }
+            table.p8-sub .s-lbl1 { width: 9.5%; }
+            table.p8-sub .s-kol { width: 2%; text-align: center; }
+            table.p8-sub .s-val1 { width: 31%; }
+            table.p8-sub .s-lbl2 { width: 19%; }
+            table.p8-sub .s-val2 { width: 31.1%; }
+
+            /* Romawi III */
+            table.t-iii td { padding: 2px 2px; }
+            .garis-sub { border-top: 1px solid #000; border-bottom: 1px solid #000; }
+            .garis-tot { border-top: 1px solid #000; border-bottom: 3px double #000; }
+
+            /* Romawi IV */
+            table.rekap { margin-top: 6px; border: 1px solid #000; font-size: 8.9pt; }
+            table.rekap th, table.rekap td { border: 1px solid #000; padding: 3.8px 5px; }
+            table.rekap th { text-align: center; font-weight: bold; }
+            table.rekap tr.idx-row td { text-align: center; font-weight: bold; padding: 2px 4px; }
+
+            /* Romawi V & TTD */
+            table.t-bank { margin-top: 3px; }
+            table.t-bank td { padding: 2px 2px; }
+            .ttd-wrap { display: flex; justify-content: space-between; margin-top: 18px; page-break-inside: avoid; }
+            .ttd-col { width: 45%; text-align: center; }
+            .ttd-space { height: 58px; }
+            .ttd-nama { font-weight: bold; border-bottom: 1px solid #000; padding-bottom: 1px; margin: 0 8px; }
         </style></head><body>
+            <!-- ==================== HALAMAN 1 ==================== -->
             <div class="kop">
                 <img src="${e(logoUrl)}" onerror="this.style.display='none'" alt="Logo">
                 <div class="kop-txt">
                     <div class="k1">PEMERINTAH KABUPATEN BLITAR</div>
                     <div class="k2">DINAS PERUMAHAN RAKYAT, KAWASAN PERMUKIMAN, DAN PERTANAHAN</div>
-                    <div class="k3">Jl. S. Supriyadi No. 86 Pos Box. 24 Telp. (0342) 801317 Kode Pos 66132</div>
-                    <div class="k4">B L I T A R</div>
+                    <div class="k3">Jl. S. Supriyadi No. 86 &nbsp;Pos Box. 24 &nbsp;Telp. (0342) 801317 &nbsp;Kode Pos 66132</div>
+                    <div class="k4">B &nbsp;L &nbsp;I &nbsp;T &nbsp;A &nbsp;R</div>
                     <div class="k5">Website: www.dpkp.blitarkab.go.id, Email: dpkp@blitarkab.go.id</div>
                 </div>
             </div>
@@ -1093,169 +1223,198 @@ const BAP = (function () {
 
             <p class="pembuka">Pada hari ini <b>${e(hari)}</b> tanggal <b>${e(tglTerb)}</b> bulan <b>${e(blnTxt)}</b> tahun <b>${e(thTerb)}</b> kami yang bertandatangan dibawah ini:</p>
 
-            <table class="info">
-                <tr><td style="width:4%;">1.</td><td style="width:24%;">Nama</td><td style="width:2%;">:</td><td><b>${e(m.ppkNama || '(Belum diisi di Master BAP)')}</b></td></tr>
-                <tr><td></td><td>Jabatan</td><td>:</td><td>${e(m.ppkJabatan || 'Pejabat Pembuat Komitmen')}</td></tr>
-                <tr><td></td><td>Kegiatan</td><td>:</td><td>${e(rec.kegiatan || '-')}</td></tr>
-                <tr><td></td><td>Sub Kegiatan</td><td>:</td><td>${e(rec.subKegiatan || '-')}</td></tr>
-                <tr><td></td><td>Alamat</td><td>:</td><td>${e(m.ppkAlamat || 'Jl. S. Supriyadi No. 86 Blitar')}</td></tr>
-                <tr><td></td><td colspan="3" style="padding-bottom:4px;">Selanjutnya disebut sebagai <b>PIHAK KESATU</b></td></tr>
+            <!-- I. PARA PIHAK -->
+            <table class="t-pihak">
+                <tr><td class="rom-sp">I.</td><td class="no-sp">1.</td><td class="lbl1">Nama</td><td class="kol">:</td><td>${e(m.ppkNama || '(Belum diisi di Master BAP)')}</td></tr>
+                <tr><td></td><td></td><td>Jabatan</td><td class="kol">:</td><td>${e(m.ppkJabatan || 'Pejabat Pembuat Komitmen (PPK)')}</td></tr>
+                <tr><td></td><td></td><td>Kegiatan</td><td class="kol">:</td><td>${e(rec.kegiatan || '-')}</td></tr>
+                <tr><td></td><td></td><td>Sub Kegiatan</td><td class="kol">:</td><td>${e(rec.subKegiatan || '-')}</td></tr>
+                <tr><td></td><td></td><td>Alamat</td><td class="kol">:</td><td>${e(m.ppkAlamat || 'Jl. S. Supriyadi 86 Blitar')}</td></tr>
+                <tr><td></td><td colspan="2">Untuk selanjutnya disebut</td><td class="kol">:</td><td class="b">PIHAK PERTAMA</td></tr>
 
-                <tr><td>2.</td><td>Nama</td><td>:</td><td><b>${e(cv.direktur || '-')}</b></td></tr>
-                <tr><td></td><td>Jabatan</td><td>:</td><td>${e(cv.jabatan || 'Direktur')}</td></tr>
-                <tr><td></td><td>Perusahaan</td><td>:</td><td><b>${e(rec.pelaksana || '-')}</b></td></tr>
-                <tr><td></td><td>Alamat</td><td>:</td><td>${e(cv.alamat || '-')}</td></tr>
-                <tr><td></td><td colspan="3">Selanjutnya disebut sebagai <b>PIHAK KEDUA</b></td></tr>
+                <tr><td></td><td class="no-sp" style="padding-top:4px;">2.</td><td style="padding-top:4px;">Nama</td><td class="kol" style="padding-top:4px;">:</td><td style="padding-top:4px;">${e(cv.direktur || '-')}</td></tr>
+                <tr><td></td><td></td><td>Jabatan</td><td class="kol">:</td><td>${e(cv.jabatan || 'Direktur')}</td></tr>
+                <tr><td></td><td></td><td>Perusahaan</td><td class="kol">:</td><td>${e(rec.pelaksana || '-')}</td></tr>
+                <tr><td></td><td></td><td>Alamat</td><td class="kol">:</td><td>${e(cv.alamat || '-')}</td></tr>
+                <tr><td></td><td colspan="2">Untuk selanjutnya disebut</td><td class="kol">:</td><td class="b">PIHAK KEDUA</td></tr>
             </table>
 
-            <!-- ROMAWI I: DASAR PEMBAYARAN (NOMOR 1 & 2, SUB a-d, KIRI=NOMOR / KANAN=TANGGAL) -->
-            <div class="sec">I. DASAR PEMBAYARAN</div>
-            <table class="info" style="margin-left:14px;width:calc(100% - 14px);">
+            <!-- II. BERDASARKAN -->
+            <table class="t-dasar" style="margin-top:6px;">
+                <tr><td class="rom-sp">II.</td><td colspan="8">Berdasarkan &nbsp;:</td></tr>
+                <tr><td></td><td class="no-sp">1.</td><td colspan="7">Nomor &amp; Tanggal DPA &nbsp;:</td></tr>
                 <tr>
-                    <td style="width:4%;">1.</td>
-                    <td colspan="2" style="width:28%;">DPA SKPD TA ${e(String(CONFIG.TAHUN_ANGGARAN || 2027))}</td>
-                    <td style="width:2%;">:</td>
-                    <td style="width:38%;">Nomor ${e(m.dpaNo || '-')}</td>
-                    <td style="width:28%;">Tanggal : ${e(m.dpaTgl || '-')}</td>
+                    <td></td><td></td><td class="abj-sp">a.</td>
+                    <td class="lbl-nt">Nomor</td><td class="kol">:</td>
+                    <td class="val-no">${e(m.dpaNo || '-')}</td>
+                    <td class="lbl-tg">Tanggal</td><td class="kol">:</td>
+                    <td class="val-tg">${e(m.dpaTgl || '-')}</td>
                 </tr>
-                <tr>
-                    <td>2.</td>
-                    <td colspan="5">Surat Penyediaan Dana (SPD) :</td>
-                </tr>
+                <tr><td></td><td class="no-sp">2.</td><td colspan="7">Nomor &amp; Tanggal SPD &nbsp;:</td></tr>
                 ${spdRows}
             </table>
 
-            <!-- ROMAWI II: DATA KONTRAK / PEKERJAAN (NOMOR 1 s.d. 8, POIN 8 BERABJAD & KIRI-KANAN) -->
-            <div class="sec">II. DATA KONTRAK / PEKERJAAN</div>
-            <table class="info" style="margin-left:14px;width:calc(100% - 14px);">
-                <tr><td style="width:4%;">1.</td><td style="width:30%;">Nomor Kontrak / SPK Awal</td><td style="width:2%;">:</td><td>${e(rec.noKontrak || '-')}</td></tr>
-                <tr><td>2.</td><td>Tanggal Kontrak / SPK Awal</td><td>:</td><td>${e(tglPanjangId(rec.tglKontrak))}</td></tr>
-                <tr><td>3.</td><td>Nilai Kontrak Awal</td><td>:</td><td class="mono">Rp ${angkaId(rec.nilaiKontrak)},-</td></tr>
-                <tr><td>4.</td><td>Nomor Addendum</td><td>:</td><td>${e(rec.addNo || '-')}</td></tr>
-                <tr><td>5.</td><td>Tanggal Addendum</td><td>:</td><td>${rec.addTgl ? e(tglPanjangId(rec.addTgl)) : '-'}</td></tr>
-                <tr><td>6.</td><td>Nilai Kontrak Addendum</td><td>:</td><td class="mono">${Number(rec.addNilai) > 0 ? ('Rp ' + angkaId(rec.addNilai) + ',-') : '-'}</td></tr>
-                <tr><td>7.</td><td>Uraian Pekerjaan</td><td>:</td><td>${e(rec.uraian || '-')}</td></tr>
-                <tr><td>8.</td><td colspan="3">Ketentuan Pembayaran / Jaminan / BAST :</td></tr>
+            <table class="t-dasar" style="margin-top:2px;">
+                <tr><td class="rom-sp"></td><td class="no-sp">3.</td><td class="lbl-ii">No &amp; Tgl Kontrak / SPK Awal</td><td class="kol">:</td><td class="sub-lbl">No.</td><td class="kol">:</td><td class="sub-val">${e(rec.noKontrak || '-')}</td></tr>
+                <tr><td></td><td></td><td></td><td></td><td>Tgl.</td><td class="kol">:</td><td>${e(tglPanjangId(rec.tglKontrak))}</td></tr>
+                <tr><td></td><td>4.</td><td>Nilai Kontrak / SPK (Awal)</td><td class="kol">:</td><td>Rp.</td><td></td><td class="tr mono" style="padding-right:16%;">${fmtAkun(rec.nilaiKontrak)}</td></tr>
+                <tr><td></td><td>5.</td><td>No &amp; Tgl Addendum</td><td class="kol">:</td><td>No.</td><td class="kol">:</td><td>${e(rec.addNo || '-')}</td></tr>
+                <tr><td></td><td></td><td></td><td></td><td>Tgl.</td><td class="kol">:</td><td>${rec.addTgl ? e(tglPanjangId(rec.addTgl)) : '-'}</td></tr>
+                <tr><td></td><td>6.</td><td>Nilai Kontrak (termasuk Addendum)</td><td class="kol">:</td><td>Rp.</td><td></td><td class="tr mono" style="padding-right:16%;">${Number(rec.addNilai) > 0 ? angkaId(rec.addNilai) : '-'}</td></tr>
+                <tr><td></td><td>7.</td><td>Uraian Pekerjaan</td><td class="kol">:</td><td colspan="3">${e(rec.uraian || '-')}</td></tr>
+                <tr><td></td><td>8.</td><td colspan="5"></td></tr>
             </table>
-            <table class="poin8" style="margin-left:28px;width:calc(100% - 28px);">
-                ${poin8Rows}
-            </table>
+            <div class="p8-wrap" style="margin-top:-13px;">
+                ${poin8Html}
+            </div>
 
-            <!-- HALAMAN 2: ROMAWI III & IV -->
+            <!-- ==================== HALAMAN 2 ==================== -->
             <div class="hal2">
-                <div class="sec" style="margin-top:0;">III. PERHITUNGAN PEMBAYARAN</div>
-                <table class="hitung" style="margin-left:14px;width:calc(100% - 14px);">
+                <!-- III. PERHITUNGAN PEMBAYARAN -->
+                <table class="t-iii">
                     <tr>
-                        <td style="width:4%;" class="b">1.</td>
-                        <td colspan="4" class="b">Perhitungan Nilai Pembayaran :</td>
+                        <td class="rom-sp">III.</td>
+                        <td colspan="8" style="text-align:justify;">Sesuai ketentuan pada syarat-syarat Kontrak/SPK/Surat Perjanjian tersebut diatas, maka PIHAK KEDUA berhak menerima pembayaran dari PIHAK PERTAMA, dengan uraian pembayaran sebagai berikut:</td>
                     </tr>
                     <tr>
                         <td></td>
-                        <td style="width:4%;">a.</td>
-                        <td style="width:54%;">${e(persenTampil)}% &times; Nilai Kontrak Aktif (Rp ${angkaId(aktif)})</td>
-                        <td style="width:10%;" class="tr">= Rp</td>
-                        <td style="width:28%;" class="tr mono">${angkaId(hit.bruto)},-</td>
+                        <td class="no-sp" style="padding-top:6px;">1.</td>
+                        <td colspan="7" style="padding-top:6px;">Perhitungan Pembayaran &nbsp;:</td>
                     </tr>
                     <tr>
-                        <td></td>
+                        <td></td><td></td>
+                        <td class="abj-sp">a.</td>
+                        <td style="width:9%;text-align:center;">${e(persenTampil)}%</td>
+                        <td style="width:3%;text-align:center;">X</td>
+                        <td style="width:17%;">Nilai Kontrak</td>
+                        <td style="width:24%;text-align:center;white-space:nowrap;">= &nbsp;${e(persenTampil)}% &nbsp;X &nbsp;<span class="mono">${angkaId(aktif)}</span></td>
+                        <td style="width:4%;text-align:center;">=</td>
+                        <td style="width:21%;text-align:right;" class="mono">${fmtAkun(hit.bruto)}</td>
+                    </tr>
+                    <tr>
+                        <td></td><td></td>
                         <td>b.</td>
-                        <td colspan="3">Potongan-potongan :</td>
+                        <td colspan="6">Potongan-potongan &nbsp;:</td>
+                    </tr>
+                    <tr>
+                        <td></td><td></td><td></td>
+                        <td>i)</td>
+                        <td colspan="3">Uang Retensi/Jaminan</td>
+                        <td class="tc">=</td>
+                        <td class="tr mono">${fmtAkun(hit.retensi)}</td>
+                    </tr>
+                    <tr>
+                        <td></td><td></td><td></td>
+                        <td>ii)</td>
+                        <td colspan="3">Pengembalian Uang Muka</td>
+                        <td class="tc">=</td>
+                        <td class="tr mono">${fmtAkun(hit.pengUm)}</td>
+                    </tr>
+                    <tr>
+                        <td></td><td></td><td></td>
+                        <td>iii)</td>
+                        <td colspan="3">Jumlah Potongan</td>
+                        <td class="tc">=</td>
+                        <td class="tr mono garis-sub">${fmtAkun(hit.potongan)}</td>
                     </tr>
                     <tr>
                         <td></td><td></td>
-                        <td style="padding-left:14px;">i) &nbsp;Potongan Retensi 5%</td>
-                        <td class="tr">Rp</td>
-                        <td class="tr mono">${angkaId(hit.retensi)},-</td>
-                    </tr>
-                    <tr>
-                        <td></td><td></td>
-                        <td style="padding-left:14px;">ii) Pengembalian Uang Muka</td>
-                        <td class="tr">Rp</td>
-                        <td class="tr mono">${angkaId(hit.pengUm)},-</td>
-                    </tr>
-                    <tr>
-                        <td></td><td></td>
-                        <td style="padding-left:14px;">iii) Jumlah Potongan</td>
-                        <td class="tr garistot">= Rp</td>
-                        <td class="tr mono garistot">${angkaId(hit.potongan)},-</td>
-                    </tr>
-                    <tr>
-                        <td></td>
-                        <td>c.</td>
-                        <td class="b">Pembayaran BAP Ini (Termasuk PPN)</td>
-                        <td class="tr b garistot">= Rp</td>
-                        <td class="tr b mono garistot">${angkaId(hit.bayarIni)},-</td>
-                    </tr>
-                    <tr>
-                        <td></td>
-                        <td colspan="4" style="padding-top:4px;font-style:italic;">Terbilang : <b>${e(terbilangId(hit.bayarIni))} Rupiah</b></td>
+                        <td style="padding-top:4px;">c.</td>
+                        <td colspan="4" style="padding-top:4px;">Pembayaran BAP ini (termasuk PPN/bruto)</td>
+                        <td class="tc" style="padding-top:4px;">=</td>
+                        <td class="tr mono garis-tot" style="padding-top:4px;">${fmtAkun(hit.bayarIni)}</td>
                     </tr>
 
                     <tr>
-                        <td class="b" style="padding-top:8px;">2.</td>
-                        <td colspan="4" class="b" style="padding-top:8px;">Rincian Sumber Dana :</td>
+                        <td></td>
+                        <td style="padding-top:8px;">2.</td>
+                        <td colspan="7" style="padding-top:8px;">Rincian sumber pembayaran :</td>
                     </tr>
                     <tr>
-                        <td></td><td>a.</td><td>DAK</td>
-                        <td class="tr">= Rp</td>
-                        <td class="tr mono">${angkaId(dak)},-</td>
+                        <td></td><td></td>
+                        <td colspan="7">APBD Tahun Anggaran ${e(tahunAnggaranTampil)}</td>
                     </tr>
                     <tr>
-                        <td></td><td>b.</td><td>DAU / PAD / Lainnya</td>
-                        <td class="tr">= Rp</td>
-                        <td class="tr mono">${angkaId(dau)},-</td>
+                        <td></td><td></td>
+                        <td class="tc">-</td>
+                        <td colspan="4">DAK</td>
+                        <td class="tc">=</td>
+                        <td class="tr mono">${fmtAkun(dak)}</td>
                     </tr>
                     <tr>
-                        <td></td><td></td><td class="b">TOTAL</td>
-                        <td class="tr b garistot">= Rp</td>
-                        <td class="tr b mono garistot">${angkaId(hit.bayarIni)},-</td>
+                        <td></td><td></td>
+                        <td class="tc">-</td>
+                        <td colspan="4">DAU</td>
+                        <td class="tc">=</td>
+                        <td class="tr mono">${fmtAkun(dau)}</td>
+                    </tr>
+                    <tr>
+                        <td></td><td></td>
+                        <td colspan="5">TOTAL</td>
+                        <td class="tc">=</td>
+                        <td class="tr mono garis-tot">${fmtAkun(hit.bayarIni)}</td>
                     </tr>
                 </table>
 
-                <div class="sec" style="margin-top:12px;">IV. REKAPITULASI PEMBAYARAN KONTRAK</div>
-                <table class="rekap">
-                    <thead>
+                <!-- IV. REKAPITULASI PEMBAYARAN KONTRAK -->
+                <div style="margin-top:12px;">
+                    <table style="margin-bottom:2px;"><tr><td class="rom-sp">IV.</td><td>REKAPITULASI PEMBAYARAN KONTRAK:</td></tr></table>
+                    <table class="rekap" style="margin-left:4%;width:96%;">
+                        <thead>
+                            <tr>
+                                <th style="width:7%;">NO.</th>
+                                <th style="width:36%;">URAIAN</th>
+                                <th style="width:19%;">NILAI FISIK (Rp.)</th>
+                                <th style="width:18%;">PPN (Rp.)</th>
+                                <th style="width:20%;">JUMLAH (Rp.)</th>
+                            </tr>
+                            <tr class="idx-row"><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td class="tc">1.</td><td>Nilai Kontrak</td><td class="tr mono">${fmtAkun(r1.fisik)}</td><td class="tr mono">${fmtAkun(r1.ppn)}</td><td class="tr mono">${fmtAkun(r1.jumlah)}</td></tr>
+                            <tr><td class="tc">2.</td><td>Pembayaran S.D BAP y.l</td><td class="tr mono">${fmtAkun(r2.fisik)}</td><td class="tr mono">${fmtAkun(r2.ppn)}</td><td class="tr mono">${fmtAkun(r2.jumlah)}</td></tr>
+                            <tr><td class="tc">3.</td><td>Pembayaran BAP ini</td><td class="tr mono">${fmtAkun(r3.fisik)}</td><td class="tr mono">${fmtAkun(r3.ppn)}</td><td class="tr mono">${fmtAkun(r3.jumlah)}</td></tr>
+                            <tr><td class="tc">4.</td><td>Total Pembayaran s.d BAP ini</td><td class="tr mono">${fmtAkun(r4.fisik)}</td><td class="tr mono">${fmtAkun(r4.ppn)}</td><td class="tr mono">${fmtAkun(r4.jumlah)}</td></tr>
+                            <tr><td class="tc">5.</td><td>Sisa Kontrak</td><td class="tr mono">${fmtAkun(r5.fisik)}</td><td class="tr mono">${fmtAkun(r5.ppn)}</td><td class="tr mono">${fmtAkun(r5.jumlah)}</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- V. KESEPAKATAN & REKENING -->
+                <div style="margin-top:14px;">
+                    <table>
+                        <tr><td class="rom-sp">V.</td><td>PIHAK KEDUA sepakat atas jumlah pembayaran tersebut diatas dan dibayarkan ke:</td></tr>
+                    </table>
+                    <table class="t-bank" style="margin-left:4%;width:96%;">
                         <tr>
-                            <th style="width:6%;">No.</th>
-                            <th style="width:40%;">Uraian</th>
-                            <th style="width:18%;">Nilai Fisik (Rp.)</th>
-                            <th style="width:18%;">PPN (Rp.)</th>
-                            <th style="width:18%;">Jumlah (Rp.)</th>
+                            <td style="width:8%;">BANK</td>
+                            <td style="width:2%;" class="tc">:</td>
+                            <td style="width:42%;">${e(cv.bank || '-')}</td>
+                            <td style="width:16%;">No. Rekening</td>
+                            <td style="width:2%;" class="tc">:</td>
+                            <td style="width:30%;" class="mono">${e(cv.noRek || '-')}</td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        <tr><td class="tc">1.</td><td>Nilai Kontrak</td><td class="tr mono">${angkaId(r1.fisik)}</td><td class="tr mono">${angkaId(r1.ppn)}</td><td class="tr mono">${angkaId(r1.jumlah)}</td></tr>
-                        <tr><td class="tc">2.</td><td>Pembayaran s.d. BAP y.l</td><td class="tr mono">${angkaId(r2.fisik)}</td><td class="tr mono">${angkaId(r2.ppn)}</td><td class="tr mono">${angkaId(r2.jumlah)}</td></tr>
-                        <tr><td class="tc">3.</td><td>Pembayaran BAP ini</td><td class="tr mono">${angkaId(r3.fisik)}</td><td class="tr mono">${angkaId(r3.ppn)}</td><td class="tr mono">${angkaId(r3.jumlah)}</td></tr>
-                        <tr><td class="tc">4.</td><td>Total Pembayaran s.d. BAP ini</td><td class="tr mono">${angkaId(r4.fisik)}</td><td class="tr mono">${angkaId(r4.ppn)}</td><td class="tr mono">${angkaId(r4.jumlah)}</td></tr>
-                        <tr><td class="tc">5.</td><td>Sisa Kontrak</td><td class="tr mono">${angkaId(r5.fisik)}</td><td class="tr mono">${angkaId(r5.ppn)}</td><td class="tr mono">${angkaId(r5.jumlah)}</td></tr>
-                    </tbody>
-                </table>
+                    </table>
+                    <p style="margin:8px 0 0 0;text-align:justify;">Demikian Berita Acara Pembayaran ini dibuat dalam rangkap 2 (Dua) dan dapatnya dipergunakan sebagaimana mestinya.</p>
+                </div>
 
-                <p style="text-align:justify;margin-top:12px;">
-                    Pembayaran tersebut diatas dilakukan melalui pemindahbukuan / transfer ke rekening <b>PIHAK KEDUA</b> pada Bank <b>${e(cv.bank || '-')}</b> Nomor Rekening <b>${e(cv.noRek || '-')}</b> atas nama <b>${e(rec.pelaksana || '-')}</b>.
-                </p>
-                <p style="text-align:justify;margin-top:6px;">
-                    Demikian Berita Acara Pembayaran ini dibuat dalam rangkap secukupnya untuk dipergunakan sebagaimana mestinya.
-                </p>
-
-                <div class="ttd-wrap">
+                <!-- TANDA TANGAN -->
+                <div style="text-align:right;margin-top:18px;padding-right:10%;">Blitar, &nbsp;${e(tglBapTxt)}</div>
+                <div class="ttd-wrap" style="margin-top:4px;">
                     <div class="ttd-col">
-                        <div>&nbsp;</div>
-                        <div class="b">PIHAK KEDUA</div>
-                        <div>${e(rec.pelaksana || '-')}</div>
+                        <div>PIHAK KEDUA</div>
+                        <div>PENYEDIA JASA</div>
                         <div class="ttd-space"></div>
-                        <div class="b" style="text-decoration:underline;">${e(cv.direktur || '-')}</div>
-                        <div>${e(cv.jabatan || 'Direktur')}</div>
+                        <div class="ttd-nama">${e(cv.direktur || '-')}</div>
+                        <div style="margin-top:2px;">${e(cv.jabatan || 'Direktur')}</div>
                     </div>
                     <div class="ttd-col">
-                        <div>Blitar, ${e(tglBapTxt)}</div>
-                        <div class="b">PIHAK KESATU</div>
-                        <div>Pejabat Pembuat Komitmen</div>
+                        <div>PIHAK PERTAMA</div>
+                        <div>PENGGUNA ANGGARAN /<br>PEJABAT PEMBUAT KOMITMEN</div>
                         <div class="ttd-space"></div>
-                        <div class="b" style="text-decoration:underline;">${e(m.ppkNama || '(Nama PPK)')}</div>
-                        ${m.ppkPangkat ? `<div>${e(m.ppkPangkat)}</div>` : ''}
-                        <div>NIP. ${e(m.ppkNip || '-')}</div>
+                        <div class="ttd-nama">${e(m.ppkNama || '(Nama PPK)')}</div>
+                        ${m.ppkPangkat ? `<div style="margin-top:2px;">${e(m.ppkPangkat)}</div>` : ''}
+                        <div>${e(nipPpkTampil)}</div>
                     </div>
                 </div>
             </div>
