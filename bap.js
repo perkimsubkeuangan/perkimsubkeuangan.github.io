@@ -962,37 +962,40 @@ const BAP = (function () {
         const jamUm = fmtJam((rec.tahapBayar === 'UM' || rec.tahapBayar === 'UM JASA') ? rec : (rec.tahapBayar === 'I (100)' ? rowUm : null));
         const jamPm = fmtJam((rec.tahapBayar === 'I (100)' || rec.tahapBayar === '100') ? rec : null);
 
-        // Helper baris blok Poin II.8 persis struktur template Excel (kiri D..M, kanan N..T)
-        const blokJaminanHtml = (abjad, judulKiriHtml, labelJam, j) => `
-            <table class="p8">
+        // Helper baris blok Poin II.8 sejajar langsung dengan grid Romawi II (tanpa margin negatif)
+        const blokJaminanHtml = (noUtama, abjad, judulKiriHtml, labelJam, j, spasiAtas) => `
+            <table class="p8"${spasiAtas ? ' style="margin-top:4px;"' : ''}>
                 <tr>
-                    <td class="p8-abj">${abjad}.</td>
+                    <td class="rom-sp"></td>
+                    <td class="no-sp">${noUtama}</td>
+                    <td class="abj-sp">${abjad}.</td>
                     <td class="p8-kiri">${judulKiriHtml}</td>
                     <td class="p8-kanan">Dengan <b>${labelJam}</b> oleh :</td>
                 </tr>
                 <tr>
-                    <td></td>
-                    <td></td>
+                    <td></td><td></td><td></td><td></td>
                     <td class="p8-kanan b">${e(j ? j.penjamin : '-')}</td>
                 </tr>
             </table>
             <table class="p8-sub">
                 <tr>
-                    <td class="s-abj"></td>
+                    <td class="s-ind"></td>
                     <td class="s-lbl1">Nomor</td><td class="s-kol">:</td><td class="s-val1">${e(j ? j.no : '-')}</td>
                     <td class="s-lbl2">Tanggal</td><td class="s-kol">:</td><td class="s-val2">${e(j ? j.tgl : '-')}</td>
                 </tr>
                 <tr>
                     <td></td>
                     <td>Sebesar</td><td class="s-kol">:</td><td class="mono">${j ? fmtRpAkun(j.nilai) : '-'}</td>
-                    <td>berlaku dari tanggal</td><td class="s-kol"></td><td>${e(j ? j.berlaku : '-')}</td>
+                    <td colspan="2">berlaku dari tanggal</td><td class="s-val2">${e(j ? j.berlaku : '-')}</td>
                 </tr>
             </table>`;
 
-        const blokTeksRetensiHtml = (abjad, judulKiriHtml) => `
-            <table class="p8">
+        const blokTeksRetensiHtml = (noUtama, abjad, judulKiriHtml, spasiAtas) => `
+            <table class="p8"${spasiAtas ? ' style="margin-top:4px;"' : ''}>
                 <tr>
-                    <td class="p8-abj">${abjad}.</td>
+                    <td class="rom-sp"></td>
+                    <td class="no-sp">${noUtama}</td>
+                    <td class="abj-sp">${abjad}.</td>
                     <td class="p8-kiri">${judulKiriHtml}</td>
                     <td class="p8-kanan">Dengan Potongan Retensi 5% dari Nilai Kontrak (tanpa Jaminan Pemeliharaan)</td>
                 </tr>
@@ -1001,14 +1004,16 @@ const BAP = (function () {
         const blokKosongTermynHtml = (abjad) => `
             <table class="p8" style="margin-top:4px;">
                 <tr>
-                    <td class="p8-abj">${abjad}.</td>
+                    <td class="rom-sp"></td>
+                    <td class="no-sp"></td>
+                    <td class="abj-sp">${abjad}.</td>
                     <td class="p8-kiri">Pembayaran Termyn Ke &hellip;&hellip;&hellip;&hellip;&hellip;</td>
                     <td class="p8-kanan">Sesuai Berita Acara &hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;&hellip;</td>
                 </tr>
             </table>
             <table class="p8-sub">
                 <tr>
-                    <td class="s-abj"></td>
+                    <td class="s-ind"></td>
                     <td class="s-lbl1">tanggal</td><td class="s-kol">:</td><td class="s-val1">-</td>
                     <td class="s-lbl2">Nomor</td><td class="s-kol">:</td><td class="s-val2">-</td>
                 </tr>
@@ -1020,9 +1025,9 @@ const BAP = (function () {
 
         const blokBastBarisHtml = (tglBast, noBast, kalimatHtml, judulDiAtas) => `
             <table class="p8-sub">
-                ${judulDiAtas ? `<tr><td class="s-abj"></td><td colspan="6">${judulDiAtas}</td></tr>` : ''}
+                ${judulDiAtas ? `<tr><td class="s-ind"></td><td colspan="6">${judulDiAtas}</td></tr>` : ''}
                 <tr>
-                    <td class="s-abj"></td>
+                    <td class="s-ind"></td>
                     <td class="s-lbl1">tanggal</td><td class="s-kol">:</td><td class="s-val1">${e(tglBast ? tglPanjangId(tglBast) : '-')}</td>
                     <td class="s-lbl2">Nomor</td><td class="s-kol">:</td><td class="s-val2">${e(noBast || '-')}</td>
                 </tr>
@@ -1035,14 +1040,14 @@ const BAP = (function () {
         // Redaksi Poin II.8 per tahap (persis 5 tab template Excel resmi DISPERKIMTAN)
         let poin8Html = '';
         if (rec.tahapBayar === 'UM') {
-            poin8Html += blokJaminanHtml('a', 'Pembayaran <b>Uang Muka</b>', 'Jaminan Uang Muka', jamUm);
+            poin8Html += blokJaminanHtml('8.', 'a', 'Pembayaran <b>Uang Muka</b>', 'Jaminan Uang Muka', jamUm, false);
             poin8Html += blokKosongTermynHtml('b');
         } else if (rec.tahapBayar === 'I (100)') {
-            poin8Html += blokJaminanHtml('a', 'Pembayaran <b>Uang Muka</b>', 'Jaminan Uang Muka', jamUm);
+            poin8Html += blokJaminanHtml('8.', 'a', 'Pembayaran <b>Uang Muka</b>', 'Jaminan Uang Muka', jamUm, false);
             if (jamPm) {
-                poin8Html += `<div style="margin-top:4px;">${blokJaminanHtml('b', 'Pembayaran <b>Termyn I (100%)</b>', 'Jaminan Pemeliharaan', jamPm)}</div>`;
+                poin8Html += blokJaminanHtml('', 'b', 'Pembayaran <b>Termyn I (100%)</b>', 'Jaminan Pemeliharaan', jamPm, true);
             } else {
-                poin8Html += `<div style="margin-top:4px;">${blokTeksRetensiHtml('b', 'Pembayaran <b>Termyn I (100%)</b>')}</div>`;
+                poin8Html += blokTeksRetensiHtml('', 'b', 'Pembayaran <b>Termyn I (100%)</b>', true);
             }
             poin8Html += blokBastBarisHtml(
                 rec.bastTgl, rec.bastNo,
@@ -1051,14 +1056,16 @@ const BAP = (function () {
             );
         } else if (rec.tahapBayar === '100') {
             if (jamPm) {
-                poin8Html += blokJaminanHtml('a', 'Pembayaran <b>Termyn (100%)</b>', 'Jaminan Pemeliharaan', jamPm);
+                poin8Html += blokJaminanHtml('8.', 'a', 'Pembayaran <b>Termyn (100%)</b>', 'Jaminan Pemeliharaan', jamPm, false);
             } else {
-                poin8Html += blokTeksRetensiHtml('a', 'Pembayaran <b>Termyn (100%)</b>');
+                poin8Html += blokTeksRetensiHtml('8.', 'a', 'Pembayaran <b>Termyn (100%)</b>', false);
             }
             poin8Html += `
                 <table class="p8" style="margin-top:4px;">
                     <tr>
-                        <td class="p8-abj">b.</td>
+                        <td class="rom-sp"></td>
+                        <td class="no-sp"></td>
+                        <td class="abj-sp">b.</td>
                         <td class="p8-kiri">Pembayaran <b>Termyn 100%</b></td>
                         <td class="p8-kanan">Sesuai Berita Acara Serah Terima Pekerjaan (BAST)</td>
                     </tr>
@@ -1075,7 +1082,9 @@ const BAP = (function () {
             poin8Html += `
                 <table class="p8">
                     <tr>
-                        <td class="p8-abj">a.</td>
+                        <td class="rom-sp"></td>
+                        <td class="no-sp">8.</td>
+                        <td class="abj-sp">a.</td>
                         <td class="p8-kiri">Pembayaran <b>Uang Muka</b></td>
                         <td class="p8-kanan">Sesuai Berita Acara Pemeriksaan</td>
                     </tr>
@@ -1084,16 +1093,16 @@ const BAP = (function () {
             if (jamUm) {
                 poin8Html += `
                 <table class="p8-sub" style="margin-top:3px;">
-                    <tr><td class="s-abj"></td><td colspan="6">Dengan <b>Jaminan Uang Muka</b> oleh : <b>${e(jamUm.penjamin)}</b></td></tr>
+                    <tr><td class="s-ind"></td><td colspan="6">Dengan <b>Jaminan Uang Muka</b> oleh : <b>${e(jamUm.penjamin)}</b></td></tr>
                     <tr>
-                        <td class="s-abj"></td>
+                        <td class="s-ind"></td>
                         <td class="s-lbl1">Nomor</td><td class="s-kol">:</td><td class="s-val1">${e(jamUm.no)}</td>
                         <td class="s-lbl2">Tanggal</td><td class="s-kol">:</td><td class="s-val2">${e(jamUm.tgl)}</td>
                     </tr>
                     <tr>
                         <td></td>
                         <td>Sebesar</td><td class="s-kol">:</td><td class="mono">${fmtRpAkun(jamUm.nilai)}</td>
-                        <td>berlaku dari tanggal</td><td class="s-kol"></td><td>${e(jamUm.berlaku)}</td>
+                        <td colspan="2">berlaku dari tanggal</td><td class="s-val2">${e(jamUm.berlaku)}</td>
                     </tr>
                 </table>`;
             }
@@ -1105,7 +1114,9 @@ const BAP = (function () {
             poin8Html += `
                 <table class="p8">
                     <tr>
-                        <td class="p8-abj">a.</td>
+                        <td class="rom-sp"></td>
+                        <td class="no-sp">8.</td>
+                        <td class="abj-sp">a.</td>
                         <td class="p8-kiri">Pembayaran <b>Termyn 100%</b></td>
                         <td class="p8-kanan">Sesuai Berita Acara Serah Terima Pekerjaan (BAST)</td>
                     </tr>
@@ -1156,12 +1167,13 @@ const BAP = (function () {
             table { width: 100%; border-collapse: collapse; }
             td, th { padding: 1.5px 2px; vertical-align: top; }
             .b { font-weight: bold; } .tc { text-align: center; } .tr { text-align: right; } .mono { font-variant-numeric: tabular-nums; }
+            .nowrap { white-space: nowrap; }
 
             .rom-sp { width: 4%; } .no-sp { width: 3.5%; } .abj-sp { width: 3.5%; } .kol { width: 2%; text-align: center; }
 
-            /* Romawi I */
+            /* Romawi I — kolom label diperlebar agar "Untuk selanjutnya disebut" tetap 1 baris */
             table.t-pihak td { padding: 1.7px 2px; }
-            table.t-pihak .lbl1 { width: 16%; }
+            table.t-pihak .lbl1 { width: 21%; }
 
             /* Romawi II */
             table.t-dasar td { padding: 1.6px 2px; }
@@ -1169,23 +1181,21 @@ const BAP = (function () {
             table.t-dasar .val-no { width: 44%; word-break: break-word; }
             table.t-dasar .lbl-tg { width: 9%; }
             table.t-dasar .val-tg { width: 18%; white-space: nowrap; }
-            table.t-dasar .lbl-ii { width: 37%; }
-            table.t-dasar .sub-lbl { width: 6%; }
-            table.t-dasar .sub-val { width: 47.5%; }
+            table.t-dasar .lbl-ii { width: 36.5%; }
+            table.t-dasar .sub-lbl { width: 5.5%; }
+            table.t-dasar .sub-val { width: 48.5%; }
 
-            /* Poin II.8 */
-            .p8-wrap { margin-left: 4%; width: 96%; }
-            table.p8 td { padding: 1.5px 2px; }
-            table.p8 .p8-abj { width: 3.8%; padding-left: 3.6%; }
-            table.p8 .p8-kiri { width: 42.2%; }
+            /* Poin II.8 — sejajar penuh 100% dengan grid Romawi II */
+            table.p8 td { padding: 1.6px 2px; }
+            table.p8 .p8-kiri { width: 35%; }
             table.p8 .p8-kanan { width: 54%; }
-            table.p8-sub td { padding: 1.3px 2px; font-size: 8.8pt; }
-            table.p8-sub .s-abj { width: 7.4%; }
-            table.p8-sub .s-lbl1 { width: 9.5%; }
+            table.p8-sub td { padding: 1.3px 2px; font-size: 8.6pt; }
+            table.p8-sub .s-ind { width: 11%; }
+            table.p8-sub .s-lbl1 { width: 9%; }
             table.p8-sub .s-kol { width: 2%; text-align: center; }
-            table.p8-sub .s-val1 { width: 31%; }
-            table.p8-sub .s-lbl2 { width: 19%; }
-            table.p8-sub .s-val2 { width: 31.1%; }
+            table.p8-sub .s-val1 { width: 24%; word-break: break-word; }
+            table.p8-sub .s-lbl2 { width: 16%; white-space: nowrap; }
+            table.p8-sub .s-val2 { width: 36%; white-space: nowrap; }
 
             /* Romawi III */
             table.t-iii td { padding: 2px 2px; }
@@ -1201,9 +1211,13 @@ const BAP = (function () {
             /* Romawi V & TTD */
             table.t-bank { margin-top: 3px; }
             table.t-bank td { padding: 2px 2px; }
-            .ttd-wrap { display: flex; justify-content: space-between; margin-top: 18px; page-break-inside: avoid; }
-            .ttd-col { width: 45%; text-align: center; }
-            .ttd-space { height: 58px; }
+            table.ttd-tbl { width: 100%; border-collapse: collapse; margin-top: 18px; page-break-inside: avoid; }
+            table.ttd-tbl td { text-align: center; vertical-align: top; padding: 1px 4px; }
+            table.ttd-tbl .ttd-c1 { width: 45%; }
+            table.ttd-tbl .ttd-gap { width: 10%; }
+            table.ttd-tbl .ttd-c2 { width: 45%; }
+            table.ttd-tbl .ttd-tgl td { padding-bottom: 6px; }
+            table.ttd-tbl .ttd-sp td { height: 58px; }
             .ttd-nama { font-weight: bold; border-bottom: 1px solid #000; padding-bottom: 1px; margin: 0 8px; }
         </style></head><body>
             <!-- ==================== HALAMAN 1 ==================== -->
@@ -1230,13 +1244,13 @@ const BAP = (function () {
                 <tr><td></td><td></td><td>Kegiatan</td><td class="kol">:</td><td>${e(rec.kegiatan || '-')}</td></tr>
                 <tr><td></td><td></td><td>Sub Kegiatan</td><td class="kol">:</td><td>${e(rec.subKegiatan || '-')}</td></tr>
                 <tr><td></td><td></td><td>Alamat</td><td class="kol">:</td><td>${e(m.ppkAlamat || 'Jl. S. Supriyadi 86 Blitar')}</td></tr>
-                <tr><td></td><td colspan="2">Untuk selanjutnya disebut</td><td class="kol">:</td><td class="b">PIHAK PERTAMA</td></tr>
+                <tr><td></td><td colspan="2" class="nowrap">Untuk selanjutnya disebut</td><td class="kol">:</td><td class="b">PIHAK PERTAMA</td></tr>
 
                 <tr><td></td><td class="no-sp" style="padding-top:4px;">2.</td><td style="padding-top:4px;">Nama</td><td class="kol" style="padding-top:4px;">:</td><td style="padding-top:4px;">${e(cv.direktur || '-')}</td></tr>
                 <tr><td></td><td></td><td>Jabatan</td><td class="kol">:</td><td>${e(cv.jabatan || 'Direktur')}</td></tr>
                 <tr><td></td><td></td><td>Perusahaan</td><td class="kol">:</td><td>${e(rec.pelaksana || '-')}</td></tr>
                 <tr><td></td><td></td><td>Alamat</td><td class="kol">:</td><td>${e(cv.alamat || '-')}</td></tr>
-                <tr><td></td><td colspan="2">Untuk selanjutnya disebut</td><td class="kol">:</td><td class="b">PIHAK KEDUA</td></tr>
+                <tr><td></td><td colspan="2" class="nowrap">Untuk selanjutnya disebut</td><td class="kol">:</td><td class="b">PIHAK KEDUA</td></tr>
             </table>
 
             <!-- II. BERDASARKAN -->
@@ -1257,14 +1271,13 @@ const BAP = (function () {
             <table class="t-dasar" style="margin-top:2px;">
                 <tr><td class="rom-sp"></td><td class="no-sp">3.</td><td class="lbl-ii">No &amp; Tgl Kontrak / SPK Awal</td><td class="kol">:</td><td class="sub-lbl">No.</td><td class="kol">:</td><td class="sub-val">${e(rec.noKontrak || '-')}</td></tr>
                 <tr><td></td><td></td><td></td><td></td><td>Tgl.</td><td class="kol">:</td><td>${e(tglPanjangId(rec.tglKontrak))}</td></tr>
-                <tr><td></td><td>4.</td><td>Nilai Kontrak / SPK (Awal)</td><td class="kol">:</td><td>Rp.</td><td></td><td class="tr mono" style="padding-right:16%;">${fmtAkun(rec.nilaiKontrak)}</td></tr>
+                <tr><td></td><td>4.</td><td>Nilai Kontrak / SPK (Awal)</td><td class="kol">:</td><td>Rp.</td><td></td><td class="tr mono" style="padding-right:18%;">${fmtAkun(rec.nilaiKontrak)}</td></tr>
                 <tr><td></td><td>5.</td><td>No &amp; Tgl Addendum</td><td class="kol">:</td><td>No.</td><td class="kol">:</td><td>${e(rec.addNo || '-')}</td></tr>
                 <tr><td></td><td></td><td></td><td></td><td>Tgl.</td><td class="kol">:</td><td>${rec.addTgl ? e(tglPanjangId(rec.addTgl)) : '-'}</td></tr>
-                <tr><td></td><td>6.</td><td>Nilai Kontrak (termasuk Addendum)</td><td class="kol">:</td><td>Rp.</td><td></td><td class="tr mono" style="padding-right:16%;">${Number(rec.addNilai) > 0 ? angkaId(rec.addNilai) : '-'}</td></tr>
+                <tr><td></td><td>6.</td><td>Nilai Kontrak (termasuk Addendum)</td><td class="kol">:</td><td>Rp.</td><td></td><td class="tr mono" style="padding-right:18%;">${Number(rec.addNilai) > 0 ? angkaId(rec.addNilai) : '-'}</td></tr>
                 <tr><td></td><td>7.</td><td>Uraian Pekerjaan</td><td class="kol">:</td><td colspan="3">${e(rec.uraian || '-')}</td></tr>
-                <tr><td></td><td>8.</td><td colspan="5"></td></tr>
             </table>
-            <div class="p8-wrap" style="margin-top:-13px;">
+            <div style="margin-top:3px;">
                 ${poin8Html}
             </div>
 
@@ -1274,53 +1287,53 @@ const BAP = (function () {
                 <table class="t-iii">
                     <tr>
                         <td class="rom-sp">III.</td>
-                        <td colspan="8" style="text-align:justify;">Sesuai ketentuan pada syarat-syarat Kontrak/SPK/Surat Perjanjian tersebut diatas, maka PIHAK KEDUA berhak menerima pembayaran dari PIHAK PERTAMA, dengan uraian pembayaran sebagai berikut:</td>
+                        <td colspan="9" style="text-align:justify;">Sesuai ketentuan pada syarat-syarat Kontrak/SPK/Surat Perjanjian tersebut diatas, maka PIHAK KEDUA berhak menerima pembayaran dari PIHAK PERTAMA, dengan uraian pembayaran sebagai berikut:</td>
                     </tr>
                     <tr>
                         <td></td>
                         <td class="no-sp" style="padding-top:6px;">1.</td>
-                        <td colspan="7" style="padding-top:6px;">Perhitungan Pembayaran &nbsp;:</td>
+                        <td colspan="8" style="padding-top:6px;">Perhitungan Pembayaran &nbsp;:</td>
                     </tr>
                     <tr>
                         <td></td><td></td>
                         <td class="abj-sp">a.</td>
-                        <td style="width:9%;text-align:center;">${e(persenTampil)}%</td>
+                        <td style="width:4.5%;text-align:center;">${e(persenTampil)}%</td>
                         <td style="width:3%;text-align:center;">X</td>
-                        <td style="width:17%;">Nilai Kontrak</td>
-                        <td style="width:24%;text-align:center;white-space:nowrap;">= &nbsp;${e(persenTampil)}% &nbsp;X &nbsp;<span class="mono">${angkaId(aktif)}</span></td>
+                        <td style="width:20%;">Nilai Kontrak</td>
+                        <td colspan="2" style="width:36.5%;text-align:center;white-space:nowrap;">= &nbsp;${e(persenTampil)}% &nbsp;X &nbsp;<span class="mono">${angkaId(aktif)}</span></td>
                         <td style="width:4%;text-align:center;">=</td>
                         <td style="width:21%;text-align:right;" class="mono">${fmtAkun(hit.bruto)}</td>
                     </tr>
                     <tr>
                         <td></td><td></td>
                         <td>b.</td>
-                        <td colspan="6">Potongan-potongan &nbsp;:</td>
+                        <td colspan="7">Potongan-potongan &nbsp;:</td>
                     </tr>
                     <tr>
                         <td></td><td></td><td></td>
-                        <td>i)</td>
-                        <td colspan="3">Uang Retensi/Jaminan</td>
+                        <td class="nowrap">i)</td>
+                        <td colspan="4">Uang Retensi/Jaminan</td>
                         <td class="tc">=</td>
                         <td class="tr mono">${fmtAkun(hit.retensi)}</td>
                     </tr>
                     <tr>
                         <td></td><td></td><td></td>
-                        <td>ii)</td>
-                        <td colspan="3">Pengembalian Uang Muka</td>
+                        <td class="nowrap">ii)</td>
+                        <td colspan="4">Pengembalian Uang Muka</td>
                         <td class="tc">=</td>
                         <td class="tr mono">${fmtAkun(hit.pengUm)}</td>
                     </tr>
                     <tr>
                         <td></td><td></td><td></td>
-                        <td>iii)</td>
-                        <td colspan="3">Jumlah Potongan</td>
+                        <td class="nowrap">iii)</td>
+                        <td colspan="4">Jumlah Potongan</td>
                         <td class="tc">=</td>
                         <td class="tr mono garis-sub">${fmtAkun(hit.potongan)}</td>
                     </tr>
                     <tr>
                         <td></td><td></td>
                         <td style="padding-top:4px;">c.</td>
-                        <td colspan="4" style="padding-top:4px;">Pembayaran BAP ini (termasuk PPN/bruto)</td>
+                        <td colspan="5" style="padding-top:4px;">Pembayaran BAP ini (termasuk PPN/bruto)</td>
                         <td class="tc" style="padding-top:4px;">=</td>
                         <td class="tr mono garis-tot" style="padding-top:4px;">${fmtAkun(hit.bayarIni)}</td>
                     </tr>
@@ -1328,29 +1341,29 @@ const BAP = (function () {
                     <tr>
                         <td></td>
                         <td style="padding-top:8px;">2.</td>
-                        <td colspan="7" style="padding-top:8px;">Rincian sumber pembayaran :</td>
+                        <td colspan="8" style="padding-top:8px;">Rincian sumber pembayaran :</td>
                     </tr>
                     <tr>
                         <td></td><td></td>
-                        <td colspan="7">APBD Tahun Anggaran ${e(tahunAnggaranTampil)}</td>
+                        <td colspan="8">APBD Tahun Anggaran ${e(tahunAnggaranTampil)}</td>
                     </tr>
                     <tr>
                         <td></td><td></td>
                         <td class="tc">-</td>
-                        <td colspan="4">DAK</td>
+                        <td colspan="5">DAK</td>
                         <td class="tc">=</td>
                         <td class="tr mono">${fmtAkun(dak)}</td>
                     </tr>
                     <tr>
                         <td></td><td></td>
                         <td class="tc">-</td>
-                        <td colspan="4">DAU</td>
+                        <td colspan="5">DAU</td>
                         <td class="tc">=</td>
                         <td class="tr mono">${fmtAkun(dau)}</td>
                     </tr>
                     <tr>
                         <td></td><td></td>
-                        <td colspan="5">TOTAL</td>
+                        <td colspan="6">TOTAL</td>
                         <td class="tc">=</td>
                         <td class="tr mono garis-tot">${fmtAkun(hit.bayarIni)}</td>
                     </tr>
@@ -1398,25 +1411,30 @@ const BAP = (function () {
                     <p style="margin:8px 0 0 0;text-align:justify;">Demikian Berita Acara Pembayaran ini dibuat dalam rangkap 2 (Dua) dan dapatnya dipergunakan sebagaimana mestinya.</p>
                 </div>
 
-                <!-- TANDA TANGAN -->
-                <div style="text-align:right;margin-top:18px;padding-right:10%;">Blitar, &nbsp;${e(tglBapTxt)}</div>
-                <div class="ttd-wrap" style="margin-top:4px;">
-                    <div class="ttd-col">
-                        <div>PIHAK KEDUA</div>
-                        <div>PENYEDIA JASA</div>
-                        <div class="ttd-space"></div>
-                        <div class="ttd-nama">${e(cv.direktur || '-')}</div>
-                        <div style="margin-top:2px;">${e(cv.jabatan || 'Direktur')}</div>
-                    </div>
-                    <div class="ttd-col">
-                        <div>PIHAK PERTAMA</div>
-                        <div>PENGGUNA ANGGARAN /<br>PEJABAT PEMBUAT KOMITMEN</div>
-                        <div class="ttd-space"></div>
-                        <div class="ttd-nama">${e(m.ppkNama || '(Nama PPK)')}</div>
-                        ${m.ppkPangkat ? `<div style="margin-top:2px;">${e(m.ppkPangkat)}</div>` : ''}
-                        <div>${e(nipPpkTampil)}</div>
-                    </div>
-                </div>
+                <!-- TANDA TANGAN (pakai tabel agar nama PIHAK KEDUA & PIHAK PERTAMA selalu sejajar persis) -->
+                <table class="ttd-tbl">
+                    <tr class="ttd-tgl">
+                        <td class="ttd-c1"></td>
+                        <td class="ttd-gap"></td>
+                        <td class="ttd-c2">Blitar, ${e(tglBapTxt)}</td>
+                    </tr>
+                    <tr>
+                        <td class="ttd-c1">PIHAK KEDUA<br>PENYEDIA JASA</td>
+                        <td class="ttd-gap"></td>
+                        <td class="ttd-c2">PIHAK PERTAMA<br>PENGGUNA ANGGARAN /<br>PEJABAT PEMBUAT KOMITMEN</td>
+                    </tr>
+                    <tr class="ttd-sp"><td colspan="3"></td></tr>
+                    <tr>
+                        <td class="ttd-c1"><div class="ttd-nama">${e(cv.direktur || '-')}</div></td>
+                        <td class="ttd-gap"></td>
+                        <td class="ttd-c2"><div class="ttd-nama">${e(m.ppkNama || '(Nama PPK)')}</div></td>
+                    </tr>
+                    <tr>
+                        <td class="ttd-c1" style="padding-top:2px;">${e(cv.jabatan || 'Direktur')}</td>
+                        <td class="ttd-gap"></td>
+                        <td class="ttd-c2" style="padding-top:2px;">${m.ppkPangkat ? `${e(m.ppkPangkat)}<br>` : ''}${e(nipPpkTampil)}</td>
+                    </tr>
+                </table>
             </div>
         </body></html>`;
     }
