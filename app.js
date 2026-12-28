@@ -267,6 +267,7 @@ function setGlobalLoader(tampil, judul, sub) {
         const pill = document.getElementById('top-loading-pill');
         if (pill) pill.classList.add('hidden');
     } else {
+        document.documentElement.classList.remove('has-session');
         el.classList.remove('flex');
         el.classList.add('hidden');
     }
@@ -314,6 +315,7 @@ function checkLogin() {
         .then(res => {
             if (res.status === 'success') {
                 sessionStorage.setItem('sesi_token', res.token);
+                try { sessionStorage.removeItem('sesi_menu_aktif'); sessionStorage.removeItem('sesi_pb_subtab'); } catch (e) {}
                 setSesiUser(res.user);
                 document.getElementById('password-input').value = "";
                 setGlobalLoader(true, 'Masuk ke Sistem...', `Menyiapkan data TA ${tahun}...`);
@@ -449,7 +451,13 @@ function masukSistem() {
     
     isiDropdownPptkUtama(); kunciPptkLogin(); hitungAnggaran(); isiDropdownProgram();
     BAP.init();   // form (modal) & riwayat BAP (tab sidebar "Modul BAP LS")
-    const tampilanAwal = isStafPpk ? 'BAP' : (isStafKeu ? 'ARSIP' : (filterJenis || 'ALL'));
+    let savedMenu = '';
+    try { savedMenu = sessionStorage.getItem('sesi_menu_aktif') || ''; } catch (e) {}
+    const menuDiizinkan = ['ALL', 'GU', 'LS', 'BAP', 'PB', 'REKAP_LS', 'ARSIP'].includes(savedMenu)
+        && !(savedMenu === 'PB' && !bisaLihatPb())
+        && !(savedMenu === 'REKAP_LS' && !bisaRekapPencairanLs())
+        && !(savedMenu === 'ARSIP' && !bisaLihatArsip());
+    const tampilanAwal = isStafPpk ? 'BAP' : (isStafKeu ? 'ARSIP' : (menuDiizinkan ? savedMenu : (filterJenis || 'ALL')));
     setJenisTampilan(tampilanAwal);
 }
 
@@ -472,8 +480,18 @@ document.addEventListener('DOMContentLoaded', () => {
             wa: sessionStorage.getItem('sesiAktif_wa') || ''
         };
         
-        tarikDataDariServer(false, { tundaRender: true })
-            .then(() => { masukSistem(); })
+        let menuTersimpan = '';
+        try { menuTersimpan = sessionStorage.getItem('sesi_menu_aktif') || ''; } catch (e) {}
+        tarikDataDariServer(false, { tundaRender: true, includePb: menuTersimpan === 'PB' })
+            .then(ok => {
+                if (ok !== false) {
+                    masukSistem();
+                } else {
+                    document.documentElement.classList.remove('has-session');
+                    const lsEl = document.getElementById('login-screen');
+                    if (lsEl) lsEl.style.display = 'flex';
+                }
+            })
             .finally(() => { setGlobalLoader(false); });
     }
 });
@@ -792,6 +810,7 @@ function setJenisTampilan(jenis) {
         return;
     }
     tutupMobileSidebar();
+    try { sessionStorage.setItem('sesi_menu_aktif', jenis); } catch (e) {}
     const modeBap = (jenis === 'BAP');
     const modeRekapLs = (jenis === 'REKAP_LS');
     const modeArsip = (jenis === 'ARSIP');
@@ -1849,8 +1868,60 @@ function tutupModalKonfirmasi(hasil) {
     if (el) el.classList.add('hidden');
     if (_konfResolver) { const r = _konfResolver; _konfResolver = null; r(!!hasil); }
 }
+// Tombol Esc: tutup pop-up paling atas secara berurutan (aman saat sedang upload/proses)
 document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && _konfResolver) tutupModalKonfirmasi(false);
+    if (ev.key !== 'Escape') return;
+
+    // Jangan tutup pop-up saat proses simpan/unggah/muat penuh sedang berlangsung
+    const overlaySedangAktif = ['action-busy-overlay', 'global-loader', 'overlayUnggah'].some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden') && window.getComputedStyle(el).display !== 'none';
+    });
+    if (overlaySedangAktif) return;
+
+    // 1. Prioritas tertinggi: modal konfirmasi
+    if (_konfResolver) {
+        ev.preventDefault();
+        tutupModalKonfirmasi(false);
+        return;
+    }
+
+    // 2. Jika modal Panduan terbuka, biarkan handler panduan.js menutupnya sendiri
+    const mPanduan = document.getElementById('modalPanduan');
+    if (mPanduan && !mPanduan.classList.contains('hidden') && window.getComputedStyle(mPanduan).display !== 'none') {
+        return;
+    }
+
+    // 3. Cari semua modal aktif dan tutup yang paling atas (z-index tertinggi)
+    const modalsTerbuka = Array.from(document.querySelectorAll('[id^="modal"]')).filter(el => {
+        if (!el.id || el.id === 'modalKonfirmasi' || el.id === 'modalPanduan') return false;
+        if (el.classList.contains('hidden')) return false;
+        const st = window.getComputedStyle(el);
+        return st.display !== 'none' && st.position === 'fixed';
+    });
+
+    if (modalsTerbuka.length) {
+        ev.preventDefault();
+        modalsTerbuka.sort((a, b) => {
+            const za = parseInt(window.getComputedStyle(a).zIndex, 10) || 0;
+            const zb = parseInt(window.getComputedStyle(b).zIndex, 10) || 0;
+            return za - zb;
+        });
+        const teratas = modalsTerbuka[modalsTerbuka.length - 1];
+        if (teratas.id === 'modalPreviewBap' && typeof BAP !== 'undefined' && typeof BAP.tutupPreview === 'function') {
+            BAP.tutupPreview();
+        } else if (teratas.id === 'modalFormBap' && typeof BAP !== 'undefined' && typeof BAP.tutupForm === 'function') {
+            BAP.tutupForm();
+        } else {
+            closeModal(teratas.id);
+        }
+        return;
+    }
+
+    // 4. Jika tidak ada modal terbuka, tutup dropdown profil atau drawer sidebar mobile
+    const dd = document.getElementById('profileDropdown');
+    if (dd && !dd.classList.contains('hidden')) dd.classList.add('hidden');
+    if (typeof tutupMobileSidebar === 'function') tutupMobileSidebar();
 });
 
 function tanyaKonfirmasi(opts) {

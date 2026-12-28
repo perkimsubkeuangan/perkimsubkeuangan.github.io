@@ -139,6 +139,13 @@ const PB = (function () {
     }
 
     function bukaHalaman() {
+        let savedSub = '';
+        try { savedSub = sessionStorage.getItem('sesi_pb_subtab') || ''; } catch (e) {}
+        if (['antrean', 'daftar', 'bku', 'kwitansi', 'pajak'].includes(savedSub) && savedSub !== subTabAktif) {
+            switchSubTab(savedSub);
+            if (!window._pbDataLoaded) { tampilkanSkeletonPb(); muatDataPb(false); }
+            return;
+        }
         if (window._pbDataLoaded) { render(); return; }
         tampilkanSkeletonPb();
         muatDataPb(false);
@@ -149,6 +156,7 @@ const PB = (function () {
     // ========================================================================
     function switchSubTab(tab) {
         subTabAktif = tab || 'antrean';
+        try { sessionStorage.setItem('sesi_pb_subtab', subTabAktif); } catch (e) {}
         document.querySelectorAll('.pb-subtab-panel').forEach(el => el.classList.add('hidden'));
         document.querySelectorAll('.pb-subtab-btn').forEach(btn => {
             btn.className = 'pb-subtab-btn px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors flex items-center gap-1.5 whitespace-nowrap';
