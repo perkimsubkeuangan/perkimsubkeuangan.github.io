@@ -413,6 +413,7 @@ const PB = (function () {
         $('pbTglPb').value = hariIniIso();
         $('pbTglVerif').value = hariIniIso();
         $('pbNoNpd').value = spj.npd || '';
+        if ($('pbNoSpj')) $('pbNoSpj').value = '';
         $('pbNoSpm').value = '';
         $('pbUraian').value = spj.uraian || '';
         $('pbCatatan').value = '';
@@ -442,6 +443,7 @@ const PB = (function () {
         $('pbTglPb').value = hariIniIso();
         $('pbTglVerif').value = '';
         $('pbNoNpd').value = '';
+        if ($('pbNoSpj')) $('pbNoSpj').value = '';
         $('pbNoSpm').value = '';
         $('pbUraian').value = '';
         $('pbCatatan').value = '';
@@ -473,6 +475,7 @@ const PB = (function () {
         $('pbTglPb').value = h.tglPb || hariIniIso();
         $('pbTglVerif').value = h.tglVerif || h.tglPb || hariIniIso();
         $('pbNoNpd').value = h.noNpd || '';
+        if ($('pbNoSpj')) $('pbNoSpj').value = h.noSpj || '';
         $('pbNoSpm').value = h.noSpm || '';
         $('pbUraian').value = h.uraian || '';
         $('pbCatatan').value = h.catatan || '';
@@ -701,6 +704,7 @@ const PB = (function () {
             tglPb: v('pbTglPb'),
             tglVerif: v('pbTglVerif'),
             noNpd: v('pbNoNpd'),
+            noSpj: v('pbNoSpj'),
             noSpm: v('pbNoSpm'),
             program: v('pbProgram'),
             kegiatan: v('pbKegiatan'),
@@ -854,14 +858,24 @@ const PB = (function () {
 
     // ========================================================================
     // CETAK HTML A4: SURAT PERMOHONAN PEMINDAHBUKUAN & LEMBAR VERIFIKASI SPJ
+    // Disamakan dengan format dokumen resmi dinas (000201_PERDIN.pdf)
     // ========================================================================
+    function tglStripDmy(iso) {
+        const s = String(iso || '').split('T')[0];
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+        const [y, m, d] = s.split('-');
+        return `${d}-${m}-${y}`;
+    }
+
     function cetakSuratPb(idPb) {
         const h = listHeader().find(x => x.idPb === idPb);
         if (!h) { showToast('Data PB tidak ditemukan.', 'error'); return; }
         const dets = listDetail().filter(d => d.idPb === idPb).sort((a, b) => (a.noUrut || 0) - (b.noUrut || 0));
         const c = cfg();
         const tglTeks = tglPanjang(h.tglPb);
-        const terbilangTxt = terbilang(h.totalBruto) + ' rupiah';
+        const terbilangTxt = terbilang(h.totalBruto).toLowerCase() + ' rupiah';
+        const noSpjManual = String(h.noSpj || '').trim();
+        const logoUrl = new URL('Logo_KabBlitar.png', window.location.href).href;
 
         const barisHtml = dets.map((d, i) => `
             <tr>
@@ -871,44 +885,49 @@ const PB = (function () {
                 <td class="tc mono">${e(d.noRek)}</td>
                 <td class="tc">${e(d.bank)}</td>
                 <td class="tr mono">${numId(d.bruto)}</td>
-                <td class="tr mono">${d.potPajak ? numId(d.potPajak) : '-'}</td>
-                <td class="tr mono">${d.potBank ? numId(d.potBank) : '-'}</td>
-                <td class="tr mono b">${numId(d.netto)}</td>
+                <td class="tr mono">${numId(d.potPajak || 0)}</td>
+                <td class="tr mono">${numId(d.potBank || 0)}</td>
+                <td class="tr mono">${numId(d.netto)}</td>
             </tr>`).join('');
 
         const win = window.open('', '_blank', 'width=960,height=780');
         if (!win) { showToast('Pop-up diblokir browser. Izinkan pop-up untuk mencetak surat.', 'warning'); return; }
         win.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Surat PB - ${e(h.noPbLengkap)}</title>
         <style>
-            @page { size: A4 portrait; margin: 12mm 12mm 12mm 14mm; }
-            body { font-family: Arial, Helvetica, sans-serif; color: #000; font-size: 10.5px; margin: 0; padding: 14px; background: #fff; }
+            @page { size: A4 portrait; margin: 10mm 11mm 12mm 12mm; }
+            * { box-sizing: border-box; }
+            body { font-family: Arial, Helvetica, sans-serif; color: #000; font-size: 9.8px; line-height: 1.32; margin: 0; padding: 14px; background: #fff; }
             .no-print { text-align: right; margin-bottom: 10px; }
             .no-print button { padding: 7px 14px; font-weight: bold; font-size: 12px; cursor: pointer; background: #101D38; color: #fff; border: none; border-radius: 5px; }
             @media print { .no-print { display: none; } body { padding: 0; } }
-            .kop { display: flex; align-items: center; border-bottom: 3px double #000; padding-bottom: 7px; margin-bottom: 10px; }
-            .kop img { width: 58px; height: 58px; object-fit: contain; margin-right: 12px; }
+            .kop { display: flex; align-items: center; border-bottom: 2.5px solid #000; padding-bottom: 6px; margin-bottom: 8px; position: relative; }
+            .kop::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; border-bottom: 1px solid #000; }
+            .kop img { width: 54px; height: 54px; object-fit: contain; margin-right: 10px; }
             .kop-txt { flex: 1; text-align: center; }
-            .kop-txt .l1 { font-size: 13px; font-weight: bold; letter-spacing: 0.5px; }
-            .kop-txt .l2 { font-size: 14px; font-weight: bold; margin-top: 2px; }
-            .kop-txt .l3 { font-size: 10px; margin-top: 2px; }
-            .judul { text-align: center; font-size: 12.5px; font-weight: bold; text-decoration: underline; margin: 10px 0 12px 0; letter-spacing: 0.4px; }
-            table.meta { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
-            table.meta td { padding: 2px 4px; vertical-align: top; }
-            .kalimat-nominal { margin: 8px 0 6px 0; line-height: 1.5; }
-            .nominal-box { float: right; font-weight: bold; font-size: 11.5px; border: 1px solid #000; padding: 3px 10px; background: #f8fafc; }
-            table.data { width: 100%; border-collapse: collapse; margin: 10px 0 10px 0; font-size: 9.8px; }
-            table.data th, table.data td { border: 1px solid #000; padding: 4.5px 5px; vertical-align: top; }
-            table.data th { background: #f1f5f9; text-align: center; font-weight: bold; }
-            table.data tfoot td { font-weight: bold; background: #f8fafc; }
-            .tc { text-align: center; } .tr { text-align: right; } .b { font-weight: bold; } .mono { font-family: Consolas, monospace; }
-            .ttd-grid { display: flex; justify-content: space-between; margin-top: 22px; page-break-inside: avoid; }
-            .ttd-box { width: 44%; text-align: center; }
-            .ttd-space { height: 58px; }
-            .lembar { margin-top: 20px; font-size: 9px; line-height: 1.45; }
+            .kop-txt .l1 { font-size: 12.5px; font-weight: bold; letter-spacing: 0.4px; }
+            .kop-txt .l2 { font-size: 12.8px; font-weight: bold; margin-top: 1px; }
+            .kop-txt .l3 { font-size: 9.5px; margin-top: 2px; }
+            .judul { text-align: center; font-size: 11.5px; font-weight: bold; margin: 10px 0 8px 0; letter-spacing: 0.3px; }
+            table.meta { width: 100%; border-collapse: collapse; margin-bottom: 5px; }
+            table.meta td { padding: 1.8px 3px; vertical-align: top; }
+            table.nominal { width: 100%; border-collapse: collapse; margin: 6px 0 3px 0; }
+            table.nominal td { padding: 2px 3px; vertical-align: top; }
+            table.data { width: 100%; border-collapse: collapse; margin: 8px 0 8px 0; font-size: 9.3px; }
+            table.data th, table.data td { border: 1px solid #000; padding: 4px 4.5px; vertical-align: middle; }
+            table.data th { background: #fff; text-align: center; font-weight: bold; }
+            table.data tbody td { vertical-align: top; }
+            table.data tfoot td { font-weight: bold; }
+            .tc { text-align: center; } .tr { text-align: right; } .b { font-weight: bold; } .mono { font-variant-numeric: tabular-nums; }
+            .penutup { margin-top: 6px; font-size: 9.5px; }
+            .ttd-grid { display: flex; justify-content: space-between; margin-top: 18px; page-break-inside: avoid; }
+            .ttd-box { width: 45%; text-align: center; font-size: 9.8px; }
+            .ttd-space { height: 56px; }
+            table.lembar { margin-top: 18px; border-collapse: collapse; font-size: 8.8px; }
+            table.lembar td { padding: 1px 3px; vertical-align: top; }
         </style></head><body>
             <div class="no-print"><button onclick="window.print()">Cetak / Simpan PDF (A4)</button></div>
             <div class="kop">
-                <img src="Logo_KabBlitar.png" onerror="this.style.display='none'" alt="Logo">
+                <img src="${e(logoUrl)}" onerror="this.style.display='none'" alt="Logo">
                 <div class="kop-txt">
                     <div class="l1">PEMERINTAH KABUPATEN BLITAR</div>
                     <div class="l2">${e(c.nama_dinas)}</div>
@@ -919,30 +938,33 @@ const PB = (function () {
 
             <table class="meta">
                 <tr>
-                    <td style="width:16%">No. NPD / SPJ</td><td style="width:2%">:</td><td style="width:34%">${e(h.noNpd || '-')}</td>
-                    <td style="width:12%">Kepada</td><td style="width:2%">:</td><td style="width:34%"><b>${e(c.bank_tujuan)}</b></td>
+                    <td style="width:15%;">No SPJ</td><td style="width:2%;">:</td><td style="width:31%;">${e(noSpjManual)}</td>
+                    <td style="width:11%;">Kepada</td><td style="width:2%;">:</td><td style="width:39%;">${e(c.bank_tujuan)}</td>
                 </tr>
                 <tr>
-                    <td>Tanggal</td><td>:</td><td>${e(tglTeks)}</td>
+                    <td>Tanggal</td><td>:</td><td>${noSpjManual ? e(tglTeks) : ''}</td>
                     <td>Dari</td><td>:</td><td>Pengguna Anggaran</td>
                 </tr>
                 <tr>
-                    <td>Tahun Anggaran</td><td>:</td><td>${e(String(CONFIG.TAHUN_ANGGARAN || '2027'))}</td>
-                    <td>Nomor</td><td>:</td><td style="word-break:break-all;"><b>${e(h.noPbLengkap)}</b></td>
+                    <td colspan="3">Tahun Anggaran ${e(String(CONFIG.TAHUN_ANGGARAN || '2027'))}</td>
+                    <td>Nomor</td><td>:</td><td style="word-break:break-word;">${e(h.noPbLengkap)}</td>
                 </tr>
                 <tr>
-                    <td>Bank / Pos</td><td>:</td><td>${e(c.bank_asal)}</td>
+                    <td>Bank/Pos</td><td>:</td><td>${e(c.bank_asal)}</td>
                     <td>Tanggal</td><td>:</td><td>${e(tglTeks)}</td>
                 </tr>
             </table>
 
-            <div class="kalimat-nominal">
-                <span class="nominal-box">Rp ${numId(h.totalBruto)}</span>
-                Hendaklah memindahbukukan dari buku rekening <b>${e(c.nama_rek_asal)}</b> Nomor Rekening <b>${e(c.no_rek_asal)}</b> Uang Sebesar:
-                <div style="clear:both;"></div>
-            </div>
-            <table class="meta" style="margin-bottom:8px;">
-                <tr><td style="width:16%"><b>Terbilang</b></td><td style="width:2%">:</td><td style="font-style:italic;text-transform:capitalize;"><b>${e(terbilangTxt)}</b></td></tr>
+            <table class="nominal">
+                <tr>
+                    <td style="width:78%;">Hendaklah memindahbukukan dari buku rekening <b>${e(c.nama_rek_asal)}</b> Nomor Rekening <b>${e(c.no_rek_asal)}</b> Uang Sebesar</td>
+                    <td style="width:5%;" class="tr b">Rp</td>
+                    <td style="width:17%;" class="tr b mono">${numId(h.totalBruto)}</td>
+                </tr>
+            </table>
+
+            <table class="meta" style="margin-bottom:6px;">
+                <tr><td style="width:15%;">Terbilang</td><td style="width:2%;">:</td><td style="font-style:italic;">${e(terbilangTxt)}</td></tr>
                 <tr><td>Program</td><td>:</td><td>${e(h.program || '-')}</td></tr>
                 <tr><td>Kegiatan</td><td>:</td><td>${e(h.kegiatan || '-')}</td></tr>
                 <tr><td>Sub. Kegiatan</td><td>:</td><td>${e(h.subKegiatan || h.uraian || '-')}</td></tr>
@@ -951,15 +973,18 @@ const PB = (function () {
             <table class="data">
                 <thead>
                     <tr>
-                        <th style="width:4%">No</th>
-                        <th style="width:20%">Keterangan</th>
-                        <th style="width:17%">Pihak Ketiga / Penerima</th>
-                        <th style="width:13%">No Rekening</th>
-                        <th style="width:9%">Bank/Pos</th>
-                        <th style="width:10%">Jumlah Bruto</th>
-                        <th style="width:10%">Potongan PPN/PPh/PJK Daerah</th>
-                        <th style="width:7%">Potongan Bank</th>
-                        <th style="width:10%">Jumlah Netto</th>
+                        <th rowspan="2" style="width:4%;">No</th>
+                        <th rowspan="2" style="width:19%;">Keterangan</th>
+                        <th rowspan="2" style="width:17%;">Pihak Ketiga /<br>Penerima</th>
+                        <th rowspan="2" style="width:12%;">No Rekening</th>
+                        <th rowspan="2" style="width:8%;">Bank/Pos</th>
+                        <th rowspan="2" style="width:10%;">Jumlah Bruto</th>
+                        <th colspan="2" style="width:19%;">Potongan</th>
+                        <th rowspan="2" style="width:11%;">Jumlah Netto</th>
+                    </tr>
+                    <tr>
+                        <th style="width:11%;">PPN/PPh/PJK daerah</th>
+                        <th style="width:8%;">Potongan Bank</th>
                     </tr>
                 </thead>
                 <tbody>${barisHtml}</tbody>
@@ -967,14 +992,14 @@ const PB = (function () {
                     <tr>
                         <td colspan="5" class="tc">JUMLAH</td>
                         <td class="tr mono">${numId(h.totalBruto)}</td>
-                        <td class="tr mono">${numId(h.totalPajak)}</td>
-                        <td class="tr mono">${numId(h.totalPotBank)}</td>
+                        <td class="tr mono">${h.totalPajak ? numId(h.totalPajak) : ''}</td>
+                        <td class="tr mono">${h.totalPotBank ? numId(h.totalPotBank) : ''}</td>
                         <td class="tr mono">${numId(h.totalNetto)}</td>
                     </tr>
                 </tfoot>
             </table>
 
-            <div style="margin-top:6px;">Kami bertanggungjawab penuh atas kebenaran data yang kami sampaikan, demikian atas kerjasamanya disampaikan terima kasih.</div>
+            <div class="penutup">Kami bertanggungjawab penuh atas kebenaran data yang kami sampaikan, demikian atas kerjasamanya disampaikan terima kasih.</div>
 
             <div class="ttd-grid">
                 <div class="ttd-box">
@@ -995,12 +1020,12 @@ const PB = (function () {
                 </div>
             </div>
 
-            <div class="lembar">
-                <div>Lembar 1 : Bank yang ditunjuk</div>
-                <div>Lembar 2 : Pengguna Anggaran / Kuasa Pengguna Anggaran</div>
-                <div>Lembar 3 : Pihak Ketiga</div>
-                <div>Lembar 4 : Bendahara Pengeluaran</div>
-            </div>
+            <table class="lembar">
+                <tr><td>Lembar 1</td><td>:</td><td>bank yang ditunjuk</td></tr>
+                <tr><td>Lembar 2</td><td>:</td><td>Pengguna Anggaran/Kuasa Pengguna Anggaran</td></tr>
+                <tr><td>Lembar 3</td><td>:</td><td>Pihak Ketiga</td></tr>
+                <tr><td>Lembar 4</td><td>:</td><td>Bendahara Pengeluaran</td></tr>
+            </table>
         </body></html>`);
         win.document.close();
     }
@@ -1009,8 +1034,9 @@ const PB = (function () {
         const h = listHeader().find(x => x.idPb === idPb);
         if (!h) { showToast('Data PB tidak ditemukan.', 'error'); return; }
         const c = cfg();
-        const tglTeks = tglPanjang(h.tglVerif || h.tglPb);
+        const tglStrip = tglStripDmy(h.tglVerif || h.tglPb) || tglPanjang(h.tglVerif || h.tglPb);
         const noVerifTampil = `${c.kode_verif_prefix || '940'}/${String(h.noVerifUrut || h.noPbUrut).padStart(6, '0')}/${c.kode_skpd}/${CONFIG.TAHUN_ANGGARAN || '2027'}`;
+        const logoUrl = new URL('Logo_KabBlitar.png', window.location.href).href;
 
         const itemsA = [
             'Apakah nota pesanan/yang dipersamakan telah ada',
@@ -1018,7 +1044,7 @@ const PB = (function () {
             'Apakah kwitansi telah ada dan telah ditandatangani',
             'Apakah No rekening penerima telah ada dan sesuai',
             'Apakah berkas pajak telah ada dan sesuai',
-            'Dokumen - dokumen lain yang mendukung'
+            'Dokumen-dokumen lain yang mendukung'
         ];
         const itemsB = [
             'Apakah nota pengajuan pencairan telah ada',
@@ -1027,13 +1053,13 @@ const PB = (function () {
             'Apakah data data dan angka dalam dokumen telah sesuai',
             'Kelengkapan yang lain yang mendukung'
         ];
-        const renderChecklist = (arr) => arr.map((txt, i) => `
+        const renderRows = (arr) => arr.map((txt, i) => `
             <tr>
-                <td class="tc" style="width:6%">${i + 1}.</td>
-                <td style="width:54%">${e(txt)}</td>
-                <td class="tc" style="width:9%"><span class="chkbox"></span></td>
-                <td class="tc" style="width:9%"><span class="chkbox"></span></td>
-                <td style="width:22%">...................................</td>
+                <td class="tc" style="width:5%;">${i + 1}.</td>
+                <td style="width:57%;">${e(txt)}</td>
+                <td class="tc" style="width:8%;"><span class="chkbox"></span></td>
+                <td class="tc" style="width:8%;"><span class="chkbox"></span></td>
+                <td style="width:22%;"></td>
             </tr>`).join('');
 
         const win = window.open('', '_blank', 'width=860,height=780');
@@ -1041,79 +1067,81 @@ const PB = (function () {
         win.document.write(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Lembar Verifikasi - ${e(noVerifTampil)}</title>
         <style>
             @page { size: A4 portrait; margin: 14mm 15mm; }
-            body { font-family: Arial, Helvetica, sans-serif; color: #000; font-size: 11px; margin: 0; padding: 14px; background: #fff; }
+            * { box-sizing: border-box; }
+            body { font-family: Arial, Helvetica, sans-serif; color: #000; font-size: 11px; line-height: 1.38; margin: 0; padding: 14px; background: #fff; }
             .no-print { text-align: right; margin-bottom: 10px; }
             .no-print button { padding: 7px 14px; font-weight: bold; font-size: 12px; cursor: pointer; background: #101D38; color: #fff; border: none; border-radius: 5px; }
             @media print { .no-print { display: none; } body { padding: 0; } }
-            .kop { display: flex; align-items: center; border-bottom: 3px double #000; padding-bottom: 8px; margin-bottom: 14px; }
-            .kop img { width: 58px; height: 58px; object-fit: contain; margin-right: 12px; }
+            .kop { display: flex; align-items: center; border-bottom: 2.5px solid #000; padding-bottom: 7px; margin-bottom: 14px; position: relative; }
+            .kop::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; border-bottom: 1px solid #000; }
+            .kop img { width: 62px; height: 62px; object-fit: contain; margin-right: 12px; }
             .kop-txt { flex: 1; text-align: center; }
-            .kop-txt .l1 { font-size: 13px; font-weight: bold; }
-            .kop-txt .l2 { font-size: 14px; font-weight: bold; margin-top: 2px; }
-            .kop-txt .l3 { font-size: 10px; margin-top: 2px; }
-            .judul { text-align: center; font-size: 13px; font-weight: bold; text-decoration: underline; margin-bottom: 4px; }
-            .nomor { text-align: center; font-size: 11px; margin-bottom: 14px; }
-            table.meta { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
-            table.meta td { padding: 3px 4px; vertical-align: top; }
-            .sec-title { font-weight: bold; margin: 12px 0 6px 0; font-size: 11.5px; }
-            table.chk { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
-            table.chk th, table.chk td { padding: 5px 4px; vertical-align: middle; }
-            table.chk th { border-bottom: 1px solid #000; text-align: center; font-size: 10.5px; }
-            .chkbox { display: inline-block; width: 15px; height: 15px; border: 1.3px solid #000; }
+            .kop-txt .l1 { font-size: 13.5px; font-weight: bold; }
+            .kop-txt .l2 { font-size: 14px; font-weight: bold; margin-top: 2px; line-height: 1.2; }
+            .kop-txt .l3 { font-size: 10px; margin-top: 3px; }
+            .kop-txt .l4 { font-size: 12px; font-weight: bold; margin-top: 2px; letter-spacing: 2px; }
+            .judul { text-align: center; font-size: 13px; font-weight: bold; text-decoration: underline; margin-top: 6px; margin-bottom: 3px; }
+            .nomor { text-align: center; font-size: 11px; margin-bottom: 16px; }
+            table.meta { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+            table.meta td { padding: 2.5px 3px; vertical-align: top; }
+            table.chk { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+            table.chk td, table.chk th { padding: 5px 4px; vertical-align: middle; }
+            table.chk tr.sec-row td { padding-top: 12px; padding-bottom: 6px; font-weight: bold; }
+            .chkbox { display: inline-block; width: 15px; height: 15px; border: 1.4px solid #000; }
             .tc { text-align: center; } .b { font-weight: bold; }
-            .ttd-grid { display: flex; justify-content: space-between; margin-top: 32px; page-break-inside: avoid; }
-            .ttd-box { width: 46%; text-align: center; }
-            .ttd-space { height: 64px; }
+            .ttd-grid { display: flex; justify-content: space-between; margin-top: 38px; page-break-inside: avoid; }
+            .ttd-box { width: 46%; text-align: center; font-size: 11px; }
+            .ttd-space { height: 66px; }
         </style></head><body>
             <div class="no-print"><button onclick="window.print()">Cetak / Simpan PDF (A4)</button></div>
             <div class="kop">
-                <img src="Logo_KabBlitar.png" onerror="this.style.display='none'" alt="Logo">
+                <img src="${e(logoUrl)}" onerror="this.style.display='none'" alt="Logo">
                 <div class="kop-txt">
                     <div class="l1">PEMERINTAH KABUPATEN BLITAR</div>
-                    <div class="l2">${e(c.nama_dinas)}</div>
-                    <div class="l3">${e(c.alamat_dinas)}</div>
+                    <div class="l2">DINAS PERUMAHAN RAKYAT, KAWASAN<br>PERMUKIMAN, DAN PERTANAHAN</div>
+                    <div class="l3">Jl. Sudanco Supriyadi No. 86 Telp. (0342) 801317 Kode Pos 66132</div>
+                    <div class="l4">BLITAR</div>
                 </div>
             </div>
             <div class="judul">LEMBAR VERIFIKASI SPJ</div>
             <div class="nomor">No. ${e(noVerifTampil)}</div>
 
             <table class="meta">
-                <tr><td style="width:22%" class="b">NO NPD</td><td style="width:2%">:</td><td>${e(h.noNpd || '-')}</td></tr>
-                <tr><td class="b">NO PB</td><td>:</td><td>${e(h.noPbLengkap)}</td></tr>
-                <tr><td class="b">PROGRAM</td><td>:</td><td>${e(h.program || '-')}</td></tr>
-                <tr><td class="b">KEGIATAN</td><td>:</td><td>${e(h.kegiatan || '-')}</td></tr>
-                <tr><td class="b">SUB KEGIATAN</td><td>:</td><td>${e(h.subKegiatan || '-')}</td></tr>
-                <tr><td class="b">NOMINAL BRUTO</td><td>:</td><td><b>Rp ${numId(h.totalBruto)}</b> (${e(terbilang(h.totalBruto))} rupiah)</td></tr>
+                <tr><td style="width:20%;">NO NPD</td><td style="width:2%;">:</td><td>${e(h.noNpd || '-')}</td></tr>
+                <tr><td>PROGRAM</td><td>:</td><td>${e(h.program || '-')}</td></tr>
+                <tr><td>KEGIATAN</td><td>:</td><td>${e(h.kegiatan || '-')}</td></tr>
+                <tr><td>SUB KEGIATAN</td><td>:</td><td>${e(h.subKegiatan || '-')}</td></tr>
             </table>
 
-            <div class="sec-title">A. KELENGKAPAN DOKUMEN SPJ</div>
             <table class="chk">
-                <thead><tr><th></th><th></th><th>Ya</th><th>Tidak</th><th>Keterangan</th></tr></thead>
-                <tbody>${renderChecklist(itemsA)}</tbody>
-            </table>
-
-            <div class="sec-title">B. KELENGKAPAN PENCAIRAN</div>
-            <table class="chk">
-                <thead><tr><th></th><th></th><th>Ya</th><th>Tidak</th><th>Keterangan</th></tr></thead>
-                <tbody>${renderChecklist(itemsB)}</tbody>
+                <tr class="sec-row">
+                    <td colspan="2">A. KELENGKAPAN DOKUMEN SPJ</td>
+                    <td class="tc">Ya</td>
+                    <td class="tc">Tidak</td>
+                    <td class="tc">Keterangan</td>
+                </tr>
+                ${renderRows(itemsA)}
+                <tr class="sec-row">
+                    <td colspan="5">B. KELENGKAPAN PENCAIRAN</td>
+                </tr>
+                ${renderRows(itemsB)}
             </table>
 
             <div class="ttd-grid">
                 <div class="ttd-box">
+                    <div>&nbsp;</div>
                     <div>Disetujui Oleh,</div>
-                    <div class="b">PPK ${e(c.nama_dinas)}</div>
+                    <div>PPK Dinas Perumahan Rakyat, Kawasan Permukiman dan Pertanahan</div>
                     <div class="ttd-space"></div>
                     <div class="b" style="text-decoration:underline;">${e(c.ppk_nama)}</div>
-                    ${c.ppk_pangkat ? `<div>${e(c.ppk_pangkat)}</div>` : ''}
                     <div>NIP. ${e(c.ppk_nip)}</div>
                 </div>
                 <div class="ttd-box">
-                    <div>${e(c.kota_surat || 'Blitar')}, ${e(tglTeks)}</div>
+                    <div>${e(c.kota_surat || 'Blitar')}, ${e(tglStrip)}</div>
                     <div>Diverifikasi Oleh,</div>
-                    <div class="b">Bendahara Pengeluaran</div>
+                    <div>Bendahara Pengeluaran</div>
                     <div class="ttd-space"></div>
                     <div class="b" style="text-decoration:underline;">${e(c.bendahara_nama)}</div>
-                    ${c.bendahara_pangkat ? `<div>${e(c.bendahara_pangkat)}</div>` : ''}
                     <div>NIP. ${e(c.bendahara_nip)}</div>
                 </div>
             </div>

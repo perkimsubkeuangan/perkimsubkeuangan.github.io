@@ -1054,7 +1054,8 @@ const BAP = (function () {
             .kop-txt .k1 { font-size: 11pt; font-weight: bold; }
             .kop-txt .k2 { font-size: 11.5pt; font-weight: bold; margin-top: 1px; }
             .kop-txt .k3 { font-size: 8.5pt; margin-top: 1px; }
-            .kop-txt .k4 { font-size: 10pt; letter-spacing: 5px; margin-top: 2px; font-weight: normal; }
+            .kop-txt .k4 { font-size: 10pt; letter-spacing: 5px; margin-top: 2px; font-weight: bold; }
+            .kop-txt .k5 { font-size: 8pt; margin-top: 1px; }
             .judul { text-align: center; font-weight: bold; font-size: 11pt; text-decoration: underline; margin-top: 6px; }
             .nomor { text-align: center; font-size: 9.4pt; margin-bottom: 8px; }
             p.pembuka { text-align: justify; margin: 5px 0 7px 0; }
@@ -1081,8 +1082,9 @@ const BAP = (function () {
                 <div class="kop-txt">
                     <div class="k1">PEMERINTAH KABUPATEN BLITAR</div>
                     <div class="k2">DINAS PERUMAHAN RAKYAT, KAWASAN PERMUKIMAN, DAN PERTANAHAN</div>
-                    <div class="k3">Jl. S. Supriyadi No. 86 Telp. (0342) 801317 Kode Pos 66132</div>
+                    <div class="k3">Jl. S. Supriyadi No. 86 Pos Box. 24 Telp. (0342) 801317 Kode Pos 66132</div>
                     <div class="k4">B L I T A R</div>
+                    <div class="k5">Website: www.dpkp.blitarkab.go.id, Email: dpkp@blitarkab.go.id</div>
                 </div>
             </div>
 
