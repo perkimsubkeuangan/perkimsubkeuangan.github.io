@@ -112,6 +112,7 @@ const BAP = (function () {
     function init() {
         if (!$('formBap')) return;
         tampil('btnBukaFormBap', bolehInput());
+        tampil('btnBukaMasterBap', bolehInput());
         tampil('catatanBacaSaja', !bolehInput());
         const catEl = $('catatanBacaSaja');
         if (catEl && !bolehInput()) {
@@ -619,7 +620,7 @@ const BAP = (function () {
             <table class="w-full text-xs">
             ${baris(`${persenId(c.persen)}% × Nilai Kontrak Aktif (${rpTeks(c.aktif)})`, rpTeks(hit.bruto), true)}
             ${t.retensi ? baris(`Potongan Retensi 5%${c.skema === 'JAMINAN' ? ' <span class="text-slate-400">(diganti Jaminan Pemeliharaan)</span>' : ''}`, rpTeks(hit.retensi)) : ''}
-            ${t.pengUmDari ? baris(`Pengembalian ${t.pengUmDari}${c.rowUm ? ` <span class="text-slate-400">(sudah dikurangi pada sisa ${persenId(c.persen)}%, UM cair ${rpTeks(c.umTerbayar)})</span>` : ' <span class="text-red-500">(belum ada)</span>'}`, rpTeks(hit.pengUm)) : ''}
+            ${t.pengUmDari ? baris(`Pengembalian ${t.pengUmDari}${c.rowUm ? ` <span class="text-slate-400">(sudah dikurangi pada sisa ${persenId(c.persen)}%, UM cair ${rpTeks(c.umTerbayar)})</span>` : (c.tahap === 'I (100)' ? ' <span class="text-red-500">(belum ada)</span>' : ' <span class="text-slate-400">(tanpa UM JASA)</span>')}`, rpTeks(hit.pengUm)) : ''}
             ${baris('Jumlah Potongan', rpTeks(hit.potongan))}
             ${baris(`Pembayaran BAP ini (termasuk PPN / bruto)${infoSisaPersen}`, rpTeks(hit.bayarIni), true, 'border-t border-slate-300')}
             ${baris('DAK / DAU', `${rpTeks(c.dak)} / ${rpTeks(hit.bayarIni - c.dak)}`)}
@@ -862,28 +863,330 @@ const BAP = (function () {
     }
 
    // ========================================================================
-    // PREVIEW & CETAK: PDF A4 dibuat SERVER dari tab template pada Google Spreadsheet (aksi pdf_bap).
-    // Tidak ada HTML/CSS dokumen di sini: yang tampil di <iframe> adalah file PDF yang sama dengan hasil cetak.
+    // PREVIEW & CETAK INSTAN (OPSI A): HTML A4 2 HALAMAN LANGSUNG DI BROWSER (< 0,1 DETIK)
+    // Data PPK, DPA, & SPD TW I-IV diambil dari Supabase (window.DATABASE_MASTER_BAP) dan dapat diedit langsung dari web.
     // ========================================================================
-    let pdfUrl = '', pdfNama = '', seqPreview = 0;
-    const cachePdfBap = {};
+    const HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const BULAN_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
-    function hapusCachePdf(kode) {
-        if (kode && cachePdfBap[kode]) {
-            URL.revokeObjectURL(cachePdfBap[kode].url);
-            delete cachePdfBap[kode];
-        }
+    function terbilangId(n) {
+        n = Math.floor(Math.abs(Number(n) || 0));
+        if (n === 0) return 'Nol';
+        const s = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
+        const f = (x) => {
+            if (x < 12) return s[x];
+            if (x < 20) return s[x - 10] + ' Belas';
+            if (x < 100) return s[Math.floor(x / 10)] + ' Puluh' + (x % 10 ? ' ' + s[x % 10] : '');
+            if (x < 200) return 'Seratus' + (x % 100 ? ' ' + f(x % 100) : '');
+            if (x < 1000) return s[Math.floor(x / 100)] + ' Ratus' + (x % 100 ? ' ' + f(x % 100) : '');
+            if (x < 2000) return 'Seribu' + (x % 1000 ? ' ' + f(x % 1000) : '');
+            if (x < 1e6) return f(Math.floor(x / 1e3)) + ' Ribu' + (x % 1e3 ? ' ' + f(x % 1e3) : '');
+            if (x < 1e9) return f(Math.floor(x / 1e6)) + ' Juta' + (x % 1e6 ? ' ' + f(x % 1e6) : '');
+            return f(Math.floor(x / 1e9)) + ' Miliar' + (x % 1e9 ? ' ' + f(x % 1e9) : '');
+        };
+        return f(n).replace(/\s+/g, ' ').trim();
     }
-    function setStatusPdf(mode, pesan) {   // 'loading' | 'error' | 'ok'
+
+    function tglPanjangId(s) {
+        const t = pecahTgl(s);
+        return t ? `${String(t.d).padStart(2, '0')} ${BULAN_ID[t.m - 1]} ${t.y}` : (String(s || '').trim() || '-');
+    }
+
+    function masterBap() {
+        return window.DATABASE_MASTER_BAP || {
+            tahunAnggaran: Number(CONFIG.TAHUN_ANGGARAN) || 2027,
+            ppkNama: '', ppkJabatan: '', ppkAlamat: '', ppkPangkat: '', ppkNip: '',
+            dpaNo: '', dpaTgl: '',
+            spd1No: '', spd1Tgl: '', spd2No: '', spd2Tgl: '',
+            spd3No: '', spd3Tgl: '', spd4No: '', spd4Tgl: ''
+        };
+    }
+
+    function bangunHtmlBapA4(rec, riwayat, cv) {
+        const m = masterBap();
+        const cfg = KONFIG_TAHAP[rec.tahapBayar] || {};
+        let rowUm = null, sebelum = 0;
+        riwayat.forEach(x => {
+            sebelum += Math.round(Number(x.pembayaranBapIni) || 0);
+            if (cfg.pengUmDari && String(x.tahapBayar).trim() === cfg.pengUmDari) rowUm = x;
+        });
+
+        const aktif = Number(rec.addNilai) > 0 ? Math.round(Number(rec.addNilai)) : Math.round(Number(rec.nilaiKontrak) || 0);
+        const bruto = Math.round(Number(rec.nilaiBayar) || 0);
+        const retensi = Math.round(Number(rec.potRetensi) || 0);
+        const pengUm = 0;
+        const hit = hitungInti({ aktif, bruto, retensi, pengUm, sebelum, tarif: tarifPphTahap(cfg) });
+        const dak = Math.round(Number(rec.dak) || 0);
+        const dau = hit.bayarIni - dak;
+        const persenTampil = persenId(rec.persenBayar || (aktif > 0 ? (bruto / aktif) * 100 : 0));
+
+        const tb = pecahTgl(rec.tglBap);
+        const hari = tb ? HARI_ID[new Date(Date.UTC(tb.y, tb.m - 1, tb.d)).getUTCDay()] : '-';
+        const tglTerb = tb ? terbilangId(tb.d) : '-';
+        const blnTxt = tb ? BULAN_ID[tb.m - 1] : '-';
+        const thTerb = tb ? terbilangId(tb.y) : '-';
+        const tglBapTxt = tb ? tglPanjangId(rec.tglBap) : '-';
+        const logoUrl = new URL('Logo_KabBlitar.png', window.location.href).href;
+
+        const fmtJam = (src) => {
+            if (!src || !src.jamPenjamin) return null;
+            return {
+                penjamin: src.jamPenjamin || '-',
+                no: src.jamNo || '-',
+                tgl: src.jamTgl ? tglPanjangId(src.jamTgl) : '-',
+                nilai: Math.round(Number(src.jamNilai) || 0),
+                berlaku: src.jamBerlaku ? (tglPanjangId(src.jamBerlaku) + (src.jamBerlakuAkhir ? ' s.d. ' + tglPanjangId(src.jamBerlakuAkhir) : '')) : '-'
+            };
+        };
+        const jamUm = fmtJam(rec.tahapBayar === 'UM' ? rec : (rec.tahapBayar === 'I (100)' ? rowUm : null));
+        const jamPm = fmtJam((rec.tahapBayar === 'I (100)' || rec.tahapBayar === '100') ? rec : null);
+
+        const blokJamHtml = (judul, labelJ, j) => {
+            if (!j) return '';
+            return `<tr>
+                <td class="vtop" style="width:30%">${judul}</td>
+                <td class="vtop" style="width:70%">
+                    Dengan <b>${labelJ}</b> oleh : <b>${e(j.penjamin)}</b><br>
+                    Nomor : ${e(j.no)} &nbsp;&nbsp; Tanggal : ${e(j.tgl)}<br>
+                    Sebesar : Rp ${angkaId(j.nilai)},- &nbsp;&nbsp; Masa Berlaku : ${e(j.berlaku)}
+                </td>
+            </tr>`;
+        };
+
+        // Poin II.8 spesifik per tahap (sesuai redaksi 5 tab Excel REKAP LS)
+        let poin8Html = '';
+        if (rec.tahapBayar === 'UM') {
+            poin8Html = blokJamHtml('Pembayaran <b>Uang Muka</b>', 'Jaminan Uang Muka', jamUm);
+        } else if (rec.tahapBayar === 'I (100)') {
+            poin8Html = blokJamHtml('Pembayaran <b>Uang Muka</b>', 'Jaminan Uang Muka', jamUm);
+            if (jamPm) {
+                poin8Html += blokJamHtml('Pembayaran <b>Termyn I (100%)</b>', 'Jaminan Pemeliharaan', jamPm);
+            } else {
+                poin8Html += `<tr><td class="vtop">Pembayaran <b>Termyn I (100%)</b></td><td class="vtop">Dengan Potongan <b>Retensi 5%</b> dari Nilai Kontrak (tanpa Jaminan Pemeliharaan)</td></tr>`;
+            }
+            poin8Html += `<tr><td class="vtop">BAST Pekerjaan</td><td class="vtop">Tanggal : ${e(tglPanjangId(rec.bastTgl))} &nbsp;&nbsp; Nomor : ${e(rec.bastNo || '-')}<br>Yang Menyatakan bahwa prestasi kemajuan fisik pekerjaan telah mencapai <b>100 %</b>.</td></tr>`;
+        } else if (rec.tahapBayar === '100') {
+            if (jamPm) {
+                poin8Html += blokJamHtml('Pembayaran <b>Termyn (100%)</b>', 'Jaminan Pemeliharaan', jamPm);
+            } else {
+                poin8Html += `<tr><td class="vtop">Pembayaran <b>Termyn 100%</b></td><td class="vtop">Dengan Potongan <b>Retensi 5%</b> dari Nilai Kontrak (tanpa Jaminan Pemeliharaan)</td></tr>`;
+            }
+            poin8Html += `<tr><td class="vtop">BAST Pekerjaan</td><td class="vtop">Tanggal : ${e(tglPanjangId(rec.bastTgl))} &nbsp;&nbsp; Nomor : ${e(rec.bastNo || '-')}<br>Yang Menyatakan bahwa prestasi kemajuan fisik pekerjaan telah mencapai <b>100 %</b>.</td></tr>`;
+        } else if (rec.tahapBayar === 'UM JASA') {
+            const perny = rec.pernyataan ? rec.pernyataan.replace(/\.\s*$/, '') : pernyataanDefault('UM JASA', rec.uraian);
+            if (jamUm) poin8Html += blokJamHtml('Pembayaran <b>Uang Muka</b>', 'Jaminan Uang Muka', jamUm);
+            else poin8Html += `<tr><td class="vtop">Pembayaran <b>Uang Muka</b></td><td class="vtop">Jasa Konsultansi / Pengawasan</td></tr>`;
+            poin8Html += `<tr><td class="vtop">Berita Acara Pemeriksaan</td><td class="vtop">Tanggal : ${e(tglPanjangId(rec.bastTgl))} &nbsp;&nbsp; Nomor : ${e(rec.bastNo || '-')}<br>Yang Menyatakan bahwa ${e(perny)}.</td></tr>`;
+        } else if (rec.tahapBayar === '100 JASA') {
+            const perny = rec.pernyataan ? ('Pihak Kedua telah menyerahkan hasil pekerjaan sesuai dengan dokumen ' + rec.pernyataan.replace(/\.\s*$/, '')) : pernyataanDefault('100 JASA', rec.uraian);
+            poin8Html += `<tr><td class="vtop">Pembayaran <b>Termyn 100%</b></td><td class="vtop">Jasa Konsultansi / Pengawasan</td></tr>`;
+            poin8Html += `<tr><td class="vtop">BAST Pekerjaan</td><td class="vtop">Tanggal : ${e(tglPanjangId(rec.bastTgl))} &nbsp;&nbsp; Nomor : ${e(rec.bastNo || '-')}<br>Yang Menyatakan bahwa ${e(perny)}.</td></tr>`;
+        }
+
+        const barisSpd = [
+            ['TW I', m.spd1No, m.spd1Tgl],
+            ['TW II', m.spd2No, m.spd2Tgl],
+            ['TW III', m.spd3No, m.spd3Tgl],
+            ['TW IV', m.spd4No, m.spd4Tgl]
+        ].filter(x => x[1] || x[2]).map((x, idx) =>
+            `<tr><td style="width:26%">SPD ${x[0]}</td><td style="width:2%">:</td><td>Nomor ${e(x[1] || '-')} &nbsp; Tanggal ${e(x[2] || '-')}</td></tr>`
+        ).join('') || '<tr><td style="width:26%">SPD</td><td style="width:2%">:</td><td>-</td></tr>';
+
+        const r1 = hit.rekap[0], r2 = hit.rekap[1], r3 = hit.rekap[2], r4 = hit.rekap[3], r5 = hit.rekap[4];
+        const labelTahapJudul = rec.tahapBayar === 'UM' || rec.tahapBayar === 'UM JASA'
+            ? `Uang Muka (${persenTampil}%)`
+            : `Termyn ${rec.tahapBayar} (${persenTampil}%)`;
+
+        return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>${e(rec.noBap || 'BAP LS')}</title>
+        <style>
+            @page { size: A4 portrait; margin: 12mm 14mm; }
+            * { box-sizing: border-box; }
+            body { font-family: Tahoma, Arial, Helvetica, sans-serif; font-size: 9.8pt; line-height: 1.38; color: #000; margin: 0; padding: 14px; background: #fff; }
+            @media print { body { padding: 0; } .no-print { display: none !important; } .hal2 { page-break-before: always; break-before: page; } }
+            @media screen { body { max-width: 210mm; margin: 0 auto; padding: 14mm 14mm; background: #fff; box-shadow: 0 0 0 1px #e2e8f0; } .hal2 { margin-top: 24px; padding-top: 18px; border-top: 2px dashed #cbd5e1; } }
+            .kop { display: flex; align-items: center; border-bottom: 3px double #000; padding-bottom: 6px; margin-bottom: 10px; }
+            .kop img { width: 58px; height: 58px; object-fit: contain; margin-right: 12px; }
+            .kop-txt { flex: 1; text-align: center; }
+            .kop-txt .k1 { font-size: 11.5pt; font-weight: bold; }
+            .kop-txt .k2 { font-size: 12pt; font-weight: bold; margin-top: 1px; }
+            .kop-txt .k3 { font-size: 8.8pt; margin-top: 1px; }
+            .kop-txt .k4 { font-size: 10.5pt; letter-spacing: 5px; margin-top: 2px; font-weight: normal; }
+            .judul { text-align: center; font-weight: bold; font-size: 11.5pt; text-decoration: underline; margin-top: 8px; }
+            .nomor { text-align: center; font-size: 9.8pt; margin-bottom: 10px; }
+            p.pembuka { text-align: justify; margin: 6px 0 8px 0; }
+            table { width: 100%; border-collapse: collapse; }
+            td, th { padding: 2px 3px; vertical-align: top; }
+            .vtop { vertical-align: top; }
+            .sec { font-weight: bold; margin: 8px 0 4px 0; }
+            table.info td { padding: 1.5px 3px; }
+            table.hitung td { padding: 2.5px 4px; }
+            table.rekap { margin-top: 6px; border: 1px solid #000; font-size: 9pt; }
+            table.rekap th, table.rekap td { border: 1px solid #000; padding: 4px 5px; }
+            table.rekap th { background: #f3f4f6; text-align: center; font-weight: bold; }
+            .tr { text-align: right; } .tc { text-align: center; } .b { font-weight: bold; } .mono { font-variant-numeric: tabular-nums; }
+            .garistot { border-top: 1px solid #000; }
+            .ttd-wrap { display: flex; justify-content: space-between; margin-top: 26px; page-break-inside: avoid; }
+            .ttd-col { width: 46%; text-align: center; }
+            .ttd-space { height: 64px; }
+        </style></head><body>
+            <div class="kop">
+                <img src="${e(logoUrl)}" onerror="this.style.display='none'" alt="Logo">
+                <div class="kop-txt">
+                    <div class="k1">PEMERINTAH KABUPATEN BLITAR</div>
+                    <div class="k2">DINAS PERUMAHAN RAKYAT, KAWASAN PERMUKIMAN, DAN PERTANAHAN</div>
+                    <div class="k3">Jl. S. Supriyadi No. 86 Telp. (0342) 801317 Kode Pos 66132</div>
+                    <div class="k4">BLITAR</div>
+                </div>
+            </div>
+
+            <div class="judul">BERITA ACARA PEMBAYARAN</div>
+            <div class="nomor">Nomor : ${e(rec.noBap || '-')}</div>
+
+            <p class="pembuka">Pada hari ini <b>${e(hari)}</b> tanggal <b>${e(tglTerb)}</b> bulan <b>${e(blnTxt)}</b> tahun <b>${e(thTerb)}</b> kami yang bertandatangan dibawah ini:</p>
+
+            <table class="info">
+                <tr><td style="width:4%">1.</td><td style="width:24%">Nama</td><td style="width:2%">:</td><td><b>${e(m.ppkNama || '(Belum diisi di Master BAP)')}</b></td></tr>
+                <tr><td></td><td>Jabatan</td><td>:</td><td>${e(m.ppkJabatan || 'Pejabat Pembuat Komitmen')}</td></tr>
+                <tr><td></td><td>Kegiatan</td><td>:</td><td>${e(rec.kegiatan || '-')}</td></tr>
+                <tr><td></td><td>Sub Kegiatan</td><td>:</td><td>${e(rec.subKegiatan || '-')}</td></tr>
+                <tr><td></td><td>Alamat</td><td>:</td><td>${e(m.ppkAlamat || 'Jl. S. Supriyadi No. 86 Blitar')}</td></tr>
+                <tr><td></td><td colspan="3" style="padding-bottom:5px;">Selanjutnya disebut sebagai <b>PIHAK KESATU</b></td></tr>
+
+                <tr><td>2.</td><td>Nama</td><td>:</td><td><b>${e(cv.direktur || '-')}</b></td></tr>
+                <tr><td></td><td>Jabatan</td><td>:</td><td>${e(cv.jabatan || 'Direktur')}</td></tr>
+                <tr><td></td><td>Perusahaan</td><td>:</td><td><b>${e(rec.pelaksana || '-')}</b></td></tr>
+                <tr><td></td><td>Alamat</td><td>:</td><td>${e(cv.alamat || '-')}</td></tr>
+                <tr><td></td><td colspan="3">Selanjutnya disebut sebagai <b>PIHAK KEDUA</b></td></tr>
+            </table>
+
+            <div class="sec">I. DASAR PEMBAYARAN</div>
+            <table class="info" style="margin-left:14px;width:calc(100% - 14px);">
+                <tr><td style="width:26%">DPA SKPD TA ${e(String(CONFIG.TAHUN_ANGGARAN || 2027))}</td><td style="width:2%">:</td><td>Nomor ${e(m.dpaNo || '-')} &nbsp; Tanggal ${e(m.dpaTgl || '-')}</td></tr>
+                ${barisSpd}
+            </table>
+
+            <div class="sec">II. DATA KONTRAK / PEKERJAAN</div>
+            <table class="info" style="margin-left:14px;width:calc(100% - 14px);">
+                <tr><td style="width:30%">Nomor Kontrak / SPK Awal</td><td style="width:2%">:</td><td>${e(rec.noKontrak || '-')}</td></tr>
+                <tr><td>Tanggal Kontrak / SPK Awal</td><td>:</td><td>${e(tglPanjangId(rec.tglKontrak))}</td></tr>
+                <tr><td>Nilai Kontrak Awal</td><td>:</td><td class="mono">Rp ${angkaId(rec.nilaiKontrak)},-</td></tr>
+                <tr><td>Nomor Addendum</td><td>:</td><td>${e(rec.addNo || '-')}</td></tr>
+                <tr><td>Tanggal Addendum</td><td>:</td><td>${rec.addTgl ? e(tglPanjangId(rec.addTgl)) : '-'}</td></tr>
+                <tr><td>Nilai Kontrak Addendum</td><td>:</td><td class="mono">${Number(rec.addNilai) > 0 ? ('Rp ' + angkaId(rec.addNilai) + ',-') : '-'}</td></tr>
+                <tr><td>Uraian Pekerjaan</td><td>:</td><td>${e(rec.uraian || '-')}</td></tr>
+            </table>
+            <table class="info" style="margin:4px 0 0 14px;width:calc(100% - 14px);">${poin8Html}</table>
+
+            <div class="hal2">
+                <div class="sec">III. PERHITUNGAN PEMBAYARAN (${e(labelTahapJudul)})</div>
+                <table class="hitung" style="margin-left:14px;width:calc(100% - 14px);">
+                    <tr><td colspan="4" class="b">1. Perhitungan Nilai Pembayaran :</td></tr>
+                    <tr>
+                        <td style="width:4%">a.</td>
+                        <td style="width:52%">${e(persenTampil)}% &times; Nilai Kontrak Aktif (Rp ${angkaId(aktif)})</td>
+                        <td style="width:12%" class="tr">= Rp</td>
+                        <td style="width:32%" class="tr mono">${angkaId(hit.bruto)},-</td>
+                    </tr>
+                    <tr>
+                        <td>b.</td>
+                        <td colspan="3">Potongan-potongan :</td>
+                    </tr>
+                    <tr>
+                        <td></td>
+                        <td style="padding-left:14px;">- Potongan Retensi 5%</td>
+                        <td class="tr">Rp</td>
+                        <td class="tr mono">${angkaId(hit.retensi)},-</td>
+                    </tr>
+                    <tr>
+                        <td></td>
+                        <td style="padding-left:14px;">- Pengembalian Uang Muka</td>
+                        <td class="tr">Rp</td>
+                        <td class="tr mono">${angkaId(hit.pengUm)},-</td>
+                    </tr>
+                    <tr>
+                        <td></td>
+                        <td style="padding-left:14px;">Jumlah Potongan</td>
+                        <td class="tr garistot">= Rp</td>
+                        <td class="tr mono garistot">${angkaId(hit.potongan)},-</td>
+                    </tr>
+                    <tr>
+                        <td>c.</td>
+                        <td class="b">Pembayaran BAP Ini (Termasuk PPN)</td>
+                        <td class="tr b garistot">= Rp</td>
+                        <td class="tr b mono garistot">${angkaId(hit.bayarIni)},-</td>
+                    </tr>
+                    <tr><td colspan="4" style="padding-top:4px;font-style:italic;">Terbilang : <b>${e(terbilangId(hit.bayarIni))} Rupiah</b></td></tr>
+
+                    <tr><td colspan="4" class="b" style="padding-top:8px;">2. Sumber Dana :</td></tr>
+                    <tr><td></td><td>a. DAK</td><td class="tr">= Rp</td><td class="tr mono">${angkaId(dak)},-</td></tr>
+                    <tr><td></td><td>b. DAU / PAD / Lainnya</td><td class="tr">= Rp</td><td class="tr mono">${angkaId(dau)},-</td></tr>
+                    <tr><td></td><td class="b">TOTAL</td><td class="tr b garistot">= Rp</td><td class="tr b mono garistot">${angkaId(hit.bayarIni)},-</td></tr>
+                </table>
+
+                <div class="sec" style="margin-top:12px;">IV. REKAPITULASI PEMBAYARAN KONTRAK</div>
+                <table class="rekap">
+                    <thead>
+                        <tr>
+                            <th style="width:5%">No</th>
+                            <th style="width:41%">Uraian</th>
+                            <th style="width:18%">Nilai Fisik / DPP (Rp)</th>
+                            <th style="width:18%">PPN 11% (Rp)</th>
+                            <th style="width:18%">Jumlah (Rp)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td class="tc">1</td><td>Nilai Kontrak Aktif</td><td class="tr mono">${angkaId(r1.fisik)}</td><td class="tr mono">${angkaId(r1.ppn)}</td><td class="tr mono">${angkaId(r1.jumlah)}</td></tr>
+                        <tr><td class="tc">2</td><td>Pembayaran s.d. BAP yang lalu</td><td class="tr mono">${angkaId(r2.fisik)}</td><td class="tr mono">${angkaId(r2.ppn)}</td><td class="tr mono">${angkaId(r2.jumlah)}</td></tr>
+                        <tr><td class="tc">3</td><td>Pembayaran BAP ini</td><td class="tr mono">${angkaId(r3.fisik)}</td><td class="tr mono">${angkaId(r3.ppn)}</td><td class="tr mono">${angkaId(r3.jumlah)}</td></tr>
+                        <tr><td class="tc">4</td><td>Total Pembayaran s.d. BAP ini (2 + 3)</td><td class="tr mono">${angkaId(r4.fisik)}</td><td class="tr mono">${angkaId(r4.ppn)}</td><td class="tr mono">${angkaId(r4.jumlah)}</td></tr>
+                        <tr><td class="tc">5</td><td>Sisa Nilai Kontrak (1 - 4)</td><td class="tr mono">${angkaId(r5.fisik)}</td><td class="tr mono">${angkaId(r5.ppn)}</td><td class="tr mono">${angkaId(r5.jumlah)}</td></tr>
+                    </tbody>
+                </table>
+
+                <p style="text-align:justify;margin-top:12px;">
+                    Pembayaran tersebut diatas dilakukan melalui pemindahbukuan / transfer ke rekening <b>PIHAK KEDUA</b> pada Bank <b>${e(cv.bank || '-')}</b> Nomor Rekening <b>${e(cv.noRek || '-')}</b> atas nama <b>${e(rec.pelaksana || '-')}</b>.
+                </p>
+                <p style="text-align:justify;margin-top:6px;">
+                    Demikian Berita Acara Pembayaran ini dibuat dalam rangkap secukupnya untuk dipergunakan sebagaimana mestinya.
+                </p>
+
+                <div class="ttd-wrap">
+                    <div class="ttd-col">
+                        <div>&nbsp;</div>
+                        <div class="b">PIHAK KEDUA</div>
+                        <div>${e(rec.pelaksana || '-')}</div>
+                        <div class="ttd-space"></div>
+                        <div class="b" style="text-decoration:underline;">${e(cv.direktur || '-')}</div>
+                        <div>${e(cv.jabatan || 'Direktur')}</div>
+                    </div>
+                    <div class="ttd-col">
+                        <div>Blitar, ${e(tglBapTxt)}</div>
+                        <div class="b">PIHAK KESATU</div>
+                        <div>Pejabat Pembuat Komitmen</div>
+                        <div class="ttd-space"></div>
+                        <div class="b" style="text-decoration:underline;">${e(m.ppkNama || '(Nama PPK)')}</div>
+                        ${m.ppkPangkat ? `<div>${e(m.ppkPangkat)}</div>` : ''}
+                        <div>NIP. ${e(m.ppkNip || '-')}</div>
+                    </div>
+                </div>
+            </div>
+        </body></html>`;
+    }
+
+    let htmlPreviewTerakhir = '', pdfUrl = '', pdfNama = '';
+
+    function hapusCachePdf() { /* tidak perlu cache server lagi karena render HTML A4 instan di browser */ }
+    function setStatusPdf(mode, pesan) {
         tampil('statusPdfLoading', mode === 'loading');
         tampil('statusPdfError', mode === 'error');
         tampil('areaFramePdf', mode === 'ok');
         $('pesanPdfError').textContent = pesan || '';
-        ['btnDownloadPdfBap', 'btnCetakPdfBap'].forEach(id => { $(id).disabled = mode !== 'ok'; });
+        ['btnDownloadPdfBap', 'btnCetakPdfBap'].forEach(id => { if ($(id)) $(id).disabled = mode !== 'ok'; });
     }
     function bersihkanPdf() {
-        $('frameBapPdf').src = 'about:blank';
-        pdfUrl = ''; pdfNama = '';
+        if (pdfUrl) { try { URL.revokeObjectURL(pdfUrl); } catch (e) {} }
+        if ($('frameBapPdf')) $('frameBapPdf').src = 'about:blank';
+        pdfUrl = ''; pdfNama = ''; htmlPreviewTerakhir = '';
     }
     function isiBannerPajak(p) {
         $('pjBayar').textContent = rpTeks(p.pembayaranBapIni);
@@ -894,79 +1197,118 @@ const BAP = (function () {
         $('pjBersih').textContent = rpTeks(p.nilaiBersih);
         tampil('bannerPajakBap', true);
     }
-    function tampilkanHasilPdf(item) {
-        isiBannerPajak(item.pajak || {});
-        pdfUrl = item.url;
-        pdfNama = item.nama;
-        $('frameBapPdf').src = pdfUrl;
-        setStatusPdf('ok');
-        if ((item.peringatan || []).length) {
-            $('pesanPeringatanPdf').textContent = item.peringatan.length + ' sel template tidak terisi (posisi sel berbeda dari peta). Periksa dokumen, lalu beri tahu Super Admin (rincian di LOG_SISTEM).';
-            tampil('pesanPeringatanPdf', true);
-        }
-    }
 
     function preview(kode) {
-        const k = cariKontrak(kode);
-        if (!k) { showToast('Data BAP tidak ditemukan. Muat ulang halaman.', 'error'); return; }
-        if (!KONFIG_TAHAP[k.tahapBayar]) { showToast('Tahap pembayaran "' + k.tahapBayar + '" belum memiliki tab template.', 'error'); return; }
+        const list = daftar();
+        const idx = list.findIndex(x => String(x.kodeSpj) === String(kode));
+        if (idx === -1) { showToast('Data BAP tidak ditemukan. Muat ulang halaman.', 'error'); return; }
+        const k = list[idx];
+        if (!KONFIG_TAHAP[k.tahapBayar]) { showToast('Tahap pembayaran "' + k.tahapBayar + '" tidak dikenali.', 'error'); return; }
+        const cv = cariCv(k.pelaksana) || { direktur: '-', jabatan: 'Direktur', alamat: '-', bank: '-', noRek: '-' };
+        const riwayat = list.slice(0, idx).filter(x => String(x.noKontrak).trim() === String(k.noKontrak).trim());
+
         previewKode = k.kodeSpj;
-        const urut = ++seqPreview;
         bersihkanPdf();
-        tampil('bannerPajakBap', false); tampil('pesanPeringatanPdf', false);
+        tampil('pesanPeringatanPdf', false);
         $('judulPreviewBap').textContent = `${k.noBap} · ${k.tahapBayar}`;
         tampil('btnEditDariPreview', bolehEdit(k));
-        openModal('modalPreviewBap');
 
-        if (cachePdfBap[k.kodeSpj]) {
-            tampilkanHasilPdf(cachePdfBap[k.kodeSpj]);
-            return;
+        const m = masterBap();
+        if (!m.ppkNama || !m.dpaNo) {
+            $('pesanPeringatanPdf').textContent = 'Data PPK atau Nomor DPA pada Master BAP masih kosong. Klik tombol "Master PPK / DPA / SPD" di halaman Modul BAP LS untuk melengkapinya.';
+            tampil('pesanPeringatanPdf', true);
         }
 
-        setStatusPdf('loading');
-        apiPost({ action: 'pdf_bap', kodeSpj: k.kodeSpj })
-            .then(res => {
-                if (urut !== seqPreview) return;
-                if (res.status !== 'success') { setStatusPdf('error', res.message); return; }
-                const bytes = Uint8Array.from(atob(res.pdfBase64), ch => ch.charCodeAt(0));
-                hapusCachePdf(k.kodeSpj);
-                const item = {
-                    url: URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })),
-                    nama: res.namaFile || 'BAP.pdf',
-                    pajak: res.pajak || {},
-                    peringatan: res.peringatan || []
-                };
-                cachePdfBap[k.kodeSpj] = item;
-                tampilkanHasilPdf(item);
-            })
-            .catch(err => {
-                if (urut !== seqPreview || String(err.message) === 'Sesi berakhir') return;
-                setStatusPdf('error', 'Koneksi terputus: ' + err.message);
-            });
+        isiBannerPajak({
+            pembayaranBapIni: Math.round(Number(k.pembayaranBapIni) || 0),
+            dpp: Math.round(Number(k.dpp) || 0),
+            ppn: Math.round(Number(k.ppn) || 0),
+            jenisPph: k.jenisPph,
+            tarifPph: k.tarifPph,
+            nilaiPph: Math.round(Number(k.nilaiPph) || 0),
+            nilaiBersih: Math.round(Number(k.nilaiBersih) || 0)
+        });
+
+        htmlPreviewTerakhir = bangunHtmlBapA4(k, riwayat, cv);
+        pdfUrl = URL.createObjectURL(new Blob([htmlPreviewTerakhir], { type: 'text/html;charset=utf-8' }));
+        pdfNama = `BAP_${k.tahapBayar}_${k.noKontrak}_${k.pelaksana}.html`;
+        $('frameBapPdf').src = pdfUrl;
+        setStatusPdf('ok');
+        openModal('modalPreviewBap');
     }
-    function ulangiPreview() { if (previewKode) { hapusCachePdf(previewKode); preview(previewKode); } }
-    function tutupPreview() { seqPreview++; bersihkanPdf(); previewKode = ''; closeModal('modalPreviewBap'); }
+
+    function ulangiPreview() { if (previewKode) preview(previewKode); }
+    function tutupPreview() { bersihkanPdf(); previewKode = ''; closeModal('modalPreviewBap'); }
     function editDariPreview() { if (previewKode) mulaiEdit(previewKode); }
 
-    function unduhPdf() {
-        if (!pdfUrl) return;
-        const a = document.createElement('a');
-        a.href = pdfUrl; a.download = pdfNama || 'BAP.pdf';
-        document.body.appendChild(a); a.click(); a.remove();
-    }
-    // Cetak langsung: mencetak file PDF di <iframe>; bila browser tidak mengizinkan, PDF dibuka di tab baru untuk dicetak dari sana
     function cetakLangsung() {
-        if (!pdfUrl) return;
+        if (!htmlPreviewTerakhir) return;
         const f = $('frameBapPdf');
         try { f.contentWindow.focus(); f.contentWindow.print(); }
-        catch (err) { window.open(pdfUrl, '_blank'); }
+        catch (err) { unduhPdf(); }
+    }
+
+    // Buka tab cetak A4 khusus (siap pilih "Save as PDF" atau langsung print)
+    function unduhPdf() {
+        if (!htmlPreviewTerakhir) return;
+        const win = window.open('', '_blank', 'width=940,height=800');
+        if (!win) { cetakLangsung(); return; }
+        win.document.write(htmlPreviewTerakhir);
+        win.document.close();
+        setTimeout(() => { try { win.focus(); win.print(); } catch (e) {} }, 250);
+    }
+
+    // ========================================================================
+    // MODAL MASTER BAP (PPK, DPA, SPD TW I-IV) — DISIMPAN DI SUPABASE
+    // ========================================================================
+    function bukaMasterBap() {
+        if (!bolehInput()) { showToast('Hanya STAFF_PPK atau SUPER_ADMIN yang dapat mengubah Master BAP.', 'warning'); return; }
+        const m = masterBap();
+        const setV = (id, val) => { const el = $(id); if (el) el.value = val || ''; };
+        setV('mbapPpkNama', m.ppkNama);
+        setV('mbapPpkJabatan', m.ppkJabatan);
+        setV('mbapPpkAlamat', m.ppkAlamat);
+        setV('mbapPpkPangkat', m.ppkPangkat);
+        setV('mbapPpkNip', m.ppkNip);
+        setV('mbapDpaNo', m.dpaNo); setV('mbapDpaTgl', m.dpaTgl);
+        setV('mbapSpd1No', m.spd1No); setV('mbapSpd1Tgl', m.spd1Tgl);
+        setV('mbapSpd2No', m.spd2No); setV('mbapSpd2Tgl', m.spd2Tgl);
+        setV('mbapSpd3No', m.spd3No); setV('mbapSpd3Tgl', m.spd3Tgl);
+        setV('mbapSpd4No', m.spd4No); setV('mbapSpd4Tgl', m.spd4Tgl);
+        const thEl = $('mbapJudulTahun'); if (thEl) thEl.textContent = String(CONFIG.TAHUN_ANGGARAN || 2027);
+        openModal('modalMasterBap');
+    }
+
+    function simpanMasterBap(ev) {
+        ev.preventDefault();
+        if (!bolehInput()) return;
+        const btn = $('btnSimpanMasterBap'), asli = btn ? btn.innerHTML : 'Simpan';
+        if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Menyimpan...'; }
+        apiPost({
+            action: 'master_bap_simpan',
+            ppkNama: v('mbapPpkNama'), ppkJabatan: v('mbapPpkJabatan'), ppkAlamat: v('mbapPpkAlamat'),
+            ppkPangkat: v('mbapPpkPangkat'), ppkNip: v('mbapPpkNip'),
+            dpaNo: v('mbapDpaNo'), dpaTgl: v('mbapDpaTgl'),
+            spd1No: v('mbapSpd1No'), spd1Tgl: v('mbapSpd1Tgl'),
+            spd2No: v('mbapSpd2No'), spd2Tgl: v('mbapSpd2Tgl'),
+            spd3No: v('mbapSpd3No'), spd3Tgl: v('mbapSpd3Tgl'),
+            spd4No: v('mbapSpd4No'), spd4Tgl: v('mbapSpd4Tgl')
+        })
+            .then(res => {
+                if (res.status !== 'success') { showToast('Gagal menyimpan Master BAP: ' + res.message, 'error'); return; }
+                if (res.masterBap) window.DATABASE_MASTER_BAP = res.masterBap;
+                closeModal('modalMasterBap');
+                showToast('Master BAP (PPK, DPA & SPD) berhasil disimpan.');
+            })
+            .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
+            .finally(() => { if (btn) { btn.disabled = false; btn.innerHTML = asli; } });
     }
 
     return {
         init, setelahLoad, tampilkanTab, renderTabel, resetFilter,
         bukaForm, tutupForm, aturBagianForm, pilihUmBerubah, buatLanjutanDariUm, updateKegiatan, updateSubkegiatan, pilihCvBerubah, generateNomor, simpan,
         preview, ulangiPreview, tutupPreview, editDariPreview, unduhPdf, cetakLangsung, mulaiEdit, hapus,
-        _uji: { hitungInti }   // dipakai pengujian
+        bukaMasterBap, simpanMasterBap,
+        _uji: { hitungInti }
     };
 })();
-

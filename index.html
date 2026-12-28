@@ -175,6 +175,7 @@
                     <div class="px-2 mb-2 text-[10px] font-bold text-amber-500 uppercase tracking-widest border-t border-slate-100 pt-6">Khusus Admin</div>
                     <ul class="space-y-2">
                         <li><button onclick="tutupMobileSidebar(); bukaModalSuperAdmin('pptk');" class="w-full flex items-center justify-between px-3 py-2.5 text-slate-700 bg-amber-50 hover:bg-amber-100 hover:text-amber-800 rounded text-sm font-bold transition-colors border border-amber-200/50"><div class="flex items-center gap-3"><i class="fa-solid fa-gears w-5 text-center text-amber-500"></i> Pengaturan Master</div></button></li>
+                        <li><button onclick="tutupMobileSidebar(); unduhBackupLengkapExcel();" class="w-full flex items-center justify-between px-3 py-2 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded text-xs font-bold transition-colors border border-emerald-200/70"><div class="flex items-center gap-3"><i class="fa-solid fa-file-excel w-5 text-center text-emerald-600"></i> Backup Excel (.xlsx)</div></button></li>
                     </ul>
                 </div>
             </div>
@@ -527,6 +528,7 @@
                         <input type="text" id="cariBap" placeholder="Cari kontrak, CV, uraian..." class="w-full pl-8 pr-3 py-1.5 border border-slate-200 rounded text-xs focus:ring-1 focus:ring-sipd-emerald outline-none bg-white">
                     </div>
                     <button id="btnResetFilterBap" type="button" onclick="BAP.resetFilter()" class="hidden px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded text-xs font-bold transition-colors items-center gap-1 whitespace-nowrap"><i class="fa-solid fa-rotate-left text-[10px]"></i> Reset</button>
+                    <button id="btnBukaMasterBap" type="button" onclick="BAP.bukaMasterBap()" class="hidden px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-bold rounded shadow-sm transition-colors text-xs items-center justify-center gap-1.5 whitespace-nowrap"><i class="fa-solid fa-id-card"></i> Master PPK / DPA / SPD</button>
                     <button id="btnBukaFormBap" type="button" onclick="BAP.bukaForm()" class="hidden px-4 py-2 bg-sipd-emerald hover:bg-emerald-700 text-white font-bold rounded shadow-sm transition-colors text-xs items-center justify-center gap-2 whitespace-nowrap"><i class="fa-solid fa-plus"></i> Buat BAP Baru</button>
                 </div>
             </div>
@@ -547,7 +549,7 @@
                 </table>
             </div>
             
-     <p class="text-[10px] text-slate-400 px-4 py-2 border-t border-slate-100"><b>Preview / Cetak</b> membuat PDF A4 dari Spreadsheet template (cetak langsung atau unduh). <b>Edit Data</b> membuka form; Nomor BAP tetap. Tombol <b>Hapus</b> hanya tampil untuk Super Admin.</p>
+     <p class="text-[10px] text-slate-400 px-4 py-2 border-t border-slate-100"><b>Preview / Cetak</b> langsung menampilkan dokumen A4 2 halaman secara instan (siap Cetak atau Simpan PDF). Atur data PPK, DPA &amp; SPD melalui tombol <b>Master PPK / DPA / SPD</b>.</p>
         </section>
                 </div>
 
@@ -1724,6 +1726,50 @@
     </div>
 
 
+    <!-- MODAL MASTER BAP (PPK, DPA, SPD TW I-IV) — OPSI A SUPABASE -->
+    <div id="modalMasterBap" class="fixed inset-0 bg-sipd-navy/60 backdrop-blur-sm z-[280] hidden flex items-start justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full my-8 relative border border-slate-200 overflow-hidden">
+            <div class="flex justify-between items-center p-4 border-b border-blue-100 bg-blue-50">
+                <div>
+                    <h2 class="text-base font-bold text-blue-950"><i class="fa-solid fa-id-card text-blue-600 me-2"></i>Pengaturan Master BAP LS (TA <span id="mbapJudulTahun">2027</span>)</h2>
+                    <p class="text-[11px] text-blue-800 mt-0.5">Data Pejabat Pembuat Komitmen (PPK), DPA, dan SPD TW I–IV untuk dokumen cetak BAP A4.</p>
+                </div>
+                <button type="button" onclick="closeModal('modalMasterBap')" class="w-8 h-8 rounded bg-white border border-slate-200 text-slate-500 hover:text-red-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="BAP.simpanMasterBap(event)" class="p-5 space-y-4">
+                <div class="bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-2.5">
+                    <div class="text-xs font-bold text-sipd-navy border-b border-slate-200 pb-1">1. Data Pihak Kesatu (PPK)</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Nama Lengkap &amp; Gelar PPK</label><input type="text" id="mbapPpkNama" required class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs font-bold"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">NIP PPK</label><input type="text" id="mbapPpkNip" class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs font-mono"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Jabatan PPK</label><input type="text" id="mbapPpkJabatan" placeholder="Pejabat Pembuat Komitmen ..." class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Pangkat / Golongan</label><input type="text" id="mbapPpkPangkat" class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs"></div>
+                    </div>
+                    <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Alamat Kantor PPK</label><input type="text" id="mbapPpkAlamat" class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs"></div>
+                </div>
+                <div class="bg-blue-50/40 border border-blue-200 rounded-lg p-3.5 space-y-2.5">
+                    <div class="text-xs font-bold text-blue-950 border-b border-blue-200 pb-1">2. Dasar Pembayaran (DPA &amp; SPD Triwulan I–IV)</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Nomor DPA</label><input type="text" id="mbapDpaNo" class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs font-mono"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Tanggal DPA</label><input type="text" id="mbapDpaTgl" placeholder="Cth: 02 Januari 2027" class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Nomor SPD TW I</label><input type="text" id="mbapSpd1No" class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs font-mono"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Tanggal SPD TW I</label><input type="text" id="mbapSpd1Tgl" class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Nomor SPD TW II</label><input type="text" id="mbapSpd2No" class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs font-mono"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Tanggal SPD TW II</label><input type="text" id="mbapSpd2Tgl" class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Nomor SPD TW III</label><input type="text" id="mbapSpd3No" class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs font-mono"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Tanggal SPD TW III</label><input type="text" id="mbapSpd3Tgl" class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Nomor SPD TW IV</label><input type="text" id="mbapSpd4No" class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs font-mono"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Tanggal SPD TW IV</label><input type="text" id="mbapSpd4Tgl" class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs"></div>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('modalMasterBap')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded text-xs">Batal</button>
+                    <button type="submit" id="btnSimpanMasterBap" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded shadow-sm text-xs flex items-center gap-1.5"><i class="fa-solid fa-floppy-disk"></i> Simpan Master BAP</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- MODAL PREVIEW BAP: PDF A4 hasil generate Spreadsheet template (ditampilkan di <iframe>) -->
     <div id="modalPreviewBap" class="fixed inset-0 bg-sipd-navy/60 backdrop-blur-sm z-[250] hidden flex items-start justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-lg shadow-xl max-w-5xl w-full my-4 relative border border-slate-200">
@@ -1747,7 +1793,7 @@
 
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap gap-2">
-                        <button id="btnDownloadPdfBap" type="button" onclick="BAP.unduhPdf()" disabled class="px-4 py-2 bg-sipd-navy text-white font-bold rounded hover:bg-slate-800 shadow-sm transition-colors text-xs flex items-center gap-2 disabled:opacity-50"><i class="fa-solid fa-file-arrow-down"></i> Download PDF</button>
+                        <button id="btnDownloadPdfBap" type="button" onclick="BAP.unduhPdf()" disabled class="px-4 py-2 bg-sipd-navy text-white font-bold rounded hover:bg-slate-800 shadow-sm transition-colors text-xs flex items-center gap-2 disabled:opacity-50"><i class="fa-solid fa-up-right-from-square"></i> Buka Tab Cetak / PDF</button>
                         <button id="btnCetakPdfBap" type="button" onclick="BAP.cetakLangsung()" disabled class="px-4 py-2 bg-emerald-600 text-white font-bold rounded hover:bg-emerald-700 shadow-sm transition-colors text-xs flex items-center gap-2 disabled:opacity-50"><i class="fa-solid fa-print"></i> Cetak Langsung</button>
                         <button id="btnEditDariPreview" type="button" onclick="BAP.editDariPreview()" class="hidden px-4 py-2 bg-blue-600 text-white font-bold rounded hover:bg-blue-700 shadow-sm transition-colors text-xs flex items-center gap-2"><i class="fa-solid fa-pen-to-square"></i> Edit Data BAP</button>
                     </div>
@@ -2253,12 +2299,12 @@
         <button type="button" onclick="sembunyiToast()" class="text-white/60 hover:text-white text-xs ml-1 shrink-0"><i class="fa-solid fa-xmark"></i></button>
     </div>
 
-    <script src="config.js?v=85"></script>
-    <script src="app.js?v=85"></script>
-    <script src="spj.js?v=85"></script>
-    <script src="bap.js?v=85"></script>
-    <script src="pindahbuku.js?v=85"></script>
-    <script src="panduan.js?v=85"></script>
+    <script src="config.js?v=90"></script>
+    <script src="app.js?v=90"></script>
+    <script src="spj.js?v=90"></script>
+    <script src="bap.js?v=90"></script>
+    <script src="pindahbuku.js?v=90"></script>
+    <script src="panduan.js?v=90"></script>
     
     <script>
         const catatanRevisiArea = document.getElementById('catatanRevisiInput');

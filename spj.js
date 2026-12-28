@@ -175,11 +175,38 @@ function autoFillDariBap() {
     satuOpsi('inputSubkegiatan', dataBap.subKegiatan || '-');
 }
 
-function kirimPengajuanSpjBaru(e) {
+function npdPunyaBulanTahun(npd) {
+    const parts = String(npd || '').split('/').map(x => x.trim()).filter(Boolean);
+    if (parts.length < 2) return false;
+    const th = parts[parts.length - 1], bl = parts[parts.length - 2];
+    return /^\d{4}$/.test(th) && /^\d{1,2}$/.test(bl) && Number(bl) >= 1 && Number(bl) <= 12;
+}
+
+async function kirimPengajuanSpjBaru(e) {
     e.preventDefault();
     const cekEm = validasiDaftarEmail(document.getElementById('inputEmail').value, 5);
     if (!cekEm.ok) { showToast(cekEm.pesan, 'error'); return; }
     document.getElementById('inputEmail').value = cekEm.teks;
+
+    const jenisSubmit = document.getElementById('inputJenisSurat').value;
+    const npdVal = (document.getElementById('inputNpd').value || '').trim();
+    if (jenisSubmit === 'GU' && !npdPunyaBulanTahun(npdVal)) {
+        const taAktif = String((typeof CONFIG !== 'undefined' && CONFIG.TAHUN_ANGGARAN) || '2027');
+        const okFormat = await tanyaKonfirmasi({
+            judul: 'Cek Format Nomor NPD',
+            pesan: `Nomor NPD "${npdVal}" belum memuat format /bulan/tahun di bagian belakang (contoh: 001/P2/4/${taAktif}).`,
+            catatan: 'Sistem membaca bulan pada Nomor NPD untuk mengelompokkan realisasi Triwulan I–IV. Bila tanpa bulan, triwulan akan dihitung dari tanggal pengajuan. Tetap lanjutkan?',
+            labelYa: 'Ya, Tetap Simpan',
+            labelBatal: 'Perbaiki NPD',
+            tipe: 'warning'
+        });
+        if (!okFormat) {
+            const elNpd = document.getElementById('inputNpd');
+            if (elNpd) elNpd.focus();
+            return;
+        }
+    }
+
     const btn = document.getElementById('btnSubmitNew'); btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Menyimpan...'; btn.disabled = true;
     
     const rawDate = document.getElementById('inputTanggal').value; 

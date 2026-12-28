@@ -485,6 +485,7 @@ function terapkanDataServer_(data, modeRingan, opts) {
         referensiData = data.referensi || {};
         if (data.pbConfig !== undefined && data.pbConfig !== null) window.DATABASE_PB_CONFIG = data.pbConfig;
         if (Array.isArray(data.pbPenerima)) window.DATABASE_PB_PENERIMA = data.pbPenerima;
+        if (data.masterBap !== undefined && data.masterBap !== null) window.DATABASE_MASTER_BAP = data.masterBap;
     }
     window.DATABASE_KONTRAK = data.kontrakLS || [];
     window.DATABASE_REKAP_LS = data.rekapPencairanLs || [];
@@ -1869,9 +1870,58 @@ function tampilPeringatan(judul, pesan, tipe = 'warning') {
 
 function keluarSistem() {
     const t = sessionStorage.getItem('sesi_token');
-    if (t) { try { fetch(CONFIG.APPS_SCRIPT_URL, { method: 'POST', keepalive: true, body: JSON.stringify({ action: 'logout', token: t }) }).catch(() => {}); } catch (e) {} }
+    if (t && CONFIG.SUPABASE_URL) {
+        try {
+            fetch(String(CONFIG.SUPABASE_URL).replace(/\/+$/, '') + '/rest/v1/rpc/erp_api', {
+                method: 'POST',
+                keepalive: true,
+                headers: typeof supabaseHeaders_ === 'function' ? supabaseHeaders_() : { 'Content-Type': 'application/json', 'apikey': CONFIG.SUPABASE_KEY },
+                body: JSON.stringify({ p_payload: { action: 'logout', token: t, tahunAnggaran: Number(CONFIG.TAHUN_ANGGARAN) || 2027 } })
+            }).catch(() => {});
+        } catch (e) {}
+    }
     sessionStorage.clear(); sesiAktif = { role: "", username: "", namaLengkap: "", nip: "", unitKerja: "", email: "", wa: "" };
     window.location.reload();
+}
+
+// Download Backup Lengkap Multi-Sheet Excel (.xlsx) dari Supabase (khusus SUPER_ADMIN)
+async function unduhBackupLengkapExcel() {
+    if (sesiAktif.role !== 'SUPER_ADMIN') { showToast('Hanya SUPER_ADMIN yang dapat mengunduh backup lengkap.', 'warning'); return; }
+    if (typeof XLSX === 'undefined') { showToast('Library Excel belum termuat, coba beberapa detik lagi.', 'warning'); return; }
+    setBusyOverlay(true, 'Menyiapkan Backup Excel...', 'Mengambil seluruh data TA ' + String(CONFIG.TAHUN_ANGGARAN || 2027) + ' dari Supabase...');
+    try {
+        const res = await apiPost({ action: 'export_backup_all' });
+        if (res.status !== 'success' || !res.data) { showToast('Gagal mengambil backup: ' + (res.message || ''), 'error'); return; }
+        const d = res.data;
+        const ta = String(res.tahunAnggaran || CONFIG.TAHUN_ANGGARAN || 2027);
+        const wb = XLSX.utils.book_new();
+        const addSheet = (nama, arr, cols) => {
+            const rows = (arr || []).map(item => cols.map(c => item[c] === null || item[c] === undefined ? '' : item[c]));
+            const ws = XLSX.utils.aoa_to_sheet([cols, ...rows]);
+            XLSX.utils.book_append_sheet(wb, ws, nama.slice(0, 31));
+        };
+        addSheet('Data_SPJ', d.spj, ['id','createdAt','npd','jenisSurat','pptk','emailPptk','wa','unitKerja','program','kegiatan','subKegiatan','uraian','nominal','status','noPb','tglPb','namaCv','tahap','kodeBap','noAntreanLs','statusArsip','noOrdner','linkKeuangan','linkSpj','linkRevisi']);
+        addSheet('DB_KONTRAK_LS', d.kontrakLS, ['kodeSpj','noBap','tglBap','noKontrak','tglKontrak','tahapBayar','pptk','pelaksana','program','kegiatan','subKegiatan','uraian','nilaiKontrak','addNilai','nilaiKontrakAktif','persenBayar','nilaiBayar','potRetensi','pembayaranBapIni','dak','dau','dpp','ppn','jenisPph','nilaiPph','nilaiBersih','kodeBerkas']);
+        addSheet('DB_PENCAIRAN_LS', d.rekapPencairanLs, ['noKontrak','kodeBerkas','spmUm','ppnUm','pphUm','spmTermin','ppnTermin','pphTermin','catatan','diubah','oleh']);
+        addSheet('DB_PB_HEADER', d.pbHeader, ['idPb','noPbUrut','noPbLengkap','tglPb','sumber','idSpj','noNpd','noSpm','subKegiatan','uraian','totalBruto','totalPajak','totalPotBank','totalNetto','statusPb','tglCair','linkBuktiPb']);
+        addSheet('DB_PB_DETAIL', d.pbDetail, ['idDetail','idPb','noUrut','keterangan','namaPenerima','noRek','bank','npwpNik','bruto','jenisPajak','dpp','potPajak','potBank','netto']);
+        addSheet('DB_BKU', d.bkuList, ['noUrut','tgl','jenis','uraian','noBukti','noNpd','noSpm','penerimaan','penarikanTunai','penarikanNonTunai','jumlahPenarikan','keterangan']);
+        addSheet('DB_KWT_GU', d.kwtList, ['noKwtUrut','noKwtLengkap','tglPb','noPbLengkap','subKegiatan','uraian','nominal','penerima']);
+        addSheet('DB_PAJAK_GU', d.pajakGuList, ['tglPb','noPbLengkap','noSpm','noSp2d','uraianBelanja','bulan','jenisSpm','jenisPajak','dpp','jumlahPajak','namaRekanan','npwpNik','ntpn','idBilling','statusLapor']);
+        addSheet('DB_PENYEDIA', d.penyediaCV, ['pelaksana','direktur','jabatan','npwp','alamat','bank','noRek','aktaNo','aktaTgl']);
+        addSheet('DB_AKUN', d.akun, ['namaLengkap','username','role','nip','status','unitKerja','email','wa']);
+        const refRows = [];
+        Object.keys(d.referensi || {}).forEach(p => Object.keys(d.referensi[p] || {}).forEach(k => (d.referensi[p][k] || []).forEach(s => refRows.push({ program: p, kegiatan: k, subKegiatan: s }))));
+        addSheet('DB_REFERENSI', refRows, ['program','kegiatan','subKegiatan']);
+        const tglStamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+        const fname = `BACKUP_ERP_DISPERKIMTAN_TA${ta}_${tglStamp}.xlsx`;
+        XLSX.writeFile(wb, fname);
+        showToast('Backup lengkap berhasil diunduh: ' + fname, 'success', 4500);
+    } catch (err) {
+        if (String(err.message) !== 'Sesi berakhir') showToast('Gagal membuat backup: ' + err.message, 'error');
+    } finally {
+        setBusyOverlay(false);
+    }
 }
 
 // ================== AKUN SAYA (PROFIL MANDIRI & GANTI PASSWORD) ==================
