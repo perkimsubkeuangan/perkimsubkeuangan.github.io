@@ -715,6 +715,20 @@ function hitungAnggaran() {
         if (real.tanpaPeriode) cat += ` <span class="text-amber-600">${real.tanpaPeriode} pengajuan tidak terhitung karena bulan tidak dapat dibaca.</span>`;
         if (real.luarTahun) cat += ` <span class="text-slate-500">${real.luarTahun} pengajuan di luar TA ${CONFIG.TAHUN_ANGGARAN} tidak dihitung.</span>`;
         const elCat = document.getElementById('infoPaguCatatan'); if (elCat) elCat.innerHTML = cat;
+
+        const elWarn = document.getElementById('bannerPeringatanPagu');
+        if (elWarn) {
+            const parts = [];
+            if (real.luarTahun) parts.push(`<b>${real.luarTahun} pengajuan</b> memiliki tanggal/tahun di luar <b>TA ${CONFIG.TAHUN_ANGGARAN}</b> sehingga belum mengurangi Pagu ${CONFIG.TAHUN_ANGGARAN} (edit Tanggal Pengajuan ke tahun ${CONFIG.TAHUN_ANGGARAN} agar masuk realisasi).`);
+            if (real.tanpaPeriode) parts.push(`<b>${real.tanpaPeriode} pengajuan</b> bulannya tidak terbaca.`);
+            if (parts.length) {
+                elWarn.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-600 mt-0.5 shrink-0"></i><span>${parts.join(' ')}</span>`;
+                elWarn.classList.remove('hidden');
+            } else {
+                elWarn.classList.add('hidden');
+                elWarn.innerHTML = '';
+            }
+        }
     }
 
     renderGrafikDashboard();
@@ -2746,7 +2760,7 @@ const ARSIP_SPJ = (function () {
             const btnKeu = tombolFileSlotHtml(x.linkKeuangan, isLs ? 'Kwitansi' : 'Dok. Keuangan', 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200');
             const btnSpj = tombolFileSlotHtml(x.linkSpj, isLs ? 'Berkas LS' : 'Dok. SPJ', 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200');
             const btnPb = (!isLs && x.buktiPb && String(x.buktiPb).startsWith('http'))
-                ? `<a href="${escapeHtml(amanUrl(x.buktiPb))}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-[10px] font-bold whitespace-nowrap"><i class="fa-solid fa-receipt text-[9px]"></i>Bukti PB</a>` : '';
+                ? `<button type="button" onclick="unduhBuktiPbAman({ idSpj: '${escapeHtml(String(x.id))}' }, this)" class="inline-flex items-center gap-1 px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-[10px] font-bold whitespace-nowrap cursor-pointer"><i class="fa-solid fa-receipt text-[9px]"></i>Bukti PB</button>` : '';
             const kodeBap = cariKodeBapUntukSpj(x);
             const btnBap = kodeBap
                 ? `<button type="button" onclick="BAP.preview('${escapeHtml(kodeBap)}')" class="inline-flex items-center gap-1 px-2 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded text-[10px] font-bold whitespace-nowrap"><i class="fa-solid fa-file-pdf text-[9px]"></i>PDF BAP</button>` : '';
@@ -2865,3 +2879,67 @@ const ARSIP_SPJ = (function () {
 
     return { render, setFilter, resetFilter, bukaModal, simpan, exportExcel };
 })();
+
+// ================== PROXY UNDUH BUKTI PB AMAN (DRIVE TETAP PRIVAT KHUSUS STAF KEUANGAN) ==================
+const _cacheBuktiPbBlob = {};
+window._hapusCacheBuktiPb = function (idPb, idSpj) {
+    [idPb ? ('PB:' + idPb) : '', idSpj ? ('SPJ:' + idSpj) : ''].filter(Boolean).forEach(k => {
+        if (_cacheBuktiPbBlob[k]) {
+            try { URL.revokeObjectURL(_cacheBuktiPbBlob[k].url); } catch (e) {}
+            delete _cacheBuktiPbBlob[k];
+        }
+    });
+};
+
+async function unduhBuktiPbAman(opts, btnEl) {
+    opts = opts || {};
+    const idSpj = String(opts.idSpj || '').trim();
+    const idPb = String(opts.idPb || '').trim();
+    if (!idSpj && !idPb) return;
+
+    const bukaItem = (item) => {
+        const w = window.open(item.url, '_blank');
+        if (!w) {
+            const a = document.createElement('a');
+            a.href = item.url;
+            a.download = item.fileName || 'Bukti_PB.pdf';
+            document.body.appendChild(a); a.click(); a.remove();
+        }
+    };
+
+    const kunci = idSpj ? ('SPJ:' + idSpj) : ('PB:' + idPb);
+    if (_cacheBuktiPbBlob[kunci]) {
+        bukaItem(_cacheBuktiPbBlob[kunci]);
+        return;
+    }
+
+    const asliHtml = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Memuat...';
+    }
+    try {
+        const res = await apiPost({ action: 'download_bukti_pb', idSpj, idPb }, { label: 'Mengambil Bukti PB Sah...' });
+        if (!res || res.status !== 'success' || !res.base64) {
+            showToast('Gagal membuka Bukti PB: ' + ((res && res.message) || 'Data file kosong.'), 'error');
+            return;
+        }
+        const bin = atob(res.base64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const blob = new Blob([bytes], { type: res.mimeType || 'application/pdf' });
+        const item = { url: URL.createObjectURL(blob), fileName: res.fileName || 'Bukti_PB.pdf' };
+        _cacheBuktiPbBlob[kunci] = item;
+        bukaItem(item);
+    } catch (err) {
+        if (String(err.message) !== 'Sesi berakhir') {
+            showToast('Gagal mengunduh Bukti PB: ' + err.message, 'error');
+        }
+    } finally {
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerHTML = asliHtml;
+        }
+    }
+}
+

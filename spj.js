@@ -893,7 +893,7 @@ function bukaModalVerifikasi(id) {
     if (item.status === 'SUDAH DIPINDAHBUKUKAN' && item.buktiPb) {
         document.getElementById('detailBuktiPbTeks').innerText = `No PB: ${item.noPb} (${formatTanggalIndo(String(item.tglPb))})`;
         let buktiLink = String(item.buktiPb || '');
-        if(buktiLink.startsWith('http')) { document.getElementById('detailBuktiPbLink').innerHTML = `<a href="${escapeHtml(amanUrl(buktiLink))}" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline font-bold text-xs"><i class="fa-solid fa-file-invoice"></i> Buka Bukti PB</a>`; } 
+        if(buktiLink.startsWith('http')) { document.getElementById('detailBuktiPbLink').innerHTML = `<button type="button" onclick="unduhBuktiPbAman({ idSpj: '${escapeHtml(String(item.id))}' }, this)" class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded font-bold text-xs shadow-sm transition-colors cursor-pointer"><i class="fa-solid fa-file-arrow-down"></i> Lihat / Unduh Bukti PB</button>`; } 
         else { document.getElementById('detailBuktiPbLink').innerHTML = `<span class="text-slate-700 font-bold">Kata Kunci Arsip: ${escapeHtml(buktiLink)}</span>`; }
         buktiPbBox.classList.remove('hidden');
     } else { buktiPbBox.classList.add('hidden'); }

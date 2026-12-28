@@ -321,7 +321,7 @@ const PB = (function () {
                 : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold text-[9px]"><i class="fa-solid fa-hourglass-half me-1"></i>MENUNGGU BUKTI BANK</span>`;
 
             const buktiBtn = (isDone && h.linkBuktiPb)
-                ? `<a href="${e(amanUrl(h.linkBuktiPb))}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[10px] font-bold inline-flex items-center gap-1" title="Buka Scan PB Sah di Drive"><i class="fa-solid fa-file-shield"></i>Bukti Sah</a>`
+                ? `<button type="button" onclick="unduhBuktiPbAman({ idPb: '${e(h.idPb)}', idSpj: '${e(h.idSpj || '')}' }, this)" class="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer" title="Lihat / Unduh Scan PB Sah"><i class="fa-solid fa-file-shield"></i>Bukti Sah</button>`
                 : '';
 
             let aksi = `<div class="flex flex-wrap justify-center gap-1">
@@ -835,6 +835,8 @@ const PB = (function () {
                 showToast('Gagal menyelesaikan PB: ' + res.message, 'error');
                 return;
             }
+            const hdrLama = listHeader().find(x => x.idPb === idPb);
+            if (typeof window._hapusCacheBuktiPb === 'function') window._hapusCacheBuktiPb(idPb, (hdrLama && hdrLama.idSpj) || '');
             closeModal('modalUploadBuktiPb');
             if (typeof setBusyOverlay === 'function') setBusyOverlay(true, 'Memperbarui tampilan...', 'Menarik data transaksi terbaru...');
             await tarikDataDariServer(true, { includePb: true });

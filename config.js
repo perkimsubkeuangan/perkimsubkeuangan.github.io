@@ -94,6 +94,7 @@ const _LABEL_AKSI_API = {
     pb_simpan: 'Menyimpan draft Surat PB...',
     pb_hapus: 'Menghapus draft Surat PB...',
     pb_upload_final: 'Mengunggah bukti PB sah ke Drive...',
+    download_bukti_pb: 'Mengunduh Bukti PB Sah...',
     pb_config_simpan: 'Menyimpan pengaturan PB...',
     pb_penerima_simpan: 'Menyimpan penerima PB...',
     pb_penerima_hapus: 'Menghapus penerima PB...',
@@ -111,10 +112,11 @@ const _AKSI_DRIVE_BRIDGE = [
     'hapus_berkas',
     'sync_drive_berkas',
     'pb_upload_final',
+    'download_bukti_pb',
     'resend_email',
     'lupa_password_minta'
 ];
-const _AKSI_TIMEOUT_PANJANG = ['upload_berkas', 'pb_upload_final', 'sync_drive_berkas'];
+const _AKSI_TIMEOUT_PANJANG = ['upload_berkas', 'pb_upload_final', 'download_bukti_pb', 'sync_drive_berkas'];
 let _apiPendingCount = 0;
 
 function supabaseHeaders_() {
