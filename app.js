@@ -424,6 +424,7 @@ function masukSistem() {
     setVis('li-menu-bap', !isStafKeu);
     setVis('li-menu-pb', bisaLihatPb());
     setVis('li-menu-rekap-ls', bisaLihatRekapLs());
+    setVis('li-menu-dok-spm', bisaLihatDokSpm());
     setVis('li-menu-arsip', bisaLihatArsip());
     setVis('sec-penatausahaan', bisaBuatSpj());
 
@@ -463,13 +464,14 @@ function masukSistem() {
     BAP.init();   // form (modal) & riwayat BAP (tab sidebar "Modul BAP LS")
     let savedMenu = '';
     try { savedMenu = sessionStorage.getItem('sesi_menu_aktif') || ''; } catch (e) {}
-    const menuDiizinkan = ['ALL', 'GU', 'LS', 'BAP', 'PB', 'REKAP_LS', 'ARSIP'].includes(savedMenu)
+    const menuDiizinkan = ['ALL', 'GU', 'LS', 'BAP', 'PB', 'REKAP_LS', 'DOK_SPM', 'ARSIP'].includes(savedMenu)
         && !(savedMenu === 'PB' && !bisaLihatPb())
         && !(savedMenu === 'REKAP_LS' && !bisaLihatRekapLs())
+        && !(savedMenu === 'DOK_SPM' && !bisaLihatDokSpm())
         && !(savedMenu === 'ARSIP' && !bisaLihatArsip());
     const tampilanAwal = isStafPpk
-        ? (savedMenu === 'REKAP_LS' ? 'REKAP_LS' : 'BAP')
-        : (isStafKeu ? (savedMenu === 'REKAP_LS' ? 'REKAP_LS' : 'ARSIP') : (menuDiizinkan ? savedMenu : (filterJenis || 'ALL')));
+        ? (['REKAP_LS', 'DOK_SPM'].includes(savedMenu) ? savedMenu : 'BAP')
+        : (isStafKeu ? (['REKAP_LS', 'DOK_SPM'].includes(savedMenu) ? savedMenu : 'ARSIP') : (menuDiizinkan ? savedMenu : (filterJenis || 'ALL')));
     setJenisTampilan(tampilanAwal);
     if (typeof NOTIF !== 'undefined') { NOTIF.perbarui(true); NOTIF.mulaiAutoCek(); }
 }
@@ -825,13 +827,14 @@ function bisaLihatPb() { return ['BENDAHARA', 'SUPER_ADMIN', 'VERIFIKATOR', 'PIM
 function bisaKelolaPb() { return sesiAktif.role === 'BENDAHARA' || sesiAktif.role === 'SUPER_ADMIN'; }
 function bisaKelolaArsip() { return sesiAktif.role === 'STAFF_KEUANGAN' || sesiAktif.role === 'SUPER_ADMIN'; }
 function bisaLihatArsip() { return ['STAFF_KEUANGAN', 'VERIFIKATOR', 'BENDAHARA', 'PIMPINAN', 'SUPER_ADMIN'].includes(sesiAktif.role); }
+function bisaLihatDokSpm() { return ['STAFF_PPK', 'VERIFIKATOR', 'BENDAHARA', 'STAFF_KEUANGAN', 'PIMPINAN', 'SUPER_ADMIN'].includes(sesiAktif.role); }
 function bisaEditItem(item) {
     if (sesiAktif.role === 'SUPER_ADMIN') return true;
     return sesiAktif.role === 'PPTK' && String(item.pptk).trim() === String(sesiAktif.namaLengkap).trim() && (item.status === 'BELUM_DIPROSES' || item.status === 'REVISI' || item.status === 'SUDAH_REVISI');
 }
 function setJenisTampilan(jenis) {
-    if (sesiAktif.role === 'STAFF_PPK' && jenis !== 'BAP' && jenis !== 'REKAP_LS') jenis = 'BAP';
-    if (sesiAktif.role === 'STAFF_KEUANGAN' && jenis !== 'ARSIP' && jenis !== 'REKAP_LS') jenis = 'ARSIP';
+    if (sesiAktif.role === 'STAFF_PPK' && !['BAP', 'REKAP_LS', 'DOK_SPM'].includes(jenis)) jenis = 'BAP';
+    if (sesiAktif.role === 'STAFF_KEUANGAN' && !['ARSIP', 'REKAP_LS', 'DOK_SPM'].includes(jenis)) jenis = 'ARSIP';
     if (jenis === 'REKAP_LS' && !bisaLihatRekapLs()) {
         showToast('Menu Rekap Pencairan LS tidak tersedia untuk peran Anda.', 'warning');
         return;
@@ -844,13 +847,18 @@ function setJenisTampilan(jenis) {
         showToast('Menu Modul Pindahbuku & BKU tidak tersedia untuk peran Anda.', 'warning');
         return;
     }
+    if (jenis === 'DOK_SPM' && !bisaLihatDokSpm()) {
+        showToast('Menu Kelengkapan SPP/SPM tidak tersedia untuk peran Anda.', 'warning');
+        return;
+    }
     tutupMobileSidebar();
     try { sessionStorage.setItem('sesi_menu_aktif', jenis); } catch (e) {}
     const modeBap = (jenis === 'BAP');
     const modeRekapLs = (jenis === 'REKAP_LS');
+    const modeDokSpm = (jenis === 'DOK_SPM');
     const modeArsip = (jenis === 'ARSIP');
     const modePb = (jenis === 'PB');
-    if (!modeBap && !modeRekapLs && !modeArsip && !modePb) {
+    if (!modeBap && !modeRekapLs && !modeDokSpm && !modeArsip && !modePb) {
         filterJenis = jenis;
         filterStatus = 'ALL';
         const selSt = document.getElementById('selectStatusSpj'); if (selSt) selSt.value = 'ALL';
@@ -864,7 +872,8 @@ function setJenisTampilan(jenis) {
         BAP:      { aktif: ['bg-blue-50', 'text-blue-700', 'border-blue-100'],         ikon: 'text-blue-600',    dot: 'bg-blue-600' },
         REKAP_LS: { aktif: ['bg-teal-50', 'text-teal-700', 'border-teal-200'],         ikon: 'text-teal-600',    dot: 'bg-teal-600' },
         ARSIP:    { aktif: ['bg-sky-50', 'text-sky-700', 'border-sky-200'],            ikon: 'text-sky-600',     dot: 'bg-sky-600' },
-        PB:       { aktif: ['bg-cyan-50', 'text-cyan-800', 'border-cyan-200'],          ikon: 'text-cyan-700',    dot: 'bg-cyan-700' }
+        PB:       { aktif: ['bg-cyan-50', 'text-cyan-800', 'border-cyan-200'],          ikon: 'text-cyan-700',    dot: 'bg-cyan-700' },
+        DOK_SPM:  { aktif: ['bg-amber-50', 'text-amber-800', 'border-amber-200'],       ikon: 'text-amber-600',   dot: 'bg-amber-600' }
     };
     const semuaKelasAktif = [
         'bg-emerald-50', 'text-emerald-700', 'border-emerald-100', 'text-sipd-emerald',
@@ -874,9 +883,10 @@ function setJenisTampilan(jenis) {
         'bg-teal-50', 'text-teal-700', 'border-teal-200',
         'bg-sky-50', 'text-sky-700', 'border-sky-200',
         'bg-cyan-50', 'text-cyan-800', 'border-cyan-200',
+        'bg-amber-50', 'text-amber-800', 'border-amber-200',
         'active-menu', 'font-bold', 'justify-between'
     ];
-    const semuaKelasIkon = ['text-emerald-500', 'text-indigo-600', 'text-purple-600', 'text-blue-600', 'text-teal-600', 'text-sky-600', 'text-cyan-700'];
+    const semuaKelasIkon = ['text-emerald-500', 'text-indigo-600', 'text-purple-600', 'text-blue-600', 'text-teal-600', 'text-sky-600', 'text-cyan-700', 'text-amber-600'];
 
     document.querySelectorAll('.menu-item').forEach(el => {
         el.classList.remove(...semuaKelasAktif);
@@ -909,6 +919,8 @@ function setJenisTampilan(jenis) {
     if (vArsip) vArsip.classList.toggle('hidden', !modeArsip);
     const vPb = document.getElementById('viewPb');
     if (vPb) vPb.classList.toggle('hidden', !modePb);
+    const vDokSpm = document.getElementById('viewDokSpm');
+    if (vDokSpm) vDokSpm.classList.toggle('hidden', !modeDokSpm);
 
     if (modeRekapLs) {
         const vSpj = document.getElementById('viewSpj'); if (vSpj) vSpj.classList.add('hidden');
@@ -937,6 +949,16 @@ function setJenisTampilan(jenis) {
         if (title) title.innerText = 'Modul Pindahbuku & BKU';
         if (sub) sub.innerText = 'Surat Pemindahbukuan Dana, Lembar Verifikasi, BKU, Rekap Kwitansi & Pajak GU';
         if (typeof PB !== 'undefined') PB.bukaHalaman();
+        return;
+    }
+
+    if (modeDokSpm) {
+        const vSpj = document.getElementById('viewSpj'); if (vSpj) vSpj.classList.add('hidden');
+        const vBap = document.getElementById('viewBap'); if (vBap) vBap.classList.add('hidden');
+        const hAksi = document.getElementById('headerAksiSpj'); if (hAksi) hAksi.classList.add('hidden');
+        if (title) title.innerText = 'Kelengkapan SPP / SPM Luar SIPD';
+        if (sub) sub.innerText = 'Cetak A4 instan SPTJM SPP, SKPPD, Checklist Berkas (18 Varian) & Rekapitulasi SPM';
+        if (typeof DOK_SPM !== 'undefined') DOK_SPM.bukaHalaman();
         return;
     }
 
@@ -2054,6 +2076,8 @@ async function unduhBackupLengkapExcel() {
         addSheet('DB_BKU', d.bkuList, ['noUrut','tgl','jenis','uraian','noBukti','noNpd','noSpm','penerimaan','penarikanTunai','penarikanNonTunai','jumlahPenarikan','keterangan']);
         addSheet('DB_KWT_GU', d.kwtList, ['noKwtUrut','noKwtLengkap','tglPb','noPbLengkap','subKegiatan','uraian','nominal','penerima']);
         addSheet('DB_PAJAK_GU', d.pajakGuList, ['tglPb','noPbLengkap','noSpm','noSp2d','uraianBelanja','bulan','jenisSpm','jenisPajak','dpp','jumlahPajak','namaRekanan','npwpNik','ntpn','idBilling','statusLapor']);
+        addSheet('DB_DOK_SPM', d.dokSpmList, ['idDok','jenis','varianChecklist','noSpm','tglSpm','noSpp','tglSpp','noSptjmSpp','noSkppd','penerima','uraian','nilaiKotor','nilaiPotongan','nilaiBersih','catatan']);
+        addSheet('DB_REKAP_SPM', d.rekapSpmList, ['idRekap','jenis','noRekapLengkap','tglRekap','totalKotor','totalPotongan','totalBersih','catatan']);
         addSheet('DB_PENYEDIA', d.penyediaCV, ['pelaksana','direktur','jabatan','npwp','alamat','bank','noRek','aktaNo','aktaTgl']);
         addSheet('DB_AKUN', d.akun, ['namaLengkap','username','role','nip','status','unitKerja','email','wa']);
         const refRows = [];

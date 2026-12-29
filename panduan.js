@@ -198,6 +198,12 @@ const PANDUAN = (() => {
                     ]
                 },
                 {
+                    judul: 'Kelengkapan SPP/SPM Luar SIPD (Staf PPK & Verifikator/Bendahara Gaji)',
+                    langkah: [
+                        { id: 'ra_dspm1', judul: 'Input Sekali No. & Tgl SPM -> Cetak 4 Dokumen A4', detail: 'Buka menu "Kelengkapan SPP/SPM". Staf PPK mengelola semua jenis (UP, GU, LS, GD); Verifikator (yang merangkap Bendahara Gaji) dapat mengelola khusus jenis GD (Gaji/TPP/THR) serta melihat/mencetak semua jenis lainnya. Cukup input No. & Tgl SPM maka No. SPP, No. SPTJM SPP, dan No. SKPPD terisi otomatis dan siap cetak Paket 3-in-1 (SPTJM + SKPPD + Checklist 18 Varian) serta Rekapitulasi SPM.' }
+                    ]
+                },
+                {
                     judul: 'Arsip SPJ Clear (Staf Keuangan)',
                     langkah: [
                         { id: 'ra2', judul: 'Unduh Berkas Final & Catat Nomor Ordner', detail: 'Buka menu "Arsip SPJ Clear". Seluruh SPJ Clear (GU & LS Bendahara Selesai PB serta LS Pihak Ketiga Cair SP2D) berkumpul di satu tabel lengkap dengan tombol Dokumen Keuangan / Kwitansi, Dokumen SPJ GU / Berkas LS, Bukti PB (proxy aman), dan PDF BAP. Klik tombol Arsipkan untuk mencatat Nomor Ordner fisik.' }
@@ -307,6 +313,7 @@ const PANDUAN = (() => {
         { modul: 'Master PPK / DPA / SPD (BAP)', PPTK: '-', STAFF_PPK: 'Edit', VERIFIKATOR: '-', BENDAHARA: '-', STAFF_KEUANGAN: '-', PIMPINAN: '-', SUPER_ADMIN: 'Edit' },
         { modul: 'Modul Pindahbuku, BKU, Kwt & Pajak', PPTK: '-', STAFF_PPK: '-', VERIFIKATOR: 'Lihat', BENDAHARA: 'Penuh', STAFF_KEUANGAN: '-', PIMPINAN: 'Lihat', SUPER_ADMIN: 'Penuh' },
         { modul: 'Rekap Pencairan LS (SPM & SP2D)', PPTK: '-', STAFF_PPK: 'SPM & SP2D', VERIFIKATOR: 'Lihat/Ekspor', BENDAHARA: 'Penuh', STAFF_KEUANGAN: 'Input SP2D', PIMPINAN: '-', SUPER_ADMIN: 'Penuh' },
+        { modul: 'Kelengkapan SPP/SPM Luar SIPD (A4)', PPTK: '-', STAFF_PPK: 'Penuh (Semua)', VERIFIKATOR: 'Kelola GD / Lihat Lainnya', BENDAHARA: 'Lihat/Cetak', STAFF_KEUANGAN: 'Lihat/Cetak', PIMPINAN: 'Lihat/Cetak', SUPER_ADMIN: 'Penuh (Semua)' },
         { modul: 'Arsip SPJ Clear & Catat Ordner', PPTK: '-', STAFF_PPK: '-', VERIFIKATOR: 'Lihat', BENDAHARA: 'Lihat', STAFF_KEUANGAN: 'Penuh', PIMPINAN: 'Lihat', SUPER_ADMIN: 'Penuh' },
         { modul: 'Pengaturan Master, Buka Kunci & Backup', PPTK: '-', STAFF_PPK: '-', VERIFIKATOR: '-', BENDAHARA: '-', STAFF_KEUANGAN: '-', PIMPINAN: '-', SUPER_ADMIN: 'Penuh' }
     ];

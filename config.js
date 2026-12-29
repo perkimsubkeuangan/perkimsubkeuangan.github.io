@@ -103,7 +103,12 @@ const _LABEL_AKSI_API = {
     kwt_simpan: 'Menyimpan kwitansi GU...',
     kwt_hapus: 'Menghapus kwitansi GU...',
     pajak_gu_simpan: 'Menyimpan rekap pajak GU...',
-    pajak_gu_hapus: 'Menghapus data pajak GU...'
+    pajak_gu_hapus: 'Menghapus data pajak GU...',
+    load_dok_spm: 'Memuat Kelengkapan SPP/SPM...',
+    dok_spm_simpan: 'Menyimpan Kelengkapan SPP/SPM...',
+    dok_spm_hapus: 'Menghapus Kelengkapan SPP/SPM...',
+    rekap_spm_simpan: 'Menyimpan Rekapitulasi SPM...',
+    rekap_spm_hapus: 'Menghapus Rekapitulasi SPM...'
 };
 
 // Hanya aksi yang menyentuh Google Drive atau pengiriman Email/OTP yang lewat Apps Script Drive Bridge

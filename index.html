@@ -165,6 +165,7 @@
                     <li id="li-menu-bap"><a href="#" onclick="setJenisTampilan('BAP'); return false;" id="menu-bap" class="menu-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 hover:text-sipd-emerald rounded text-sm font-medium transition-colors border border-transparent"><i class="fa-solid fa-print w-5 text-center text-slate-400 menu-icon"></i> Modul BAP LS</a></li>
                     <li id="li-menu-pb" class="hidden"><a href="#" onclick="setJenisTampilan('PB'); return false;" id="menu-pb" class="menu-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 hover:text-cyan-700 rounded text-sm font-medium transition-colors border border-transparent"><i class="fa-solid fa-money-bill-transfer w-5 text-center text-slate-400 menu-icon"></i> Pindahbuku &amp; BKU</a></li>
                     <li id="li-menu-rekap-ls" class="hidden"><a href="#" onclick="setJenisTampilan('REKAP_LS'); return false;" id="menu-rekap_ls" class="menu-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 hover:text-teal-700 rounded text-sm font-medium transition-colors border border-transparent"><i class="fa-solid fa-table-list w-5 text-center text-slate-400 menu-icon"></i> Rekap Pencairan LS</a></li>
+                    <li id="li-menu-dok-spm" class="hidden"><a href="#" onclick="setJenisTampilan('DOK_SPM'); return false;" id="menu-dok_spm" class="menu-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 hover:text-amber-700 rounded text-sm font-medium transition-colors border border-transparent"><i class="fa-solid fa-folder-tree w-5 text-center text-slate-400 menu-icon"></i> Kelengkapan SPP/SPM</a></li>
                     <li id="li-menu-arsip" class="hidden"><a href="#" onclick="setJenisTampilan('ARSIP'); return false;" id="menu-arsip" class="menu-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 hover:text-sky-700 rounded text-sm font-medium transition-colors border border-transparent"><i class="fa-solid fa-box-archive w-5 text-center text-slate-400 menu-icon"></i> Arsip SPJ Clear</a></li>
                 </ul>
 
@@ -1038,6 +1039,118 @@
                                     </tr>
                                 </thead>
                                 <tbody id="tabelPajakGuBody" class="divide-y divide-slate-100 bg-white text-slate-700"></tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- ================= PANEL KELENGKAPAN SPP/SPM LUAR SIPD (v10.0) ================= -->
+                <div id="viewDokSpm" class="hidden w-full space-y-5">
+                    <div class="bg-gradient-to-r from-amber-900 to-amber-700 text-white rounded-lg p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-lg bg-white/15 border border-white/20 flex items-center justify-center text-xl shrink-0"><i class="fa-solid fa-folder-tree"></i></div>
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap"><span id="dspmBadgeRole" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 bg-white/20 rounded">Kelengkapan SPP/SPM</span><span class="text-[11px] text-amber-100">Dokumen Pengantar BKAD Luar SIPD</span></div>
+                                <p id="dspmDescHeader" class="text-xs text-amber-100 mt-1">Cetak A4 instan <b>SPTJM SPP</b>, <b>SKPPD</b>, <b>Checklist Berkas (18 Varian)</b>, dan <b>Rekapitulasi SPM</b> dari 1 kali input Nomor SPM.</p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <button type="button" id="btnDokSpmBaru" onclick="DOK_SPM.bukaModalDok('')" class="px-3.5 py-2 bg-white hover:bg-amber-50 text-amber-950 font-bold rounded shadow-sm transition-colors text-xs flex items-center gap-1.5 whitespace-nowrap"><i class="fa-solid fa-plus"></i> Buat Kelengkapan SPP/SPM</button>
+                            <button type="button" onclick="DOK_SPM.exportExcel()" class="px-3 py-2 bg-amber-950/40 hover:bg-amber-950/60 text-white border border-white/20 font-bold rounded text-xs flex items-center gap-1.5 whitespace-nowrap"><i class="fa-solid fa-file-excel text-emerald-300"></i> Export Register</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                        <div class="bg-white rounded-lg border border-amber-200 p-3.5 shadow-sm">
+                            <div class="text-[10px] font-bold uppercase text-amber-700">Total Register SPP/SPM</div>
+                            <div class="text-xl font-black text-sipd-slate mt-1" id="dspmKpiTotal">0</div>
+                        </div>
+                        <div class="bg-white rounded-lg border border-indigo-200 p-3.5 shadow-sm">
+                            <div class="text-[10px] font-bold uppercase text-indigo-700">Dokumen GU</div>
+                            <div class="text-xl font-black text-indigo-800 mt-1" id="dspmKpiGu">0</div>
+                        </div>
+                        <div class="bg-white rounded-lg border border-purple-200 p-3.5 shadow-sm">
+                            <div class="text-[10px] font-bold uppercase text-purple-700">Dokumen LS</div>
+                            <div class="text-xl font-black text-purple-800 mt-1" id="dspmKpiLs">0</div>
+                        </div>
+                        <div class="bg-white rounded-lg border border-cyan-200 p-3.5 shadow-sm">
+                            <div class="text-[10px] font-bold uppercase text-cyan-700">GD (Gaji/TPP) &amp; UP</div>
+                            <div class="text-xl font-black text-cyan-800 mt-1" id="dspmKpiGdUp">0</div>
+                        </div>
+                        <div class="bg-slate-50 rounded-lg border border-slate-200 p-3.5 shadow-sm col-span-2 lg:col-span-1">
+                            <div class="text-[10px] font-bold uppercase text-slate-600">Surat Rekap SPM</div>
+                            <div class="text-xl font-black text-sipd-navy mt-1" id="dspmKpiRekap">0</div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 bg-white p-2 rounded-lg border border-slate-200 shadow-sm">
+                        <button type="button" id="dspm-tab-daftar" onclick="DOK_SPM.switchSubTab('daftar')" class="dspm-subtab-btn px-3.5 py-2 rounded-lg text-xs font-bold bg-sipd-navy text-white shadow-sm flex items-center gap-1.5 whitespace-nowrap">
+                            <i class="fa-solid fa-file-lines"></i> Daftar SPP/SPM (SPTJM, SKPPD &amp; Checklist)
+                        </button>
+                        <button type="button" id="dspm-tab-rekap" onclick="DOK_SPM.switchSubTab('rekap')" class="dspm-subtab-btn px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 flex items-center gap-1.5 whitespace-nowrap">
+                            <i class="fa-solid fa-layer-group"></i> Rekapitulasi SPM (Bundel Kirim BKAD)
+                        </button>
+                    </div>
+
+                    <!-- SUB-TAB 1: DAFTAR KELENGKAPAN SPP/SPM -->
+                    <section id="dspm-panel-daftar" class="dspm-subtab-panel bg-white rounded-lg shadow-sm border border-amber-200 border-t-4 border-t-amber-600 p-4 space-y-3">
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h2 class="text-sm font-bold text-sipd-slate"><i class="fa-solid fa-file-contract text-amber-600 me-1.5"></i>Register Dokumen SPP/SPM</h2>
+                                <button type="button" id="btnGabungPilihRekap" onclick="DOK_SPM.buatRekapDariPilihan()" class="hidden px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded text-xs font-bold shadow-sm flex items-center gap-1.5"><i class="fa-solid fa-layer-group"></i> Buat Rekapitulasi SPM (<span id="cntPilihRekap">0</span> dipilih)</button>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                                <div class="relative flex-1 sm:flex-none sm:w-60">
+                                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                                    <input type="text" id="cariDokSpm" oninput="DOK_SPM.render()" placeholder="Cari No. SPM, Penerima, Uraian..." class="w-full pl-8 pr-3 py-1.5 border border-slate-200 rounded text-xs outline-none focus:border-amber-600">
+                                </div>
+                                <select id="filterJenisDokSpm" onchange="DOK_SPM.render()" class="border border-slate-200 rounded px-2 py-1.5 text-xs bg-white outline-none">
+                                    <option value="ALL">Semua Jenis</option>
+                                    <option value="GU">GU</option>
+                                    <option value="LS">LS</option>
+                                    <option value="GD">GD (Gaji/TPP)</option>
+                                    <option value="UP">UP</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto max-h-[60vh] table-scroll rounded border border-slate-200">
+                            <table class="w-full text-left border-collapse text-xs min-w-[1060px]">
+                                <thead class="bg-amber-50 text-amber-950 font-bold uppercase text-[10px] sticky top-0 z-10 border-b border-amber-200">
+                                    <tr>
+                                        <th class="py-3 px-2.5 text-center w-9" title="Pilih untuk Rekap SPM">&#9745;</th>
+                                        <th class="py-3 px-3">Tanggal &amp; Jenis</th>
+                                        <th class="py-3 px-3">No. SPM &amp; SKPPD</th>
+                                        <th class="py-3 px-3">Penerima &amp; Uraian</th>
+                                        <th class="py-3 px-3 text-right">Nilai Kotor / Bersih</th>
+                                        <th class="py-3 px-3 text-center">Cetak A4 Instan</th>
+                                        <th class="py-3 px-2.5 text-center">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabelDokSpmBody" class="divide-y divide-slate-100 bg-white text-slate-700"></tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <!-- SUB-TAB 2: REKAPITULASI SPM -->
+                    <section id="dspm-panel-rekap" class="dspm-subtab-panel hidden bg-white rounded-lg shadow-sm border border-teal-200 border-t-4 border-t-teal-700 p-4 space-y-3">
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                            <h2 class="text-sm font-bold text-sipd-slate"><i class="fa-solid fa-layer-group text-teal-700 me-1.5"></i>Daftar Surat Rekapitulasi SPM (Kirim BKAD)</h2>
+                            <button type="button" id="btnRekapSpmBaru" onclick="DOK_SPM.bukaModalRekap('')" class="px-3.5 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded text-xs font-bold shadow-sm flex items-center gap-1.5"><i class="fa-solid fa-plus"></i> Buat Rekapitulasi SPM</button>
+                        </div>
+                        <div class="overflow-x-auto max-h-[60vh] table-scroll rounded border border-slate-200">
+                            <table class="w-full text-left border-collapse text-xs min-w-[960px]">
+                                <thead class="bg-teal-50 text-teal-950 font-bold uppercase text-[10px] sticky top-0 z-10 border-b border-teal-200">
+                                    <tr>
+                                        <th class="py-3 px-3">No. Rekapitulasi SPM</th>
+                                        <th class="py-3 px-3">Tanggal &amp; Jenis</th>
+                                        <th class="py-3 px-3">Rincian SPM Tergabung</th>
+                                        <th class="py-3 px-3 text-right">Total Kotor</th>
+                                        <th class="py-3 px-3 text-right">Total Potongan</th>
+                                        <th class="py-3 px-3 text-right">Total Bersih</th>
+                                        <th class="py-3 px-3 text-center">Aksi &amp; Cetak</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabelRekapSpmBody" class="divide-y divide-slate-100 bg-white text-slate-700"></tbody>
                             </table>
                         </div>
                     </section>
@@ -2426,6 +2539,168 @@
         </div>
     </div>
 
+    <!-- MODAL BUAT / EDIT KELENGKAPAN SPP/SPM LUAR SIPD -->
+    <div id="modalDokSpm" class="fixed inset-0 bg-sipd-navy/65 backdrop-blur-sm z-[300] hidden flex items-start justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-lg shadow-xl max-w-4xl w-full my-6 relative border border-slate-200 overflow-hidden">
+            <div class="flex justify-between items-center p-4 border-b border-amber-100 bg-amber-50">
+                <div>
+                    <h2 id="dspmModalJudul" class="text-base font-bold text-amber-950">Buat Kelengkapan SPP/SPM Luar SIPD</h2>
+                    <p class="text-[10px] text-amber-800 mt-0.5">Cukup isi Nomor &amp; Tanggal SPM — No. SPP, No. SPTJM, dan No. SKPPD diturunkan otomatis.</p>
+                </div>
+                <button type="button" onclick="closeModal('modalDokSpm')" class="w-8 h-8 rounded bg-white border border-slate-200 text-slate-500 hover:text-red-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="formDokSpm" class="p-5 space-y-4" onsubmit="DOK_SPM.simpanDok(event)">
+                <input type="hidden" id="dspmId">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Jenis SPM <span class="text-red-500">*</span></label>
+                        <select id="dspmJenis" onchange="DOK_SPM.ubahJenisForm()" required class="w-full px-3 py-2 border border-slate-300 rounded text-xs font-bold bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Varian Template Checklist <span class="text-red-500">*</span></label>
+                        <select id="dspmVarian" required class="w-full px-3 py-2 border border-slate-300 rounded text-xs bg-white"></select>
+                    </div>
+                </div>
+
+                <div id="boxDspmTarikSpj" class="hidden bg-purple-50 border border-purple-200 rounded-lg p-3">
+                    <label class="block text-xs font-bold text-purple-900 mb-1"><i class="fa-solid fa-link me-1"></i>Tarik Otomatis dari SPJ LS Disetujui (Opsional)</label>
+                    <select id="dspmTarikSpj" onchange="DOK_SPM.tarikDariSpjLs()" class="w-full px-3 py-1.5 border border-purple-300 rounded text-xs bg-white font-semibold"></select>
+                    <p class="text-[10px] text-purple-700 mt-1">Bila dipilih, menyimpan dokumen ini otomatis menyinkronkan No. &amp; Tgl SPM ke SPJ LS (PROSES_SPM) &amp; Rekap Pencairan LS.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-50 border border-slate-200 rounded-lg p-3.5">
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nomor SPM (SIPD) <span class="text-red-500">*</span></label>
+                        <input type="text" id="dspmNoSpm" required oninput="DOK_SPM.sinkronNomorOtomatis()" placeholder="Cth: 35.05/03.0/000012/GU/1.04.2.10.0.00.01.0000/M/2/2027" class="w-full px-3 py-2 border border-slate-300 rounded text-xs font-mono bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal SPM <span class="text-red-500">*</span></label>
+                        <input type="date" id="dspmTglSpm" required onchange="DOK_SPM.sinkronNomorOtomatis()" class="w-full px-3 py-2 border border-slate-300 rounded text-xs bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 mb-1">No. SPP (Otomatis 03.0 &rarr; 02.0)</label>
+                        <input type="text" id="dspmNoSpp" class="w-full px-2.5 py-1.5 border border-slate-200 rounded text-[11px] font-mono bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 mb-1">No. SPTJM SPP (Otomatis)</label>
+                        <input type="text" id="dspmNoSptjm" class="w-full px-2.5 py-1.5 border border-slate-200 rounded text-[11px] font-mono bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 mb-1">No. SKPPD (Otomatis) &amp; Tgl SPP</label>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <input type="text" id="dspmNoSkppd" class="w-full px-2 py-1.5 border border-slate-200 rounded text-[10px] font-mono bg-white">
+                            <input type="date" id="dspmTglSpp" class="w-full px-2 py-1.5 border border-slate-200 rounded text-[10px] bg-white">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Penerima / Pihak Ketiga / Bendahara <span class="text-red-500">*</span></label>
+                        <input type="text" id="dspmPenerima" required placeholder="Cth: BP DINAS PERKIM KAB BLITAR atau Nama CV/PT" class="w-full px-3 py-1.5 border border-slate-300 rounded text-xs font-semibold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Alamat Penerima (untuk Rekap SPM)</label>
+                        <input type="text" id="dspmAlamatPenerima" placeholder="Alamat lengkap sesuai Rekap SPM..." class="w-full px-3 py-1.5 border border-slate-300 rounded text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Kegiatan (Opsional — untuk Checklist GU)</label>
+                        <input type="text" id="dspmKegiatan" class="w-full px-3 py-1.5 border border-slate-300 rounded text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Sub Kegiatan (Opsional — untuk Checklist GU)</label>
+                        <input type="text" id="dspmSubKegiatan" class="w-full px-3 py-1.5 border border-slate-300 rounded text-xs">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Uraian Kegiatan / Paket Pekerjaan <span class="text-red-500">*</span></label>
+                        <textarea id="dspmUraian" required rows="2" placeholder="Uraian lengkap untuk SPTJM SPP, SKPPD & Checklist..." class="w-full px-3 py-1.5 border border-slate-300 rounded text-xs"></textarea>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Jumlah Kotor (Rp) <span class="text-red-500">*</span></label>
+                        <input type="number" id="dspmKotor" required min="1" step="1" oninput="DOK_SPM.hitungBersihForm()" class="w-full px-3 py-1.5 border border-slate-300 rounded text-xs font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Jumlah Potongan (Rp)</label>
+                        <input type="number" id="dspmPotongan" min="0" step="1" value="0" oninput="DOK_SPM.hitungBersihForm()" class="w-full px-3 py-1.5 border border-slate-300 rounded text-xs font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Termyn (Checklist LS)</label>
+                        <input type="text" id="dspmTermyn" placeholder="Uang Muka / (100%)" class="w-full px-3 py-1.5 border border-slate-300 rounded text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Jenis Belanja</label>
+                        <select id="dspmJenisBelanja" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs bg-white">
+                            <option value="Operasional">Operasional</option>
+                            <option value="Modal">Modal</option>
+                            <option value="Pegawai">Pegawai</option>
+                            <option value="Bantuan Sosial">Bantuan Sosial</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="bg-emerald-50 border border-emerald-200 rounded-lg px-3.5 py-2.5 flex flex-wrap justify-between items-center gap-2 text-xs">
+                    <div>Jumlah Bersih: <b id="dspmBersihPreview" class="font-mono text-emerald-800">Rp 0</b></div>
+                    <div class="text-[11px] text-slate-600">Terbilang Kotor: <b id="dspmTerbilangPreview" class="italic capitalize text-sipd-navy">-</b></div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Catatan (Opsional)</label>
+                    <input type="text" id="dspmCatatan" class="w-full px-3 py-1.5 border border-slate-300 rounded text-xs">
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('modalDokSpm')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded text-xs">Batal</button>
+                    <button type="submit" id="btnSimpanDokSpm" class="px-5 py-2 bg-amber-700 hover:bg-amber-800 text-white font-bold rounded shadow-sm text-xs flex items-center gap-1.5"><i class="fa-solid fa-floppy-disk"></i> Simpan Kelengkapan SPP/SPM</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL BUAT / EDIT REKAPITULASI SPM (BUNDEL KIRIM BKAD) -->
+    <div id="modalRekapSpm" class="fixed inset-0 bg-sipd-navy/65 backdrop-blur-sm z-[300] hidden flex items-start justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-lg shadow-xl max-w-2xl w-full my-6 relative border border-slate-200 overflow-hidden">
+            <div class="flex justify-between items-center p-4 border-b border-teal-100 bg-teal-50">
+                <div>
+                    <h2 id="rspmModalJudul" class="text-base font-bold text-teal-950">Buat Surat Rekapitulasi SPM</h2>
+                    <p class="text-[10px] text-teal-700 mt-0.5">Gabungkan 1 atau beberapa SPM yang akan dikirim bersamaan ke BKAD.</p>
+                </div>
+                <button type="button" onclick="closeModal('modalRekapSpm')" class="w-8 h-8 rounded bg-white border border-slate-200 text-slate-500 hover:text-red-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="formRekapSpm" class="p-5 space-y-4" onsubmit="DOK_SPM.simpanRekap(event)">
+                <input type="hidden" id="rspmId">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Jenis Rekap <span class="text-red-500">*</span></label>
+                        <select id="rspmJenis" onchange="DOK_SPM.renderDaftarPilihRekap()" required class="w-full px-3 py-1.5 border border-slate-300 rounded text-xs font-bold bg-white"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Tanggal Rekap <span class="text-red-500">*</span></label>
+                        <input type="date" id="rspmTgl" required class="w-full px-3 py-1.5 border border-slate-300 rounded text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">No. Surat (Otomatis jika kosong)</label>
+                        <input type="text" id="rspmNoLengkap" placeholder="Otomatis urut" class="w-full px-3 py-1.5 border border-slate-300 rounded text-xs font-mono">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Pilih Dokumen SPM yang Digabung <span class="text-red-500">*</span></label>
+                    <div id="rspmDaftarCek" class="max-h-60 overflow-y-auto space-y-1.5 p-2 bg-slate-50 border border-slate-200 rounded-lg"></div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Catatan (Opsional)</label>
+                    <input type="text" id="rspmCatatan" class="w-full px-3 py-1.5 border border-slate-300 rounded text-xs">
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('modalRekapSpm')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded text-xs">Batal</button>
+                    <button type="submit" id="btnSimpanRekapSpm" class="px-5 py-2 bg-teal-700 hover:bg-teal-800 text-white font-bold rounded shadow-sm text-xs flex items-center gap-1.5"><i class="fa-solid fa-floppy-disk"></i> Simpan Rekapitulasi SPM</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- TOAST NOTIFIKASI MULTI-WARNA -->
     <div id="toast" class="fixed top-5 right-5 max-w-md bg-sipd-navy text-white px-4 py-3 rounded-lg shadow-xl transform -translate-y-24 opacity-0 pointer-events-none transition-all duration-300 z-[9999] flex items-start gap-2.5 border border-white/10">
         <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-sm mt-0.5 shrink-0"></i>
@@ -2433,12 +2708,13 @@
         <button type="button" onclick="sembunyiToast()" class="text-white/60 hover:text-white text-xs ml-1 shrink-0"><i class="fa-solid fa-xmark"></i></button>
     </div>
 
-    <script src="config.js?v=95"></script>
-    <script src="app.js?v=99"></script>
+    <script src="config.js?v=100"></script>
+    <script src="app.js?v=100"></script>
     <script src="spj.js?v=99"></script>
     <script src="bap.js?v=97"></script>
     <script src="pindahbuku.js?v=99"></script>
-    <script src="panduan.js?v=99"></script>
+    <script src="dokspm.js?v=100"></script>
+    <script src="panduan.js?v=100"></script>
     
     <script>
         const catatanRevisiArea = document.getElementById('catatanRevisiInput');
