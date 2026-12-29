@@ -102,7 +102,7 @@ const PANDUAN = (() => {
                     judul: 'Menyiapkan Master & Membuat BAP LS',
                     langkah: [
                         { id: 'bap1', judul: 'Cek Master PPK / DPA / SPD Tahun Berjalan', detail: 'SUPER_ADMIN / STAFF_PPK memastikan Nama/NIP/Pangkat PPK, Nomor & Tanggal DPA, serta SPD TW I–IV pada tombol "Master PPK / DPA / SPD" sudah sesuai Tahun Anggaran 2027.' },
-                        { id: 'bap2', judul: 'Input BAP Baru Sesuai Tahap', detail: 'Pilih tahap: UM (Uang Muka), I (100) (Pelunasan setelah UM), 100 (Sekaligus tanpa UM), UM JASA, atau 100 JASA. Sistem otomatis menghitung Sisa % × Nilai Kontrak Aktif (Pengembalian UM = 0), Retensi 5% dari Nilai Kontrak Aktif, DPP, PPN 11%, dan PPh.' },
+                        { id: 'bap2', judul: 'Input BAP Baru Sesuai Tahap', detail: 'Pilih tahap (UM / I(100) / 100 / UM JASA / 100 JASA) serta Kualifikasi SBU & Tarif PPh (PP 9/2022: 1,75% / 2,65% / 4% Fisik, 3,5% / 6% Konsultansi, 2% PPh 23). Pratinjau menampilkan DPP Dasar PPh, DPP Nilai Lain (11/12) & PPN 12% (PMK 131/2024). Khusus akhir tahun bila Jaminan Pemeliharaan belum terbit, centang "Jaminan Pemeliharaan Menyusul" — Nomor & Tanggal BAP dikosongkan tanpa memakai register dan tombol SETUJUI Verifikator otomatis terkunci sampai jaminan dilengkapi.' },
                         { id: 'bap3', judul: 'Preview & Cetak BAP A4 Instan', detail: 'Klik "Preview / Cetak" untuk langsung melihat dokumen BAP 2 halaman A4 dalam format resmi dinas (kop lengkap, Romawi I–V, tabel Rekapitulasi, dan tanda tangan sejajar). Klik Cetak / Simpan PDF langsung dari browser tanpa jeda tunggu.' }
                     ]
                 },

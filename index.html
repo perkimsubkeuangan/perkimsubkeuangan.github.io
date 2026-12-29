@@ -1009,12 +1009,17 @@
                             </div>
                         </div>
                         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                            <h2 class="text-sm font-bold text-sipd-slate"><i class="fa-solid fa-landmark text-orange-600 me-2"></i>Rekap Pajak GU &amp; Pelaporan NTPN / ID Billing</h2>
+                            <h2 class="text-sm font-bold text-sipd-slate"><i class="fa-solid fa-landmark text-orange-600 me-2"></i>Rekap Pajak (Pusat &amp; PBJT Daerah) &mdash; NTPN / No. STS</h2>
                             <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                                <div class="relative flex-1 sm:flex-none sm:w-52">
+                                <div class="relative flex-1 sm:flex-none sm:w-48">
                                     <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
-                                    <input type="text" id="cariPajakGu" oninput="PB.render()" placeholder="Cari uraian, rekanan, NTPN..." class="w-full pl-8 pr-3 py-1.5 border border-slate-200 rounded text-xs outline-none focus:border-orange-600">
+                                    <input type="text" id="cariPajakGu" oninput="PB.render()" placeholder="Cari uraian, rekanan, NTPN/STS..." class="w-full pl-8 pr-3 py-1.5 border border-slate-200 rounded text-xs outline-none focus:border-orange-600">
                                 </div>
+                                <select id="filterKategoriPajakGu" onchange="PB.render()" class="border border-slate-200 rounded px-2 py-1.5 text-xs bg-white outline-none font-semibold">
+                                    <option value="ALL">Pusat &amp; Daerah</option>
+                                    <option value="PUSAT">Pajak Pusat (DJP)</option>
+                                    <option value="DAERAH">Pajak Daerah (PBJT)</option>
+                                </select>
                                 <select id="filterStatusPajakGu" onchange="PB.render()" class="border border-slate-200 rounded px-2 py-1.5 text-xs bg-white outline-none">
                                     <option value="ALL">Semua Status</option>
                                     <option value="BELUM">Belum Setor</option>
@@ -1034,7 +1039,7 @@
                                         <th class="py-3 px-3 text-right">DPP</th>
                                         <th class="py-3 px-3 text-right">Jumlah Pajak</th>
                                         <th class="py-3 px-3">Rekanan &amp; NPWP/NIK</th>
-                                        <th class="py-3 px-3">NTPN &amp; Billing</th>
+                                        <th class="py-3 px-3">NTPN / STS &amp; Billing</th>
                                         <th class="py-3 px-3 text-center">Aksi</th>
                                     </tr>
                                 </thead>
@@ -1332,14 +1337,33 @@
                     </details>
 
                     <div class="md:col-span-2 pt-2 text-xs font-bold text-sipd-slate border-b border-slate-100 pb-2"><i class="fa-solid fa-coins me-2 text-blue-500"></i>Pembayaran</div>
-                    <div class=""><label class="block text-xs font-bold text-slate-700 mb-1">Tanggal BAP <span class="text-red-500">*</span></label><input type="date" id="bapTglBap" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700" required onchange="BAP.generateNomor()"></div>
+                    <div class=""><label class="block text-xs font-bold text-slate-700 mb-1">Tanggal BAP <span id="reqTglBap" class="text-red-500">*</span></label><input type="date" id="bapTglBap" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700 disabled:bg-slate-100" required onchange="BAP.generateNomor()"></div>
                     <div class=""><label class="block text-xs font-bold text-slate-700 mb-1">Nomor BAP <span class="font-normal text-slate-400">(final dibuat server)</span></label><input type="text" id="bapNoBap" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700 bg-slate-100 text-slate-500 cursor-not-allowed" readonly></div>
                     <div id="boxPersen" class="hidden"><label class="block text-xs font-bold text-slate-700 mb-1">Persentase Uang Muka (%) <span class="text-red-500">*</span> <span class="font-normal text-slate-400">(isi manual sesuai kontrak)</span></label><input type="number" id="bapPersen" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700 font-mono" min="0.01" max="99.99" step="any" placeholder="Cth: 30 atau 50"></div>
                     <div class=""><label class="block text-xs font-bold text-slate-700 mb-1">Sumber Dana DAK (Rp) <span class="font-normal text-slate-400">(DAU = pembayaran dikurangi DAK, otomatis)</span></label><input type="number" id="bapDak" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700 font-mono" min="0" step="any"></div>
-                    <div id="boxSkema" class="hidden md:col-span-2 bg-amber-50 border border-amber-200 rounded p-4">
-                        <div class="text-xs font-bold text-amber-800 mb-2"><i class="fa-solid fa-scale-balanced me-1"></i>Jaminan masa pemeliharaan</div>
-                        <label class="flex items-center gap-2 text-xs text-slate-700 mb-1"><input type="radio" name="bapSkema" value="RETENSI" checked> Potong <b>Retensi 5%</b> dari nilai kontrak (tanpa Jaminan Pemeliharaan)</label>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Kualifikasi Penyedia &amp; Tarif PPh <span class="font-normal text-slate-400">(PP No. 9/2022 &amp; PPh 23/22)</span></label>
+                        <select id="bapKualifikasiPph" onchange="BAP.hitungLive()" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-xs font-semibold text-slate-700 bg-white">
+                            <option value="KONS_KECIL">PPh Pasal 4(2) — 1,75% (Pelaksanaan Konstruksi Usaha Kecil · Ber-SBU)</option>
+                            <option value="KONS_MENBES">PPh Pasal 4(2) — 2,65% (Pelaksanaan Konstruksi Menengah/Besar · Ber-SBU)</option>
+                            <option value="KONS_NONSBU">PPh Pasal 4(2) — 4% (Pelaksanaan Konstruksi Tanpa SBU)</option>
+                            <option value="KONSUL_SBU">PPh Pasal 4(2) — 3,5% (Jasa Konsultansi Konstruksi · Ber-SBU)</option>
+                            <option value="KONSUL_NONSBU">PPh Pasal 4(2) — 6% (Jasa Konsultansi Konstruksi Tanpa SBU)</option>
+                            <option value="JASA_PPH23">PPh Pasal 23 — 2% (Jasa Non-Konstruksi / Jasa Lainnya)</option>
+                            <option value="BARANG_PPH22">PPh Pasal 22 — 1,5% (Pengadaan Barang)</option>
+                        </select>
+                    </div>
+                    <div id="boxSkema" class="hidden md:col-span-2 bg-amber-50 border border-amber-200 rounded p-4 space-y-2">
+                        <div class="text-xs font-bold text-amber-800"><i class="fa-solid fa-scale-balanced me-1"></i>Jaminan masa pemeliharaan</div>
+                        <label class="flex items-center gap-2 text-xs text-slate-700"><input type="radio" name="bapSkema" value="RETENSI" checked> Potong <b>Retensi 5%</b> dari nilai kontrak (tanpa Jaminan Pemeliharaan)</label>
                         <label class="flex items-center gap-2 text-xs text-slate-700"><input type="radio" name="bapSkema" value="JAMINAN"> Pakai <b>Jaminan Pemeliharaan 5%</b> (tidak ada potongan retensi)</label>
+                        <div id="boxJamMenyusul" class="hidden mt-2 pt-2 border-t border-amber-200 bg-white/80 rounded p-2.5">
+                            <label class="flex items-start gap-2 text-xs text-amber-950 font-semibold cursor-pointer">
+                                <input type="checkbox" id="bapJamMenyusul" onchange="BAP.aturBagianForm()" class="mt-0.5 rounded">
+                                <span>Jaminan Pemeliharaan Menyusul (Draf Akhir Tahun)</span>
+                            </label>
+                            <p class="text-[10px] text-amber-800 mt-1 ml-5 leading-relaxed"><b>Tanggal &amp; Nomor BAP dikosongkan</b> (tidak mengambil nomor register BAP) agar berkas bisa dicetak untuk TTD awal &amp; pra-verifikasi. Tombol <b>SETUJUI</b> Verifikator otomatis terkunci hingga Jaminan Pemeliharaan &amp; Tanggal BAP dilengkapi.</p>
+                        </div>
                     </div>
 
                     <div id="secJaminan" class="hidden md:col-span-2 bg-purple-50 p-4 rounded-lg border border-purple-200">
@@ -1980,11 +2004,12 @@
             <div class="p-4 space-y-3">
                 <!-- Banner internal (hanya tampil di layar; bukan bagian dokumen PDF) -->
                 <div id="bannerPajakBap" class="hidden bg-emerald-50 border border-emerald-200 rounded p-3">
-                    <div class="text-[10px] font-bold text-emerald-800 uppercase tracking-wide mb-2"><i class="fa-solid fa-eye-slash me-1"></i>Informasi internal potongan pajak (tidak tercetak di dokumen)</div>
-                    <div class="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
-                        <div><div class="text-[10px] text-slate-500">Pembayaran BAP ini</div><div id="pjBayar" class="font-mono font-bold text-slate-800"></div></div>
-                        <div><div class="text-[10px] text-slate-500">DPP (Nilai Fisik)</div><div id="pjDpp" class="font-mono font-bold text-slate-800"></div></div>
-                        <div><div class="text-[10px] text-slate-500">PPN 11%</div><div id="pjPpn" class="font-mono font-bold text-slate-800"></div></div>
+                    <div class="text-[10px] font-bold text-emerald-800 uppercase tracking-wide mb-2"><i class="fa-solid fa-eye-slash me-1"></i>Informasi internal potongan pajak — Coretax PMK 131/2024 (tidak tercetak di dokumen)</div>
+                    <div class="grid grid-cols-2 md:grid-cols-6 gap-2.5 text-xs">
+                        <div><div class="text-[10px] text-slate-500">Pembayaran BAP</div><div id="pjBayar" class="font-mono font-bold text-slate-800"></div></div>
+                        <div><div class="text-[10px] text-slate-500">DPP Dasar PPh</div><div id="pjDpp" class="font-mono font-bold text-slate-800"></div></div>
+                        <div><div class="text-[10px] text-slate-500">DPP Nilai Lain (11/12)</div><div id="pjDppNilaiLain" class="font-mono font-bold text-slate-700"></div></div>
+                        <div><div class="text-[10px] text-slate-500">PPN 12% (ef. 11%)</div><div id="pjPpn" class="font-mono font-bold text-slate-800"></div></div>
                         <div><div id="pjPphLabel" class="text-[10px] text-slate-500">PPh</div><div id="pjPph" class="font-mono font-bold text-slate-800"></div></div>
                         <div><div class="text-[10px] text-slate-500">Bersih Transfer</div><div id="pjBersih" class="font-mono font-bold text-emerald-700"></div></div>
                     </div>
@@ -2434,10 +2459,11 @@
                         <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Bulan</label><input type="text" id="pjkBulan" placeholder="JANUARI" class="w-full px-2 py-1.5 border border-slate-300 rounded text-xs"></div>
                     </div>
                 </div>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                    <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Kategori Pajak</label><select id="pjkKategori" onchange="PB.perbaruiLabelPajakModal()" class="w-full px-2 py-1.5 border border-slate-300 rounded text-xs bg-white font-bold"><option value="PUSAT">Pajak Pusat (DJP)</option><option value="DAERAH">Pajak Daerah (PBJT)</option></select></div>
                     <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Kode Akun Belanja</label><input type="text" id="pjkKodeBelanja" placeholder="5.1.02..." class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs font-mono"></div>
-                    <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Kode Akun Pajak</label><input type="text" id="pjkKodePajak" placeholder="411121" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs font-mono"></div>
-                    <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Jenis Pajak <span class="text-red-500">*</span></label><input type="text" id="pjkJenisPajak" required placeholder="PPh 21 / PPh 23 / PPN" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs"></div>
+                    <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Kode Akun Pajak</label><input type="text" id="pjkKodePajak" placeholder="411121 / PBJT" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs font-mono"></div>
+                    <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Jenis Pajak <span class="text-red-500">*</span></label><input type="text" id="pjkJenisPajak" required placeholder="PPh 21 / PBJT Mamin 10%" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs"></div>
                     <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Status Pelaporan</label><select id="pjkStatus" class="w-full px-2 py-1.5 border border-slate-300 rounded text-xs bg-white font-bold"><option value="BELUM_SETOR">BELUM SETOR</option><option value="SUDAH_SETOR">SUDAH SETOR</option><option value="BUPOT">BUPOT</option><option value="LAPOR">LAPOR</option></select></div>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -2447,8 +2473,8 @@
                     <div><label class="block text-[10px] font-bold text-slate-600 mb-1">NPWP / NIK</label><input type="text" id="pjkNpwp" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs font-mono"></div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-emerald-50/60 border border-emerald-200 p-3 rounded-lg">
-                    <div><label class="block text-[10px] font-bold text-emerald-800 mb-1">NTPN (Nomor Transaksi Penerimaan Negara)</label><input type="text" id="pjkNtpn" placeholder="16 karakter NTPN..." class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs font-mono font-bold uppercase"></div>
-                    <div><label class="block text-[10px] font-bold text-emerald-800 mb-1">ID Billing</label><input type="text" id="pjkBilling" placeholder="15 digit ID Billing..." class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs font-mono"></div>
+                    <div><label id="lblPjkNtpn" class="block text-[10px] font-bold text-emerald-800 mb-1">NTPN (Nomor Transaksi Penerimaan Negara)</label><input type="text" id="pjkNtpn" placeholder="16 karakter NTPN / No. STS Daerah..." class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs font-mono font-bold uppercase"></div>
+                    <div><label id="lblPjkBilling" class="block text-[10px] font-bold text-emerald-800 mb-1">ID Billing (DJP / Billing Kas Daerah)</label><input type="text" id="pjkBilling" placeholder="15 digit ID Billing / Kode Bayar..." class="w-full px-2.5 py-1.5 border border-slate-300 bg-white rounded text-xs font-mono"></div>
                 </div>
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
                     <button type="button" onclick="closeModal('modalPajakGuForm')" class="px-4 py-2 bg-slate-100 text-slate-600 font-bold rounded text-xs">Batal</button>
@@ -2710,11 +2736,11 @@
 
     <script src="config.js?v=100"></script>
     <script src="app.js?v=100"></script>
-    <script src="spj.js?v=99"></script>
-    <script src="bap.js?v=97"></script>
-    <script src="pindahbuku.js?v=99"></script>
+    <script src="spj.js?v=101"></script>
+    <script src="bap.js?v=101"></script>
+    <script src="pindahbuku.js?v=101"></script>
     <script src="dokspm.js?v=100"></script>
-    <script src="panduan.js?v=100"></script>
+    <script src="panduan.js?v=101"></script>
     
     <script>
         const catatanRevisiArea = document.getElementById('catatanRevisiInput');

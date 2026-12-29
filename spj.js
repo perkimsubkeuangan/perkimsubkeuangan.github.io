@@ -82,6 +82,13 @@ function updateSubkegiatanDropdown() {
 
 // Satu BAP hanya boleh diajukan SPJ-nya satu kali (server menegakkan aturan yang sama di aksiSimpanSpjBaru_).
 // Baris baru menyimpan kodeBap; baris lama tanpa kodeBap dicocokkan lewat No. Kontrak + Tahap.
+function cekBapMenungguJaminan(item) {
+    if (!item || String(item.jenisSurat || '') !== 'LS' || !item.kodeBap) return null;
+    const k = (window.DATABASE_KONTRAK || []).find(x => String(x.kodeSpj) === String(item.kodeBap));
+    if (!k) return null;
+    return (!!k.jaminanMenyusul || !String(k.noBap || '').trim() || !String(k.tglBap || '').trim()) ? k : null;
+}
+
 function bapSudahDiajukan(k) {
     return (spjData || []).some(x => String(x.jenisSurat) === 'LS' && x.status !== 'DITOLAK' && (x.kodeBap
         ? String(x.kodeBap) === String(k.kodeSpj)
@@ -738,6 +745,7 @@ function renderTabelSpj() {
         const metaNpd = [];
         if (filterJenis === 'ALL') metaNpd.push(`<span class="px-1.5 py-0.5 rounded border font-bold text-[9px] ${jenisBadge}">${jenisSurat}</span>`);
         if (jenisSurat === 'LS' && item.tahap) metaNpd.push(`<span class="px-1.5 py-0.5 bg-purple-50 text-purple-700 border border-purple-200 rounded font-bold text-[9px]">${escapeHtml(item.tahap)}</span>`);
+        if (jenisSurat === 'LS' && cekBapMenungguJaminan(item)) metaNpd.push(`<span class="px-1.5 py-0.5 bg-amber-100 text-amber-800 border border-amber-300 rounded font-bold text-[9px]" title="BAP belum ber-nomor karena Jaminan Pemeliharaan menyusul">Jaminan Menyusul</span>`);
         if (jenisSurat === 'LS' && !item.kodeBap) metaNpd.push(`<span class="px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded font-bold text-[9px]">Tanpa BAP</span>`);
         if (jenisSurat === 'LS' && String(item.jalurLs || '') === 'BENDAHARA') metaNpd.push(`<span class="px-1.5 py-0.5 bg-cyan-50 text-cyan-700 border border-cyan-200 rounded font-bold text-[9px]">LS Bendahara</span>`);
         if (jenisSurat === 'LS' && item.noAntreanLs) metaNpd.push(`<span class="px-1.5 py-0.5 bg-slate-100 text-slate-600 border border-slate-200 rounded font-mono font-bold text-[9px]">${escapeHtml(item.noAntreanLs)}</span>`);
@@ -1167,7 +1175,14 @@ function bukaModalVerifikasi(id) {
     const showPbBtn = (typeof bisaKelolaPb === 'function' && bisaKelolaPb()) && ((!isLs && item.status === 'DISETUJUI') || (isLsBendahara && item.status === 'CAIR_SP2D'));
     const showRekapLsBtn = isLs && (typeof bisaLihatRekapLs === 'function' && bisaLihatRekapLs()) && ['DISETUJUI', 'PROSES_SPM', 'CAIR_SP2D', 'SUDAH DIPINDAHBUKUKAN'].includes(item.status);
 
-    if (btnSetuju) btnSetuju.style.display = showVerifBtns ? 'flex' : 'none';
+    const bapTungguJam = cekBapMenungguJaminan(item);
+    if (btnSetuju) {
+        btnSetuju.style.display = showVerifBtns ? 'flex' : 'none';
+        btnSetuju.disabled = !!bapTungguJam;
+        btnSetuju.classList.toggle('opacity-50', !!bapTungguJam);
+        btnSetuju.classList.toggle('cursor-not-allowed', !!bapTungguJam);
+        btnSetuju.title = bapTungguJam ? 'Terkunci: Jaminan Pemeliharaan & Nomor/Tanggal BAP belum dilengkapi di Modul BAP LS' : '';
+    }
     if (btnRevisi) btnRevisi.style.display = showVerifBtns ? 'flex' : 'none';
     if (btnTolak)  btnTolak.style.display  = showVerifBtns ? 'flex' : 'none';
     if (btnCatatSpm) btnCatatSpm.style.display = showSpmBtn ? 'flex' : 'none';
@@ -1183,10 +1198,15 @@ function bukaModalVerifikasi(id) {
         else gridAksi.className = "grid grid-cols-3 gap-2 mb-2";
     }
     if (infoPisah) {
-        const tampilInfo = !isVerif && (item.status === 'BELUM_DIPROSES' || item.status === 'REVISI' || item.status === 'SUDAH_REVISI');
-        infoPisah.classList.toggle('hidden', !tampilInfo);
-        if (tampilInfo) {
-            infoPisah.innerHTML = `<i class="fa-solid fa-shield-halved text-amber-600 mt-0.5 shrink-0"></i><span>Pemisahan fungsi aktif: keputusan <b>SETUJUI / REVISI / TOLAK</b> hanya dapat dilakukan oleh role <b>VERIFIKATOR (PPK-SKPD)</b>.</span>`;
+        if (bapTungguJam && ['BELUM_DIPROSES', 'REVISI', 'SUDAH_REVISI'].includes(item.status)) {
+            infoPisah.classList.remove('hidden');
+            infoPisah.innerHTML = `<i class="fa-solid fa-lock text-amber-700 mt-0.5 shrink-0"></i><span><b>Kunci Jaminan Pemeliharaan Aktif:</b> BAP masih berstatus Draf Akhir Tahun (Nomor &amp; Tanggal BAP belum terbit). Verifikator dapat memeriksa berkas/minta <b>REVISI</b>, namun tombol <b>SETUJUI</b> terkunci hingga Staf PPK melengkapi Jaminan Pemeliharaan di Modul BAP LS.</span>`;
+        } else {
+            const tampilInfo = !isVerif && (item.status === 'BELUM_DIPROSES' || item.status === 'REVISI' || item.status === 'SUDAH_REVISI');
+            infoPisah.classList.toggle('hidden', !tampilInfo);
+            if (tampilInfo) {
+                infoPisah.innerHTML = `<i class="fa-solid fa-shield-halved text-amber-600 mt-0.5 shrink-0"></i><span>Pemisahan fungsi aktif: keputusan <b>SETUJUI / REVISI / TOLAK</b> hanya dapat dilakukan oleh role <b>VERIFIKATOR (PPK-SKPD)</b>.</span>`;
+            }
         }
     }
     // Edit teks pengajuan milik PPTK: hanya SUPER_ADMIN (koreksi); VERIFIKATOR & BENDAHARA tidak boleh
@@ -1289,6 +1309,11 @@ function actionSetujui() {
     if (_sedangUpdateStatus) return;
     if (!bisaVerifikasi()) {
         showToast('Hanya role VERIFIKATOR (PPK-SKPD) yang berwenang menyetujui pengajuan SPJ.', 'warning');
+        return;
+    }
+    const item = spjData.find(i => String(i.id) === String(activeSelectedId));
+    if (cekBapMenungguJaminan(item)) {
+        showToast('Tombol SETUJUI terkunci: BAP masih berstatus Jaminan Pemeliharaan Menyusul (Nomor & Tanggal BAP belum terbit). Lengkapi dulu di Modul BAP LS.', 'warning');
         return;
     }
     pendingStatusChange = 'DISETUJUI';

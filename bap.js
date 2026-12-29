@@ -51,8 +51,29 @@ const BAP = (function () {
         '100': { kel: 'FISIK', pph: 'fisik', persenBebas: false, persenDef: 100, retensi: true, pengUmDari: '', jaminan: 'SKEMA', labelJaminan: 'Jaminan Pemeliharaan', bast: BAST_LABEL, pernyataan: false },
         '100 JASA': { kel: 'JASA', pph: 'jasa', persenBebas: false, persenDef: 100, retensi: false, pengUmDari: 'UM JASA', jaminan: '', labelJaminan: '', bast: BAST_LABEL, pernyataan: true }
     };
-    const tarifPphTahap = (t) => BAP_CONFIG.pph[t.pph].tarif;
-    const labelPphTahap = (t) => BAP_CONFIG.pph[t.pph].label;
+    const KUALIFIKASI_PPH = {
+        KONS_KECIL:    { label: 'PPh Pasal 4(2)', tarif: 0.0175, ket: 'Konstruksi Usaha Kecil (SBU)' },
+        KONS_MENBES:   { label: 'PPh Pasal 4(2)', tarif: 0.0265, ket: 'Konstruksi Menengah/Besar (SBU)' },
+        KONS_NONSBU:   { label: 'PPh Pasal 4(2)', tarif: 0.04,   ket: 'Konstruksi Tanpa SBU' },
+        KONSUL_SBU:    { label: 'PPh Pasal 4(2)', tarif: 0.035,  ket: 'Konsultansi Konstruksi (SBU)' },
+        KONSUL_NONSBU: { label: 'PPh Pasal 4(2)', tarif: 0.06,   ket: 'Konsultansi Konstruksi Tanpa SBU' },
+        JASA_PPH23:    { label: 'PPh Pasal 23',   tarif: 0.02,   ket: 'Jasa Non-Konstruksi / Lainnya' },
+        BARANG_PPH22:  { label: 'PPh Pasal 22',   tarif: 0.015,  ket: 'Pengadaan Barang' }
+    };
+    const defaultKualifikasiTahap = (t) => (t && t.kel === 'JASA') ? 'JASA_PPH23' : 'KONS_KECIL';
+    const kualifikasiTerpilih = (t) => {
+        const val = v('bapKualifikasiPph');
+        return KUALIFIKASI_PPH[val] ? val : defaultKualifikasiTahap(t);
+    };
+    const tarifPphTahap = (t) => {
+        const k = KUALIFIKASI_PPH[kualifikasiTerpilih(t)];
+        return k ? k.tarif : BAP_CONFIG.pph[t.pph].tarif;
+    };
+    const labelPphTahap = (t) => {
+        const k = KUALIFIKASI_PPH[kualifikasiTerpilih(t)];
+        return k ? k.label : BAP_CONFIG.pph[t.pph].label;
+    };
+    const isJaminanMenyusul = () => !!($('bapJamMenyusul') && $('bapJamMenyusul').checked);
 
     // Contoh kalimat standar pernyataan (kalimat sebenarnya ada di tab template Spreadsheet; dipakai bila kolom pernyataan dikosongkan)
     function pernyataanDefault(tahap, uraian) {
@@ -66,6 +87,7 @@ const BAP = (function () {
         const ppnRate = BAP_CONFIG.ppn;   // 0,11
         const bayarIni = Math.round(p.bruto - p.retensi - p.pengUm);
         const dpp = Math.round(bayarIni / (1 + ppnRate));
+        const dppNilaiLain = Math.round(dpp * 11 / 12); // PMK 131/2024: DPP Nilai Lain = 11/12 x Harga Jual/Penggantian; PPN 12% x DPP Nilai Lain = efektif 11%
         const ppn = bayarIni - dpp;
         const pph = Math.round(dpp * p.tarif);
         const pecah = (t) => { t = Math.round(t); const f = Math.round(t / (1 + ppnRate)); return { fisik: f, ppn: t - f, jumlah: t }; };
@@ -74,7 +96,7 @@ const BAP = (function () {
         const r5 = { fisik: Math.max(0, r1.fisik - r4.fisik), ppn: Math.max(0, r1.ppn - r4.ppn), jumlah: Math.max(0, r1.jumlah - r4.jumlah) };
         return {
             aktif: p.aktif, bruto: p.bruto, retensi: p.retensi, pengUm: p.pengUm, potongan: p.retensi + p.pengUm,
-            bayarIni, dpp, ppn, pph, totalPajak: ppn + pph, bersih: bayarIni - (ppn + pph), rekap: [r1, r2, r3, r4, r5]
+            bayarIni, dpp, dppNilaiLain, ppn, pph, totalPajak: ppn + pph, bersih: bayarIni - (ppn + pph), rekap: [r1, r2, r3, r4, r5]
         };
     }
 
@@ -202,6 +224,10 @@ const BAP = (function () {
             const badgeMilik = (sesiAktif.role === 'PPTK' && milikSaya)
                 ? ` <span class="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[9px] font-bold">Milik Saya</span>`
                 : (k.pptk ? ` <span class="text-[10px] text-slate-400 font-normal">&middot; ${e(k.pptk)}</span>` : '');
+            const isDrafJam = !!k.jaminanMenyusul || !String(k.noBap || '').trim();
+            const badgeDrafJam = isDrafJam
+                ? `<div class="mt-1"><span class="px-1.5 py-0.5 bg-amber-100 text-amber-800 border border-amber-300 rounded text-[9px] font-bold inline-flex items-center gap-1" title="Nomor & Tanggal BAP kosong menunggu Jaminan Pemeliharaan"><i class="fa-solid fa-hourglass-half"></i> Draf · Jaminan Menyusul</span></div>`
+                : '';
             const badgeSpj = sudahSpj
                 ? `<div class="mt-1"><span class="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[9px] font-bold inline-flex items-center gap-1"><i class="fa-solid fa-check"></i> Sudah SPJ</span></div>`
                 : '';
@@ -210,10 +236,10 @@ const BAP = (function () {
                 : e(k.tahapBayar || '-');
             return `
             <tr class="hover:bg-blue-50/30 border-b border-slate-100">
-                <td class="py-3 px-4 font-bold text-slate-700">${k.kodeBerkas ? `<span class="px-1.5 py-0.5 mr-1.5 bg-teal-50 text-teal-800 border border-teal-200 rounded font-mono text-[10px]">${e(k.kodeBerkas)}</span>` : ''}${e(k.noKontrak || '-')}${badgeMilik}<br><span class="text-[10px] text-slate-400 font-normal">Tgl: ${formatTgl(k.tglKontrak)} &middot; ${e(k.noBap || '-')}</span></td>
+                <td class="py-3 px-4 font-bold text-slate-700">${k.kodeBerkas ? `<span class="px-1.5 py-0.5 mr-1.5 bg-teal-50 text-teal-800 border border-teal-200 rounded font-mono text-[10px]">${e(k.kodeBerkas)}</span>` : ''}${e(k.noKontrak || '-')}${badgeMilik}<br><span class="text-[10px] text-slate-400 font-normal">Tgl: ${formatTgl(k.tglKontrak)} &middot; ${isDrafJam ? '<span class="text-amber-700 font-semibold">(Belum ber-No. BAP)</span>' : e(k.noBap)}</span></td>
                 <td class="py-3 px-4 font-bold text-purple-700">${e(k.pelaksana || '-')}<br><span class="text-[10px] text-slate-500 font-normal block max-w-xs lg:max-w-md xl:max-w-2xl truncate" title="${e(k.uraian)}">${e(k.uraian || '-')}</span></td>
                 <td class="py-3 px-4 font-bold text-slate-800">${rpTeks(k.pembayaranBapIni)}${adaPotongan ? `<br><span class="text-[10px] text-slate-400 font-normal">Bruto ${rpTeks(k.nilaiBayar)} &minus; potongan ${rpTeks(k.jumlahPotongan)}</span>` : ''}</td>
-                <td class="py-3 px-4 font-bold text-blue-600 text-xs">${labelTahap}${badgeSpj}</td>
+                <td class="py-3 px-4 font-bold text-blue-600 text-xs">${labelTahap}${badgeDrafJam}${badgeSpj}</td>
                 <td class="py-3 px-4 text-center space-x-1">${aksi}</td>
             </tr>`;
         }).join('');
@@ -252,6 +278,8 @@ const BAP = (function () {
         $('detAddendum').open = false;
         $('bapJamNilai').dataset.otomatis = '';
         const rb = document.querySelector('input[name="bapSkema"][value="RETENSI"]'); if (rb) rb.checked = true;
+        if ($('bapJamMenyusul')) { $('bapJamMenyusul').checked = false; $('bapJamMenyusul').disabled = false; }
+        if ($('bapKualifikasiPph')) $('bapKualifikasiPph').value = 'KONS_KECIL';
         aturBagianForm();
         generateNomor();
     }
@@ -527,8 +555,27 @@ const BAP = (function () {
             }
         }
 
-        const jamTampil = !!t && (t.jaminan === 'WAJIB' || t.jaminan === 'OPSIONAL' || (t.jaminan === 'SKEMA' && skema === 'JAMINAN'));
-        const jamWajib = !!t && (t.jaminan === 'WAJIB' || (t.jaminan === 'SKEMA' && skema === 'JAMINAN'));
+        if (tahapBerubah && t && $('bapKualifikasiPph') && !editKode) {
+            $('bapKualifikasiPph').value = defaultKualifikasiTahap(t);
+        }
+        const editRec = editKode ? cariKontrak(editKode) : null;
+        const sudahPunyaNoBap = !!(editRec && String(editRec.noBap || '').trim() !== '');
+        const bolehMenyusul = !!t && t.jaminan === 'SKEMA' && skema === 'JAMINAN' && !sudahPunyaNoBap;
+        tampil('boxJamMenyusul', bolehMenyusul);
+        if (!bolehMenyusul && $('bapJamMenyusul')) $('bapJamMenyusul').checked = false;
+
+        const menyusul = bolehMenyusul && isJaminanMenyusul();
+        const elTglBap = $('bapTglBap');
+        if (elTglBap) {
+            elTglBap.required = !menyusul;
+            elTglBap.disabled = menyusul;
+            if (menyusul) elTglBap.value = '';
+        }
+        tampil('reqTglBap', !menyusul);
+        generateNomor();
+
+        const jamTampil = !!t && !menyusul && (t.jaminan === 'WAJIB' || t.jaminan === 'OPSIONAL' || (t.jaminan === 'SKEMA' && skema === 'JAMINAN'));
+        const jamWajib = !!t && !menyusul && (t.jaminan === 'WAJIB' || (t.jaminan === 'SKEMA' && skema === 'JAMINAN'));
         const wajibDokBast = tahap === '100 JASA';
         tampil('boxPersen', !!t && t.persenBebas);
         tampil('boxSkema', !!t && t.retensi);
@@ -624,9 +671,10 @@ const BAP = (function () {
             ${baris('Jumlah Potongan', rpTeks(hit.potongan))}
             ${baris(`Pembayaran BAP ini (termasuk PPN / bruto)${infoSisaPersen}`, rpTeks(hit.bayarIni), true, 'border-t border-slate-300')}
             ${baris('DAK / DAU', `${rpTeks(c.dak)} / ${rpTeks(hit.bayarIni - c.dak)}`)}
-            ${baris('DPP (Nilai Fisik) = Pembayaran ÷ 1,11', rpTeks(hit.dpp))}
-            ${baris('PPN 11%', rpTeks(hit.ppn))}
-            ${baris(`${labelPphTahap(t)} ${persenId(tarifPphTahap(t) * 100)}% × DPP`, rpTeks(hit.pph))}
+            ${baris('DPP Harga Jual/Penggantian (Dasar PPh) = Pembayaran ÷ 1,11', rpTeks(hit.dpp))}
+            ${baris('DPP Nilai Lain (PMK 131/2024: 11/12 × DPP)', rpTeks(hit.dppNilaiLain))}
+            ${baris('PPN 12% × DPP Nilai Lain (efektif 11%)', rpTeks(hit.ppn))}
+            ${baris(`${labelPphTahap(t)} ${persenId(tarifPphTahap(t) * 100)}% × DPP Dasar PPh`, rpTeks(hit.pph))}
             ${baris('Nilai Bersih Transfer', rpTeks(hit.bersih), true, 'border-t border-slate-300 text-emerald-700')}
             ${baris('Pembayaran s.d BAP yang lalu', rpTeks(c.sebelum))}
             ${baris('Sisa Nilai Kontrak setelah BAP ini', rpTeks(hit.rekap[4].jumlah))}
@@ -645,7 +693,15 @@ const BAP = (function () {
 
     // Pratinjau nomor BAP; nomor yang sah dibuat server saat disimpan (aman dari nomor kembar). Saat edit, nomor lama dipertahankan.
     function generateNomor() {
-        if (editKode) return;
+        if (isJaminanMenyusul()) {
+            $('bapNoBap').value = '(Draf Akhir Tahun — Nomor Register terbit saat Jaminan dilengkapi)';
+            return;
+        }
+        const editRec = editKode ? cariKontrak(editKode) : null;
+        if (editKode && editRec && String(editRec.noBap || '').trim() !== '') {
+            $('bapNoBap').value = editRec.noBap;
+            return;
+        }
         const tgl = pecahTgl(v('bapTglBap'));
         const tahun = tgl ? tgl.y : new Date().getFullYear();
         let maks = 0;
@@ -711,7 +767,24 @@ const BAP = (function () {
         if ($('bapKodeBerkas')) $('bapKodeBerkas').value = k.kodeBerkas || '';
         $('bapAddNo').value = (k.addNo && k.addNo !== '-') ? k.addNo : ''; $('bapAddTgl').value = k.addTgl || ''; $('bapAddNilai').value = k.addNilai || '';
         $('detAddendum').open = !!(k.addNo && k.addNo !== '-');
+        if ($('bapKualifikasiPph')) {
+            let kf = String(k.kualifikasiPph || '');
+            if (!kf) {
+                const trf = Number(k.tarifPph) || 0;
+                const jp = String(k.jenisPph || '');
+                if (jp.includes('22')) kf = 'BARANG_PPH22';
+                else if (jp.includes('23')) kf = 'JASA_PPH23';
+                else if (Math.abs(trf - 0.0265) < 0.0005) kf = 'KONS_MENBES';
+                else if (Math.abs(trf - 0.04) < 0.0005) kf = 'KONS_NONSBU';
+                else if (Math.abs(trf - 0.035) < 0.0005) kf = 'KONSUL_SBU';
+                else if (Math.abs(trf - 0.06) < 0.0005) kf = 'KONSUL_NONSBU';
+                else kf = defaultKualifikasiTahap(t);
+            }
+            $('bapKualifikasiPph').value = kf;
+        }
+        if ($('bapJamMenyusul')) $('bapJamMenyusul').checked = !!k.jaminanMenyusul || !String(k.noBap || '').trim();
         $('bapTglBap').value = k.tglBap || ''; $('bapNoBap').value = k.noBap || '';
+        aturBagianForm();
         if (t.persenBebas) $('bapPersen').value = k.persenBayar || t.persenDef;
         $('bapDak').value = Number(k.dak) > 0 ? k.dak : '';
         $('bapJamPenjamin').value = k.jamPenjamin || ''; $('bapJamNo').value = k.jamNo || ''; $('bapJamTgl').value = k.jamTgl || '';
@@ -720,10 +793,13 @@ const BAP = (function () {
         $('bapBastTgl').value = k.bastTgl || ''; $('bapBastNo').value = k.bastNo || ''; $('bapPernyataan').value = k.pernyataan || '';
         setCvTerpilih(String(k.pelaksana || '').trim());
         tampil('infoKontrak', false);
-        $('bannerEditNomor').textContent = `${k.noBap} · ${k.tahapBayar} · ${k.noKontrak}`;
+        const isDrafEd = !!k.jaminanMenyusul || !String(k.noBap || '').trim();
+        $('bannerEditNomor').textContent = `${isDrafEd ? 'DRAF (Jaminan Menyusul)' : k.noBap} · ${k.tahapBayar} · ${k.noKontrak}`;
         tampil('bannerEditBap', true);
-        $('judulFormBap').textContent = 'Edit Data BAP LS';
-        $('subJudulFormBap').textContent = 'Nomor BAP tetap. Seluruh nominal dihitung ulang oleh server saat disimpan.';
+        $('judulFormBap').textContent = isDrafEd ? 'Lengkapi Draf BAP LS (Jaminan Pemeliharaan)' : 'Edit Data BAP LS';
+        $('subJudulFormBap').textContent = isDrafEd
+            ? 'Hapus centang "Jaminan Pemeliharaan Menyusul", isi data Jaminan & Tanggal BAP untuk menerbitkan Nomor Register BAP resmi.'
+            : 'Nomor BAP tetap. Seluruh nominal dihitung ulang oleh server saat disimpan.';
         $('btnSubmitBap').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan';
         hitungLive();
         openModal('modalFormBap');
@@ -753,11 +829,14 @@ const BAP = (function () {
         const addIsi = [v('bapAddNo'), v('bapAddTgl'), Number(v('bapAddNilai')) > 0 ? '1' : ''];
         if (addIsi.some(Boolean) && !addIsi.every(Boolean)) { showToast('Data addendum harus lengkap (nomor, tanggal, nilai) atau dikosongkan semua.', 'error'); return; }
 
+        const menyusul = (t.jaminan === 'SKEMA' && c.skema === 'JAMINAN') && isJaminanMenyusul();
         const jamIsi = ['bapJamPenjamin', 'bapJamNo', 'bapJamTgl', 'bapJamBerlakuMulai', 'bapJamBerlakuAkhir'].map(v).concat([Number(v('bapJamNilai')) > 0 ? '1' : '']);
-        const jamWajib = t.jaminan === 'WAJIB' || (t.jaminan === 'SKEMA' && c.skema === 'JAMINAN');
-        const jamPakai = jamWajib || t.jaminan === 'OPSIONAL';
+        const jamWajib = !menyusul && (t.jaminan === 'WAJIB' || (t.jaminan === 'SKEMA' && c.skema === 'JAMINAN'));
+        const jamPakai = !menyusul && (jamWajib || t.jaminan === 'OPSIONAL');
+        if (!menyusul && !v('bapTglBap')) { showToast('Tanggal BAP wajib diisi.', 'warning'); return; }
         if (jamPakai && (jamWajib || jamIsi.some(Boolean)) && !jamIsi.every(Boolean)) { showToast('Data ' + t.labelJaminan + ' harus lengkap (penjamin, nomor, tanggal, nilai, berlaku mulai, berlaku sampai).', 'error'); return; }
         if (jamPakai && v('bapJamBerlakuMulai') && v('bapJamBerlakuAkhir') && v('bapJamBerlakuAkhir') < v('bapJamBerlakuMulai')) { showToast('Tanggal "Berlaku Sampai" tidak boleh lebih awal dari "Berlaku Mulai".', 'warning'); return; }
+        if (jamPakai && t.jaminan === 'SKEMA' && c.skema === 'JAMINAN' && v('bapTglBap') && v('bapJamTgl') && v('bapTglBap') < v('bapJamTgl')) { showToast('Tanggal BAP tidak boleh lebih awal dari Tanggal Jaminan Pemeliharaan.', 'warning'); return; }
 
         const edit = !!editKode;
         const ok = await tanyaKonfirmasi({
@@ -787,7 +866,8 @@ const BAP = (function () {
             program: v('bapProgram'), kegiatan: v('bapKegiatan'), subKegiatan: v('bapSubKegiatan'), uraian: v('bapUraian'),
             noKontrak: v('bapNoKontrak'), tglKontrak: v('bapTglKontrak'), nilaiKontrak, kodeBerkas: v('bapKodeBerkas'),
             tahapBayar: c.tahap, persen: t.persenBebas ? c.persen : 100, skemaRetensi: c.skema,
-            tglBap: v('bapTglBap'), dak: c.dak,
+            jaminanMenyusul: menyusul, kualifikasiPph: kualifikasiTerpilih(t),
+            tglBap: menyusul ? '' : v('bapTglBap'), dak: c.dak,
             addNo: v('bapAddNo'), addTgl: v('bapAddTgl'), addNilai: Number(v('bapAddNilai')) || 0,
             jamPenjamin: jamPakai ? v('bapJamPenjamin') : '', jamNo: jamPakai ? v('bapJamNo') : '', jamNilai: jamPakai ? Number(v('bapJamNilai')) || 0 : 0,
             jamTgl: jamPakai ? v('bapJamTgl') : '',
@@ -804,7 +884,7 @@ const BAP = (function () {
                 terapkanHasil(res);            // tabel riwayat langsung menampilkan data terbaru
                 closeModal('modalFormBap');    // modal tertutup otomatis
                 resetForm();
-                showToast(res.mode === 'update' ? 'Perubahan BAP tersimpan.' : 'BAP tersimpan: ' + res.noBap);
+                showToast(res.noBap ? (res.mode === 'update' ? 'BAP tersimpan: ' + res.noBap : 'BAP tersimpan: ' + res.noBap) : 'Draf BAP Akhir Tahun tersimpan (Nomor & Tanggal BAP kosong menunggu Jaminan Pemeliharaan).');
                 tarikDataDariServer(true);     // selaraskan data transaksi (penyedia baru sudah masuk lokal via terapkanHasil)
             })
             .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi Terputus: ' + err.message + '\nPeriksa tabel Riwayat sebelum mencoba lagi agar tidak terjadi data ganda.', 'error'); })
@@ -917,7 +997,8 @@ const BAP = (function () {
         const bruto = pengUmRaw > 0 ? Math.max(0, brutoRaw - pengUmRaw) : brutoRaw;
         const retensi = Math.round(Number(rec.potRetensi) || 0);
         const pengUm = 0;
-        const hit = hitungInti({ aktif, bruto, retensi, pengUm, sebelum, tarif: tarifPphTahap(cfg) });
+        const tarifRec = Number(rec.tarifPph) > 0 ? Number(rec.tarifPph) : BAP_CONFIG.pph[cfg.pph].tarif;
+        const hit = hitungInti({ aktif, bruto, retensi, pengUm, sebelum, tarif: tarifRec });
         const dak = Math.round(Number(rec.dak) || 0);
         const dau = hit.bayarIni - dak;
 
@@ -926,12 +1007,13 @@ const BAP = (function () {
             : (Number(rec.persenBayar) || (aktif > 0 ? (bruto / aktif) * 100 : 0));
         const persenTampil = persenId(Math.round(persenNum * 100) / 100);
 
+        const isDrafJam = !!rec.jaminanMenyusul || !String(rec.noBap || '').trim();
         const tb = pecahTgl(rec.tglBap);
-        const hari = tb ? HARI_ID[new Date(Date.UTC(tb.y, tb.m - 1, tb.d)).getUTCDay()] : '-';
-        const tglTerb = tb ? terbilangId(tb.d) : '-';
-        const blnTxt = tb ? BULAN_ID[tb.m - 1] : '-';
-        const thTerb = tb ? terbilangId(tb.y) : '-';
-        const tglBapTxt = tb ? tglPanjangId(rec.tglBap) : '-';
+        const hari = tb ? HARI_ID[new Date(Date.UTC(tb.y, tb.m - 1, tb.d)).getUTCDay()] : '..................';
+        const tglTerb = tb ? terbilangId(tb.d) : '..................';
+        const blnTxt = tb ? BULAN_ID[tb.m - 1] : '..................';
+        const thTerb = tb ? terbilangId(tb.y) : '..................';
+        const tglBapTxt = tb ? tglPanjangId(rec.tglBap) : '........................................';
         const tahunAnggaranTampil = tb ? String(tb.y) : String(CONFIG.TAHUN_ANGGARAN || 2027);
         const logoUrl = new URL('Logo_KabBlitar.png', window.location.href).href;
 
@@ -960,7 +1042,14 @@ const BAP = (function () {
             };
         };
         const jamUm = fmtJam((rec.tahapBayar === 'UM' || rec.tahapBayar === 'UM JASA') ? rec : (rec.tahapBayar === 'I (100)' ? rowUm : null));
-        const jamPm = fmtJam((rec.tahapBayar === 'I (100)' || rec.tahapBayar === '100') ? rec : null);
+        const jamPmRaw = fmtJam((rec.tahapBayar === 'I (100)' || rec.tahapBayar === '100') ? rec : null);
+        const jamPm = jamPmRaw || ((rec.skemaRetensi === 'JAMINAN' && isDrafJam) ? {
+            penjamin: '............................................................',
+            no: '........................................',
+            tgl: '..............................',
+            nilai: Math.round(aktif * BAP_CONFIG.retensiPersen),
+            berlaku: '.................... s.d. ....................'
+        } : null);
 
         // Helper baris blok Poin II.8 sejajar langsung dengan grid Romawi II (tanpa margin negatif)
         const blokJaminanHtml = (noUtama, abjad, judulKiriHtml, labelJam, j, spasiAtas) => `
@@ -1232,8 +1321,9 @@ const BAP = (function () {
                 </div>
             </div>
 
+            ${isDrafJam ? `<div class="no-print" style="background:#fef3c7;border:1px solid #f59e0b;color:#92400e;padding:6px 10px;border-radius:6px;font-size:8.5pt;margin-bottom:8px;"><b>DRAF AKHIR TAHUN (Jaminan Pemeliharaan Menyusul):</b> Nomor &amp; Tanggal BAP sengaja dikosongkan dan belum mengambil nomor register. Lengkapi data Jaminan &amp; Tanggal BAP lewat <b>Edit Data</b> sebelum Verifikator menyetujui SPJ LS.</div>` : ''}
             <div class="judul">BERITA ACARA PEMBAYARAN</div>
-            <div class="nomor">Nomor : ${e(rec.noBap || '-')}</div>
+            <div class="nomor">Nomor : ${isDrafJam ? `B/BAP-LS/................./409.13.1/${e(tahunAnggaranTampil)}` : e(rec.noBap || '-')}</div>
 
             <p class="pembuka">Pada hari ini <b>${e(hari)}</b> tanggal <b>${e(tglTerb)}</b> bulan <b>${e(blnTxt)}</b> tahun <b>${e(thTerb)}</b> kami yang bertandatangan dibawah ini:</p>
 
@@ -1455,8 +1545,10 @@ const BAP = (function () {
         pdfUrl = ''; pdfNama = ''; htmlPreviewTerakhir = '';
     }
     function isiBannerPajak(p) {
+        const dppVal = Math.round(Number(p.dpp) || 0);
         $('pjBayar').textContent = rpTeks(p.pembayaranBapIni);
-        $('pjDpp').textContent = rpTeks(p.dpp);
+        $('pjDpp').textContent = rpTeks(dppVal);
+        if ($('pjDppNilaiLain')) $('pjDppNilaiLain').textContent = rpTeks(Math.round(dppVal * 11 / 12));
         $('pjPpn').textContent = rpTeks(p.ppn);
         $('pjPphLabel').textContent = `${p.jenisPph || 'PPh'} ${persenId((Number(p.tarifPph) || 0) * 100)}%`;
         $('pjPph').textContent = rpTeks(p.nilaiPph);
@@ -1476,7 +1568,7 @@ const BAP = (function () {
         previewKode = k.kodeSpj;
         bersihkanPdf();
         tampil('pesanPeringatanPdf', false);
-        $('judulPreviewBap').textContent = `${k.noBap} · ${k.tahapBayar}`;
+        $('judulPreviewBap').textContent = `${k.noBap || 'DRAF (Jaminan Menyusul)'} · ${k.tahapBayar}`;
         tampil('btnEditDariPreview', bolehEdit(k));
 
         const m = masterBap();

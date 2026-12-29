@@ -569,29 +569,43 @@ const PB = (function () {
         const b = Math.max(0, Math.round(Number(it.bruto) || 0));
         const sk = it.skemaPajak || 'MANUAL';
         if (sk === 'BEBAS') { it.jenisPajak = ''; it.dpp = 0; it.potPajak = 0; }
-        else if (sk === 'PPH21_5') { it.jenisPajak = 'PPh 21 (5%)'; it.dpp = b; it.potPajak = Math.round(b * 0.05); }
-        else if (sk === 'PPH21_15') { it.jenisPajak = 'PPh 21 (15%)'; it.dpp = b; it.potPajak = Math.round(b * 0.15); }
+        else if (sk === 'PPH21_ASN_0') { it.jenisPajak = 'PPh 21 Final ASN Gol I-II (0%)'; it.dpp = b; it.potPajak = 0; }
+        else if (sk === 'PPH21_5') { it.jenisPajak = 'PPh 21 Final ASN Gol III (5%)'; it.dpp = b; it.potPajak = Math.round(b * 0.05); }
+        else if (sk === 'PPH21_15') { it.jenisPajak = 'PPh 21 Final ASN Gol IV (15%)'; it.dpp = b; it.potPajak = Math.round(b * 0.15); }
+        else if (sk === 'PPH21_NON_ASN') {
+            // PP 58/2023 & PMK 168/2023: Bukan Pegawai = Tarif Ps. 17 (5%) x 50% Bruto = 2,5%
+            it.jenisPajak = 'PPh 21 Bukan Pegawai (2,5%)';
+            it.dpp = Math.round(b * 0.50);
+            it.potPajak = Math.round(b * 0.025);
+        }
         else if (sk === 'PPH23_2') { it.jenisPajak = 'PPh 23 (2%)'; it.dpp = b; it.potPajak = Math.round(b * 0.02); }
+        else if (sk === 'MAMIN_DAERAH') {
+            const dpp = Math.round((100 / 110) * b);
+            it.jenisPajak = 'PBJT Mamin 10% (Daerah)';
+            it.dpp = dpp;
+            it.potPajak = Math.round(dpp * 0.10);
+        }
         else if (sk === 'MAMIN_PPH21') {
-            // Pola BKU 2027: Pajak Daerah 10% (10/110) + PPh 21 2,5% dari DPP (100/110)
+            // UU HKPD PBJT Mamin 10% (Daerah) + PPh 21 Bukan Pegawai 2,5% (otomatis dipecah saat finalisasi PB)
             const dpp = Math.round((100 / 110) * b);
             const pjkDaerah = Math.round(dpp * 0.10);
             const pph21 = Math.round(dpp * 0.025);
-            it.jenisPajak = 'Pajak Mamin 10% + PPh 21';
+            it.jenisPajak = 'PBJT Mamin 10% + PPh 21';
             it.dpp = dpp;
             it.potPajak = pjkDaerah + pph21;
         } else if (sk === 'MAMIN_PPH23') {
             const dpp = Math.round((100 / 110) * b);
             const pjkDaerah = Math.round(dpp * 0.10);
             const pph23 = Math.round(dpp * 0.02);
-            it.jenisPajak = 'Pajak Mamin 10% + PPh 23';
+            it.jenisPajak = 'PBJT Mamin 10% + PPh 23';
             it.dpp = dpp;
             it.potPajak = pjkDaerah + pph23;
         } else if (sk === 'PPN_PPH22') {
+            // PMK 131/2024: PPN 12% x DPP Nilai Lain (11/12) = efektif 11% + PPh 22 1,5%
             const dpp = Math.round(b / 1.11);
             const ppn = b - dpp;
             const pph22 = Math.round(dpp * 0.015);
-            it.jenisPajak = 'PPN 11% + PPh 22';
+            it.jenisPajak = 'PPN 12% (11/12) + PPh 22';
             it.dpp = dpp;
             it.potPajak = ppn + pph22;
         }
@@ -668,12 +682,15 @@ const PB = (function () {
                 <td class="p-1.5 min-w-[135px]">
                     <select id="pbRowSkema_${idx}" onchange="PB.ubahFieldItem(${idx},'skemaPajak',this.value)" class="w-full px-1.5 py-1 border border-slate-200 rounded text-[10px] bg-slate-50 outline-none mb-1">
                         <option value="BEBAS" ${it.skemaPajak === 'BEBAS' ? 'selected' : ''}>Bebas Pajak (0)</option>
-                        <option value="PPH21_5" ${it.skemaPajak === 'PPH21_5' ? 'selected' : ''}>PPh 21 (5%)</option>
-                        <option value="PPH21_15" ${it.skemaPajak === 'PPH21_15' ? 'selected' : ''}>PPh 21 (15%)</option>
-                        <option value="PPH23_2" ${it.skemaPajak === 'PPH23_2' ? 'selected' : ''}>PPh 23 (2%)</option>
-                        <option value="MAMIN_PPH21" ${it.skemaPajak === 'MAMIN_PPH21' ? 'selected' : ''}>Mamin 10%+PPh21</option>
-                        <option value="MAMIN_PPH23" ${it.skemaPajak === 'MAMIN_PPH23' ? 'selected' : ''}>Mamin 10%+PPh23</option>
-                        <option value="PPN_PPH22" ${it.skemaPajak === 'PPN_PPH22' ? 'selected' : ''}>PPN 11%+PPh22</option>
+                        <option value="PPH21_ASN_0" ${it.skemaPajak === 'PPH21_ASN_0' ? 'selected' : ''}>PPh 21 ASN Gol I-II (0%)</option>
+                        <option value="PPH21_5" ${it.skemaPajak === 'PPH21_5' ? 'selected' : ''}>PPh 21 ASN Gol III (5%)</option>
+                        <option value="PPH21_15" ${it.skemaPajak === 'PPH21_15' ? 'selected' : ''}>PPh 21 ASN Gol IV (15%)</option>
+                        <option value="PPH21_NON_ASN" ${it.skemaPajak === 'PPH21_NON_ASN' ? 'selected' : ''}>PPh 21 Bukan Pegawai (2,5%)</option>
+                        <option value="PPH23_2" ${it.skemaPajak === 'PPH23_2' ? 'selected' : ''}>PPh 23 Jasa (2%)</option>
+                        <option value="MAMIN_DAERAH" ${it.skemaPajak === 'MAMIN_DAERAH' ? 'selected' : ''}>PBJT Mamin Daerah 10%</option>
+                        <option value="MAMIN_PPH21" ${it.skemaPajak === 'MAMIN_PPH21' ? 'selected' : ''}>PBJT 10% + PPh 21 (2,5%)</option>
+                        <option value="MAMIN_PPH23" ${it.skemaPajak === 'MAMIN_PPH23' ? 'selected' : ''}>PBJT 10% + PPh 23 (2%)</option>
+                        <option value="PPN_PPH22" ${it.skemaPajak === 'PPN_PPH22' ? 'selected' : ''}>PPN 12%×11/12 + PPh 22</option>
                         <option value="MANUAL" ${it.skemaPajak === 'MANUAL' ? 'selected' : ''}>Input Manual</option>
                     </select>
                     <input type="number" id="pbRowPotPajak_${idx}" min="0" step="1" value="${it.potPajak || 0}" oninput="PB.ubahFieldItem(${idx},'potPajak',this.value)" class="w-full px-2 py-1 border border-slate-300 rounded text-xs font-mono text-right outline-none focus:border-amber-500">
@@ -1390,6 +1407,8 @@ const PB = (function () {
         if (!tbody) return;
         const q = (v('cariPajakGu') || '').toLowerCase();
         const fSt = v('filterStatusPajakGu') || 'ALL';
+        const fKat = v('filterKategoriPajakGu') || 'ALL';
+        const getKat = (p) => String(p.kategoriPajak || (/mamin|pbjt|daerah/i.test(String(p.jenisPajak || '')) ? 'DAERAH' : 'PUSAT')).toUpperCase();
         const semua = listPajak();
         let totPjk = 0, sdhSetor = 0, blmSetor = 0;
         semua.forEach(p => {
@@ -1405,6 +1424,7 @@ const PB = (function () {
             const isSetor = !!(p.ntpn || p.statusLapor === 'SUDAH_SETOR' || p.statusLapor === 'BUPOT' || p.statusLapor === 'LAPOR');
             if (fSt === 'BELUM' && isSetor) return false;
             if (fSt === 'SUDAH' && !isSetor) return false;
+            if (fKat !== 'ALL' && getKat(p) !== fKat) return false;
             if (q && !`${p.uraianBelanja} ${p.jenisPajak} ${p.namaRekanan} ${p.noSpm} ${p.ntpn} ${p.idBilling}`.toLowerCase().includes(q)) return false;
             return true;
         });
@@ -1422,28 +1442,38 @@ const PB = (function () {
             return `<tr class="hover:bg-orange-50/30 transition-colors">
                 <td class="py-2.5 px-3 whitespace-nowrap text-slate-500 align-top">${formatTanggalIndo(p.tglPb)}<div class="text-[9px] font-bold text-slate-400">${e(p.bulan || '-')} &middot; ${e(p.jenisSpm)}</div></td>
                 <td class="py-2.5 px-3 max-w-[230px] whitespace-normal break-words align-top"><div class="font-semibold text-slate-800">${e(p.uraianBelanja)}</div>${p.noSpm ? `<div class="text-[10px] font-mono text-slate-500 break-all mt-0.5">SPM: ${e(p.noSpm)}</div>` : ''}</td>
-                <td class="py-2.5 px-3 whitespace-nowrap align-top"><span class="px-1.5 py-0.5 bg-orange-50 text-orange-800 border border-orange-200 rounded font-bold text-[10px]">${e(p.jenisPajak)}</span>${p.kodeAkunPajak ? `<div class="text-[10px] font-mono text-slate-400 mt-0.5">${e(p.kodeAkunPajak)}</div>` : ''}</td>
+                <td class="py-2.5 px-3 whitespace-nowrap align-top"><span class="px-1.5 py-0.5 ${getKat(p) === 'DAERAH' ? 'bg-teal-50 text-teal-800 border-teal-200' : 'bg-orange-50 text-orange-800 border-orange-200'} border rounded font-bold text-[10px]">${e(p.jenisPajak)}</span><div class="mt-0.5 flex items-center gap-1"><span class="px-1 py-0.2 rounded text-[8.5px] font-bold ${getKat(p) === 'DAERAH' ? 'bg-teal-100 text-teal-800' : 'bg-slate-100 text-slate-600'}">${getKat(p) === 'DAERAH' ? 'DAERAH' : 'PUSAT'}</span>${p.kodeAkunPajak ? `<span class="text-[10px] font-mono text-slate-400">${e(p.kodeAkunPajak)}</span>` : ''}</div></td>
                 <td class="py-2.5 px-3 text-right font-mono text-slate-600 whitespace-nowrap align-top">${numId(p.dpp)}</td>
                 <td class="py-2.5 px-3 text-right font-mono font-bold text-orange-800 whitespace-nowrap align-top">${rp(p.jumlahPajak)}</td>
                 <td class="py-2.5 px-3 max-w-[160px] whitespace-normal break-words align-top"><div class="font-semibold text-slate-700">${e(p.namaRekanan || '-')}</div><div class="text-[10px] font-mono text-slate-400">${e(p.npwpNik || '-')}</div></td>
                 <td class="py-2.5 px-3 whitespace-nowrap align-top">
                     <div>${stBadge}</div>
-                    ${p.ntpn ? `<div class="text-[10px] font-mono text-emerald-700 font-bold mt-0.5">NTPN: ${e(p.ntpn)}</div>` : ''}
+                    ${p.ntpn ? `<div class="text-[10px] font-mono text-emerald-700 font-bold mt-0.5">${getKat(p) === 'DAERAH' ? 'No. STS:' : 'NTPN:'} ${e(p.ntpn)}</div>` : ''}
                     ${p.idBilling ? `<div class="text-[10px] font-mono text-slate-500">Bill: ${e(p.idBilling)}</div>` : ''}
                 </td>
                 <td class="py-2.5 px-3 text-center whitespace-nowrap align-top">
-                    ${canEdit ? `<button type="button" onclick="PB.bukaModalPajak('${e(p.idPajak)}')" class="px-2.5 py-1 bg-orange-600 hover:bg-orange-700 text-white rounded text-[10px] font-bold"><i class="fa-solid fa-pen-to-square me-1"></i>NTPN</button>
+                    ${canEdit ? `<button type="button" onclick="PB.bukaModalPajak('${e(p.idPajak)}')" class="px-2.5 py-1 ${getKat(p) === 'DAERAH' ? 'bg-teal-600 hover:bg-teal-700' : 'bg-orange-600 hover:bg-orange-700'} text-white rounded text-[10px] font-bold"><i class="fa-solid fa-pen-to-square me-1"></i>${getKat(p) === 'DAERAH' ? 'STS' : 'NTPN'}</button>
                     <button type="button" onclick="PB.hapusPajak('${e(p.idPajak)}')" class="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded text-[10px] font-bold ml-1"><i class="fa-solid fa-trash"></i></button>` : '-'}
                 </td>
             </tr>`;
         }).join('');
     }
 
+    function perbaruiLabelPajakModal() {
+        const isDaerah = v('pjkKategori') === 'DAERAH';
+        if ($('lblPjkNtpn')) $('lblPjkNtpn').textContent = isDaerah ? 'No. STS / Bukti Setor Kas Daerah' : 'NTPN (Nomor Transaksi Penerimaan Negara)';
+        if ($('lblPjkBilling')) $('lblPjkBilling').textContent = isDaerah ? 'Kode Billing Pajak Daerah (Bapenda)' : 'ID Billing DJP (Coretax)';
+    }
+
     function bukaModalPajak(idPajak) {
         if (!bolehKelola()) return;
         const p = idPajak ? listPajak().find(x => x.idPajak === idPajak) : null;
         $('pjkFormId').value = p ? p.idPajak : '';
-        $('pjkModalJudul').textContent = p ? 'Lengkapi NTPN / Billing & Status Pajak' : 'Input Pajak Manual';
+        $('pjkModalJudul').textContent = p ? 'Lengkapi NTPN / No. STS & Status Pajak' : 'Input Pajak Manual';
+        if ($('pjkKategori')) {
+            const katDef = p ? (p.kategoriPajak || (/mamin|pbjt|daerah/i.test(String(p.jenisPajak || '')) ? 'DAERAH' : 'PUSAT')) : 'PUSAT';
+            $('pjkKategori').value = katDef;
+        }
         $('pjkNoSpm').value = p ? p.noSpm : '';
         $('pjkNoSp2d').value = p ? p.noSp2d : '';
         $('pjkUraian').value = p ? p.uraianBelanja : '';
@@ -1459,6 +1489,7 @@ const PB = (function () {
         $('pjkNtpn').value = p ? p.ntpn : '';
         $('pjkBilling').value = p ? p.idBilling : '';
         $('pjkStatus').value = p ? (p.statusLapor || 'BELUM_SETOR') : 'BELUM_SETOR';
+        perbaruiLabelPajakModal();
         openModal('modalPajakGuForm');
     }
 
@@ -1471,7 +1502,7 @@ const PB = (function () {
             noSpm: v('pjkNoSpm'), noSp2d: v('pjkNoSp2d'), uraianBelanja: v('pjkUraian'),
             jenisSpm: v('pjkJenisSpm'), bulan: v('pjkBulan'),
             kodeAkunBelanja: v('pjkKodeBelanja'), kodeAkunPajak: v('pjkKodePajak'),
-            jenisPajak: v('pjkJenisPajak'), dpp: v('pjkDpp'), jumlahPajak: v('pjkJumlah'),
+            jenisPajak: v('pjkJenisPajak'), kategoriPajak: v('pjkKategori') || 'PUSAT', dpp: v('pjkDpp'), jumlahPajak: v('pjkJumlah'),
             namaRekanan: v('pjkRekanan'), npwpNik: v('pjkNpwp'),
             ntpn: v('pjkNtpn'), idBilling: v('pjkBilling'), statusLapor: v('pjkStatus')
         })
@@ -1646,8 +1677,8 @@ const PB = (function () {
             unduhExcel(head, data, 'REKAP_KWT_' + ta, 'REKAP_KWT_' + ta);
         } else if (jenis === 'PAJAK') {
             const c = cfg();
-            const head = ['No', 'No. SPM', 'Nilai Belanja', 'No. SP2D', 'Uraian Belanja', 'Bulan', 'Jenis SPM', 'Nama SKPD', 'NPWP Dinas', 'Kode Akun Belanja', 'Kode Akun Pajak', 'Jenis Pajak', 'DPP', 'Jumlah Pajak', 'Nama Rekanan', 'NPWP/NIK', 'NTPN', 'ID Billing', 'Status'];
-            const data = listPajak().map((p, i) => [i + 1, p.noSpm, p.nilaiBelanja, p.noSp2d, p.uraianBelanja, p.bulan, p.jenisSpm, c.nama_dinas, c.npwp_dinas, p.kodeAkunBelanja, p.kodeAkunPajak, p.jenisPajak, p.dpp, p.jumlahPajak, p.namaRekanan, p.npwpNik, p.ntpn, p.idBilling, p.statusLapor]);
+            const head = ['No', 'Kategori Pajak', 'No. SPM', 'Nilai Belanja', 'No. SP2D', 'Uraian Belanja', 'Bulan', 'Jenis SPM', 'Nama SKPD', 'NPWP Dinas', 'Kode Akun Belanja', 'Kode Akun Pajak', 'Jenis Pajak', 'DPP', 'Jumlah Pajak', 'Nama Rekanan', 'NPWP/NIK', 'NTPN / No. STS Daerah', 'ID Billing', 'Status'];
+            const data = listPajak().map((p, i) => [i + 1, p.kategoriPajak || (/mamin|pbjt|daerah/i.test(String(p.jenisPajak || '')) ? 'DAERAH' : 'PUSAT'), p.noSpm, p.nilaiBelanja, p.noSp2d, p.uraianBelanja, p.bulan, p.jenisSpm, c.nama_dinas, c.npwp_dinas, p.kodeAkunBelanja, p.kodeAkunPajak, p.jenisPajak, p.dpp, p.jumlahPajak, p.namaRekanan, p.npwpNik, p.ntpn, p.idBilling, p.statusLapor]);
             unduhExcel(head, data, 'REKAP_PAJAK_GU_' + ta, 'REKAP_PAJAK_GU_' + ta);
         }
     }
@@ -1660,7 +1691,7 @@ const PB = (function () {
         cetakSuratPb, cetakLembarVerif,
         bukaModalBku, simpanBku, hapusBku,
         bukaModalKwt, simpanKwt, hapusKwt,
-        bukaModalPajak, simpanPajakGu, hapusPajak,
+        perbaruiLabelPajakModal, bukaModalPajak, simpanPajakGu, hapusPajak,
         isiFormConfigPb, simpanConfigPb,
         renderMasterPenerima, editMasterPenerima, resetMasterPenerima, simpanMasterPenerima, hapusMasterPenerima,
         exportExcel
