@@ -1059,6 +1059,7 @@ const PB = (function () {
                 </tfoot>
             </table>
 
+            ${Number(h.totalPotBank) > 0 ? `<div style="margin-top:4px;font-size:8.4px;color:#1e293b;border:1px dashed #64748b;padding:4px 6px;"><b>Catatan Biaya Transfer Antarbank:</b> Potongan bank sebesar <b>Rp ${numId(h.totalPotBank)}</b> untuk transfer ke rekening selain Bank Jatim dibebankan dari nilai netto sesuai ketentuan perbankan/persetujuan penerima. Nilai kwitansi tanda terima dicatat sebesar Jumlah Bruto dengan melampirkan bukti pemindahbukuan ini.</div>` : ''}
             <div class="penutup">Kami bertanggungjawab penuh atas kebenaran data yang kami sampaikan, demikian atas kerjasamanya disampaikan terima kasih.</div>
 
             <div class="ttd-grid">
@@ -1260,8 +1261,8 @@ const PB = (function () {
             <td class="py-2.5 px-2.5 text-right font-mono font-extrabold ${r._saldo < 0 ? 'text-red-600' : 'text-sipd-navy'} bg-slate-50/70 whitespace-nowrap align-top">${numId(r._saldo)}</td>
             <td class="py-2.5 px-2.5 max-w-[160px] whitespace-normal break-all text-[10px] font-mono text-slate-500 align-top">${r.noSpm ? `${e(r.noSpm)}<br><span class="text-slate-400">${formatTanggalIndo(r.tglSpm)}</span>` : '-'}</td>
             <td class="py-2.5 px-2.5 text-center whitespace-nowrap align-top">
-                ${canEdit ? `<button type="button" onclick="PB.bukaModalBku('${e(r.idBku)}')" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded text-[10px] font-bold"><i class="fa-solid fa-pen"></i></button>
-                ${(!r.idPb || sesiAktif.role === 'SUPER_ADMIN') ? `<button type="button" onclick="PB.hapusBku('${e(r.idBku)}')" class="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded text-[10px] font-bold ml-1"><i class="fa-solid fa-trash"></i></button>` : ''}` : '-'}
+                ${canEdit ? `<button type="button" onclick="PB.bukaModalBku('${e(r.idBku)}')" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded text-[10px] font-bold" title="Lengkapi No. SPM / keterangan"><i class="fa-solid fa-pen"></i></button>
+                ${!r.idPb ? `<button type="button" onclick="PB.hapusBku('${e(r.idBku)}')" class="px-2 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded text-[10px] font-bold ml-1" title="Hapus baris BKU manual"><i class="fa-solid fa-trash"></i></button>` : `<span class="inline-flex items-center px-1.5 py-1 text-slate-400 text-[10px] ml-0.5" title="Terkunci otomatis dari Surat PB Sah (sesuai rekening koran Bank Jatim)"><i class="fa-solid fa-lock"></i></span>`}` : '-'}
             </td>
         </tr>`).join('');
     }

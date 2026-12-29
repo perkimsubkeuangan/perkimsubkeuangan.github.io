@@ -504,6 +504,7 @@
                                 <option value="CAIR_SP2D">Cair SP2D (LS)</option>
                                 <option value="SUDAH DIPINDAHBUKUKAN">Selesai PB</option>
                                 <option value="DITOLAK">Ditolak</option>
+                                <option value="DIBATALKAN">Dibatalkan (Void)</option>
                             </select>
                             <select id="selectSortSpj" onchange="terapkanFilterDanSort()" class="border border-slate-200 rounded px-2 py-1.5 text-xs outline-none bg-white focus:border-sipd-emerald cursor-pointer">
                                 <option value="TGL_DESC">Terbaru</option>
@@ -2066,6 +2067,13 @@
                     <label class="block text-xs font-bold text-slate-700 mb-1">No. Ordner / Lokasi Rak <span class="font-normal text-slate-400">(Opsional)</span></label>
                     <input type="text" id="arsipOrdnerInput" maxlength="120" placeholder="Cth: Ordner GU-04 / Rak B2 / Lemari 1" class="w-full px-3 py-2 border border-slate-300 rounded text-sm outline-none focus:border-sky-600">
                 </div>
+                <div id="boxArsipBapTtd" class="hidden bg-purple-50 border border-purple-200 rounded-lg p-3 space-y-1">
+                    <label class="flex items-start gap-2 text-xs text-purple-950 font-semibold cursor-pointer">
+                        <input type="checkbox" id="arsipBapTtdChk" class="mt-0.5 rounded">
+                        <span>Scan / berkas fisik <b>BAP bertanda tangan basah/TTE &amp; bermeterai</b> sudah tersimpan di arsip</span>
+                    </label>
+                    <p class="text-[10px] text-purple-800 ml-5 leading-relaxed">Sesuai UU No. 43/2009 Kearsipan, cetakan PDF BAP dari sistem hanya salinan kerja; bukti hukum arsip adalah hasil pindai BAP yang sudah ditandatangani &amp; bermeterai.</p>
+                </div>
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
                     <button type="button" onclick="closeModal('modalArsipSpj')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded text-xs">Batal</button>
                     <button type="submit" id="btnSimpanArsipSpj" class="px-5 py-2 bg-sky-700 hover:bg-sky-800 text-white font-bold rounded shadow-sm text-xs flex items-center gap-1.5"><i class="fa-solid fa-floppy-disk"></i> Simpan Status Arsip</button>
@@ -2317,6 +2325,7 @@
                         <div><span class="text-[10px] text-slate-500 block font-bold uppercase">Total Pot. Bank</span><span id="pbTotBank" class="font-mono font-bold text-slate-600">Rp 0</span></div>
                         <div><span class="text-[10px] text-slate-500 block font-bold uppercase">Total Netto Transfer</span><span id="pbTotNetto" class="font-mono font-extrabold text-emerald-700">Rp 0</span></div>
                         <div class="col-span-2 sm:col-span-4 border-t border-slate-200 pt-2 text-[11px] text-slate-600">Terbilang Bruto: <b id="pbTerbilangPreview" class="italic capitalize text-sipd-navy">-</b></div>
+                        <div class="col-span-2 sm:col-span-4 bg-blue-50/80 border border-blue-200 rounded px-2.5 py-1.5 text-[10px] text-blue-900 leading-relaxed"><i class="fa-solid fa-scale-balanced text-blue-600 me-1"></i><b>Kesesuaian Kwitansi &amp; Biaya Transfer Antarbank:</b> Potongan bank (default Rp 2.900 untuk selain Bank Jatim) dipotong dari nilai netto penerima dan tercantum jelas pada Surat PB A4. Nilai kwitansi tanda terima dicatat sebesar <b>Jumlah Bruto</b> (hak penerima sebelum pajak &amp; biaya transfer) disertai salinan Bukti PB ini.</div>
                     </div>
                 </div>
 
@@ -2367,7 +2376,7 @@
                     <div class="font-bold"><i class="fa-solid fa-bolt me-1"></i>Tindakan otomatis setelah file terunggah:</div>
                     <div id="upPbInfoSpjGu">&bull; Status SPJ GU otomatis menjadi <b>SUDAH DIPINDAHBUKUKAN</b> + Email notifikasi ke PPTK + masuk Arsip SPJ Clear.</div>
                     <div>&bull; Transaksi otomatis tercatat pada <b>Buku Kas Umum (BKU)</b>.</div>
-                    <div>&bull; Rincian belanja GU otomatis mendapat nomor <b>Rekap Kwitansi (KWT-GU)</b>.</div>
+                    <div>&bull; Rincian belanja GU otomatis mendapat nomor <b>Rekap Kwitansi (KWT-GU)</b> &mdash; <i>pastikan tanggal kwitansi tanda terima fisik selaras dengan Tanggal Cair PB ini</i>.</div>
                     <div>&bull; Baris dengan potongan pajak otomatis masuk ke <b>Rekap Pajak GU</b>.</div>
                 </div>
 
@@ -2727,6 +2736,31 @@
         </div>
     </div>
 
+    <!-- MODAL ALASAN PEMBATALAN / VOID TERCATAT (KHUSUS SUPER_ADMIN — SPIP) -->
+    <div id="modalVoidAlasan" class="fixed inset-0 bg-sipd-navy/70 backdrop-blur-sm z-[9600] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden">
+            <div class="p-4 border-b border-amber-200 bg-amber-50 flex items-start gap-3">
+                <div class="w-9 h-9 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5"><i class="fa-solid fa-ban"></i></div>
+                <div class="min-w-0 flex-1">
+                    <h3 id="voidJudul" class="text-sm font-bold text-amber-950">Batalkan Transaksi (Void)</h3>
+                    <p id="voidPesan" class="text-[11px] text-amber-800 mt-0.5 leading-relaxed"></p>
+                </div>
+            </div>
+            <div class="p-4 space-y-3">
+                <div id="voidDetail" class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-[11px] space-y-1"></div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Alasan Pembatalan / Void <span class="text-red-500">*</span></label>
+                    <textarea id="voidAlasanInput" rows="3" maxlength="500" placeholder="Tuliskan alasan resmi pembatalan (minimal 5 karakter) untuk jejak audit Inspektorat/BPK..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:border-amber-600 focus:ring-1 focus:ring-amber-500"></textarea>
+                    <p class="text-[10px] text-slate-400 mt-1">Data tidak dihapus permanen agar urutan register &amp; riwayat audit tetap utuh.</p>
+                </div>
+            </div>
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+                <button type="button" onclick="tutupModalVoidAlasan(null)" class="px-4 py-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 font-bold rounded-lg text-xs">Batal</button>
+                <button type="button" onclick="konfirmasiModalVoidAlasan()" class="px-4 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg shadow-sm text-xs"><i class="fa-solid fa-ban me-1"></i>Ya, Batalkan (Void)</button>
+            </div>
+        </div>
+    </div>
+
     <!-- TOAST NOTIFIKASI MULTI-WARNA -->
     <div id="toast" class="fixed top-5 right-5 max-w-md bg-sipd-navy text-white px-4 py-3 rounded-lg shadow-xl transform -translate-y-24 opacity-0 pointer-events-none transition-all duration-300 z-[9999] flex items-start gap-2.5 border border-white/10">
         <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-sm mt-0.5 shrink-0"></i>
@@ -2735,12 +2769,12 @@
     </div>
 
     <script src="config.js?v=100"></script>
-    <script src="app.js?v=100"></script>
-    <script src="spj.js?v=101"></script>
-    <script src="bap.js?v=101"></script>
-    <script src="pindahbuku.js?v=101"></script>
+    <script src="app.js?v=102"></script>
+    <script src="spj.js?v=102"></script>
+    <script src="bap.js?v=102"></script>
+    <script src="pindahbuku.js?v=102"></script>
     <script src="dokspm.js?v=100"></script>
-    <script src="panduan.js?v=101"></script>
+    <script src="panduan.js?v=102"></script>
     
     <script>
         const catatanRevisiArea = document.getElementById('catatanRevisiInput');

@@ -90,7 +90,7 @@ function cekBapMenungguJaminan(item) {
 }
 
 function bapSudahDiajukan(k) {
-    return (spjData || []).some(x => String(x.jenisSurat) === 'LS' && x.status !== 'DITOLAK' && (x.kodeBap
+    return (spjData || []).some(x => String(x.jenisSurat) === 'LS' && x.status !== 'DITOLAK' && x.status !== 'DIBATALKAN' && (x.kodeBap
         ? String(x.kodeBap) === String(k.kodeSpj)
         : String(x.npd) === String(k.noKontrak) && String(x.tahap) === String(k.tahapBayar)));
 }
@@ -141,6 +141,7 @@ function ubahModeSumberLs() {
         if (inputPilihBap) {
             inputPilihBap.required = !isEditMode;
             const daftar = (window.DATABASE_KONTRAK || []).filter(k =>
+                String(k.statusBap || 'AKTIF') !== 'DIBATALKAN' &&
                 (sesiAktif.role !== 'PPTK' || String(k.pptk).trim() === String(sesiAktif.namaLengkap).trim()) &&
                 (isEditMode || !bapSudahDiajukan(k)));
             let html = daftar.length
@@ -640,7 +641,7 @@ function renderTabelSpj() {
         const st = String(item.status || '');
         if (jns === 'LS') {
             lsTotal++;
-            if (st !== 'DITOLAK') lsNominal += nom;
+            if (st !== 'DITOLAK' && st !== 'DIBATALKAN') lsNominal += nom;
             if (st === 'BELUM_DIPROSES' || st === 'SUDAH_REVISI') lsMenunggu++;
             else if (st === 'REVISI') lsRevisi++;
             else if (st === 'DISETUJUI' || st === 'PROSES_SPM') lsProsesSpm++;
@@ -651,7 +652,7 @@ function renderTabelSpj() {
             else if (st === 'DITOLAK') lsDitolak++;
         } else {
             guTotal++;
-            if (st !== 'DITOLAK') guNominal += nom;
+            if (st !== 'DITOLAK' && st !== 'DIBATALKAN') guNominal += nom;
             if (st === 'BELUM_DIPROSES' || st === 'SUDAH_REVISI') guMenunggu++;
             else if (st === 'REVISI') guRevisi++;
             else if (st === 'DISETUJUI') guSiapPb++;
@@ -733,6 +734,7 @@ function renderTabelSpj() {
         if (item.status === 'SUDAH_REVISI') badge = `<span class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold border border-sky-300 text-[10px] tracking-wide"><i class="fa-solid fa-rotate me-1"></i>SUDAH REVISI</span>`;
         if (item.status === 'REVISI') badge = `<span class="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold border border-amber-200 text-[10px] tracking-wide">REVISI</span>`;
         if (item.status === 'DITOLAK') badge = `<span class="px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 font-bold border border-red-200 text-[10px] tracking-wide">DITOLAK</span>`;
+        if (item.status === 'DIBATALKAN') badge = `<span class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold border border-slate-300 text-[10px] tracking-wide line-through" title="${escapeHtml(item.alasanBatal || 'Dibatalkan (Void)')}">DIBATALKAN</span>`;
         if (item.status === 'SUDAH DIPINDAHBUKUKAN') badge = `<span class="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold border border-blue-200 text-[10px] tracking-wide">SELESAI PB</span>`;
 
         const bacaSaja = !bisaVerifikasi();
@@ -789,7 +791,11 @@ function renderTabelSpj() {
                 </td>
                 <td class="py-3.5 px-3.5 text-center align-top whitespace-nowrap sticky right-0 bg-white/95 backdrop-blur-sm shadow-[-8px_0_15px_rgba(0,0,0,0.02)] z-10 border-l border-slate-100">
                     <button onclick="bukaModalVerifikasi('${escapeHtml(item.id)}')" class="px-3.5 py-1.5 ${actionBtnColor} text-white rounded-lg text-[11px] font-semibold shadow-sm transition-all cursor-pointer">${actionBtnText}</button>
-                    ${sesiAktif.role === 'SUPER_ADMIN' ? `<button type="button" data-hapus-id="${escapeHtml(item.id)}" onclick="hapusPengajuan(this.getAttribute('data-hapus-id'), this)" class="ml-1 px-2.5 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-[11px] font-semibold shadow-sm transition-all cursor-pointer" title="Hapus pengajuan (khusus Super Admin)"><i class="fa-solid fa-trash"></i></button>` : ''}
+                    ${sesiAktif.role === 'SUPER_ADMIN' && !['CAIR_SP2D', 'SUDAH DIPINDAHBUKUKAN', 'DIBATALKAN'].includes(item.status)
+                        ? (item.status === 'BELUM_DIPROSES' && !item.noSpm && !item.noSp2d
+                            ? `<button type="button" data-hapus-id="${escapeHtml(item.id)}" onclick="hapusPengajuan(this.getAttribute('data-hapus-id'), this)" class="ml-1 px-2.5 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-[11px] font-semibold shadow-sm transition-all cursor-pointer" title="Hapus permanen (status BELUM_DIPROSES)"><i class="fa-solid fa-trash"></i></button>`
+                            : `<button type="button" data-hapus-id="${escapeHtml(item.id)}" onclick="hapusPengajuan(this.getAttribute('data-hapus-id'), this)" class="ml-1 px-2.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-semibold shadow-sm transition-all cursor-pointer" title="Batalkan / Void tercatat (jejak audit tetap terjaga)"><i class="fa-solid fa-ban"></i></button>`)
+                        : ''}
                 </td>
             </tr>
         `;
@@ -1112,6 +1118,7 @@ function bukaModalVerifikasi(id) {
                 else if (isiHtml.includes('BERKAS DIHAPUS')) { dotColor = 'bg-rose-500 ring-rose-200'; isiHtml = `<span class="bg-rose-600 ${badgeClass}"><i class="fa-solid fa-trash-can"></i> ${isiHtml}</span>`; }
                 else if (isRevisiUpload) { dotColor = 'bg-orange-500 ring-orange-200'; isiHtml = `<div><span class="bg-orange-500 ${badgeClass}"><i class="fa-solid fa-cloud-arrow-up"></i> ${isiHtml}</span></div>${extraLinkHtml}`; }
                 else if (isiHtml.includes('REVISI')) { dotColor = 'bg-orange-500 ring-orange-200'; isiHtml = `<span class="bg-orange-500 ${badgeClass}"><i class="fa-solid fa-rotate-left"></i> ${isiHtml}</span>`; }
+                else if (isiHtml.includes('DIBATALKAN (VOID)')) { dotColor = 'bg-slate-600 ring-slate-200'; isiHtml = `<span class="bg-slate-600 ${badgeClass}"><i class="fa-solid fa-ban"></i> ${isiHtml}</span>`; }
                 else if (isiHtml.includes('DITOLAK')) { dotColor = 'bg-red-600 ring-red-200'; isiHtml = `<span class="bg-red-600 ${badgeClass}"><i class="fa-solid fa-circle-xmark"></i> ${isiHtml}</span>`; } 
                 else if (isiHtml.includes('CAIR SP2D')) { dotColor = 'bg-emerald-600 ring-emerald-200'; isiHtml = `<span class="bg-emerald-600 ${badgeClass}"><i class="fa-solid fa-money-check-dollar"></i> ${isiHtml}</span>`; }
                 else if (isiHtml.includes('PROSES SPM')) { dotColor = 'bg-teal-600 ring-teal-200'; isiHtml = `<span class="bg-teal-600 ${badgeClass}"><i class="fa-solid fa-file-contract"></i> ${isiHtml}</span>`; }
@@ -1169,7 +1176,7 @@ function bukaModalVerifikasi(id) {
     
     const isLs = String(item.jenisSurat || 'GU').trim() === 'LS';
     const isLsBendahara = isLs && String(item.jalurLs || '') === 'BENDAHARA';
-    const showVerifBtns = isVerif && !['PROSES_SPM', 'CAIR_SP2D', 'SUDAH DIPINDAHBUKUKAN'].includes(item.status);
+    const showVerifBtns = isVerif && !['PROSES_SPM', 'CAIR_SP2D', 'SUDAH DIPINDAHBUKUKAN', 'DIBATALKAN'].includes(item.status);
     const showSpmBtn = isLs && (typeof bisaInputSpm === 'function' && bisaInputSpm()) && (item.status === 'DISETUJUI' || item.status === 'PROSES_SPM');
     const showSp2dBtn = isLs && (typeof bisaInputSp2d === 'function' && bisaInputSp2d()) && ['DISETUJUI', 'PROSES_SPM', 'CAIR_SP2D'].includes(item.status);
     const showPbBtn = (typeof bisaKelolaPb === 'function' && bisaKelolaPb()) && ((!isLs && item.status === 'DISETUJUI') || (isLsBendahara && item.status === 'CAIR_SP2D'));
@@ -1198,7 +1205,10 @@ function bukaModalVerifikasi(id) {
         else gridAksi.className = "grid grid-cols-3 gap-2 mb-2";
     }
     if (infoPisah) {
-        if (bapTungguJam && ['BELUM_DIPROSES', 'REVISI', 'SUDAH_REVISI'].includes(item.status)) {
+        if (item.status === 'DIBATALKAN') {
+            infoPisah.classList.remove('hidden');
+            infoPisah.innerHTML = `<i class="fa-solid fa-ban text-slate-600 mt-0.5 shrink-0"></i><span><b>Status DIBATALKAN (Void):</b> ${escapeHtml(item.alasanBatal || '-')} <span class="text-slate-500">(${escapeHtml(item.dibatalkanOleh || '-')}${item.tglBatal ? ' · ' + escapeHtml(item.tglBatal) : ''})</span></span>`;
+        } else if (bapTungguJam && ['BELUM_DIPROSES', 'REVISI', 'SUDAH_REVISI'].includes(item.status)) {
             infoPisah.classList.remove('hidden');
             infoPisah.innerHTML = `<i class="fa-solid fa-lock text-amber-700 mt-0.5 shrink-0"></i><span><b>Kunci Jaminan Pemeliharaan Aktif:</b> BAP masih berstatus Draf Akhir Tahun (Nomor &amp; Tanggal BAP belum terbit). Verifikator dapat memeriksa berkas/minta <b>REVISI</b>, namun tombol <b>SETUJUI</b> terkunci hingga Staf PPK melengkapi Jaminan Pemeliharaan di Modul BAP LS.</span>`;
         } else {
@@ -1210,7 +1220,7 @@ function bukaModalVerifikasi(id) {
         }
     }
     // Edit teks pengajuan milik PPTK: hanya SUPER_ADMIN (koreksi); VERIFIKATOR & BENDAHARA tidak boleh
-    const btnEditVerif = document.getElementById('btnEditTeksVerif'); if (btnEditVerif) btnEditVerif.style.display = isAdmin ? 'flex' : 'none';
+    const btnEditVerif = document.getElementById('btnEditTeksVerif'); if (btnEditVerif) btnEditVerif.style.display = (isAdmin && item.status !== 'DIBATALKAN') ? 'flex' : 'none';
 
     let cleanPhone = String(item.wa || '').replace(/[^0-9]/g, '');
     if (cleanPhone.startsWith('0')) { cleanPhone = '62' + cleanPhone.slice(1); } else if (cleanPhone.startsWith('8')) { cleanPhone = '62' + cleanPhone; }
@@ -1652,27 +1662,46 @@ async function hapusPengajuan(id, btn) {
         ['Uraian', String(item.uraian || '-').slice(0, 100)]
     ];
     if (jenis === 'LS' && item.namaCv) detailList.splice(2, 0, ['Penyedia', item.namaCv]);
-    const ok = await tanyaKonfirmasi({
-        judul: `Hapus Permanen SPJ ${jenis}?`,
-        pesan: 'Data pengajuan pada database server akan dihapus permanen dan tidak dapat dikembalikan.',
-        detailList,
-        catatan: (item.status === 'SUDAH DIPINDAHBUKUKAN' ? 'PERHATIAN: Pengajuan ini sudah dipindahbukukan; realisasi pagu akan berkurang. ' : '') + 'Berkas yang sudah diunggah di Google Drive tidak ikut terhapus.',
-        labelYa: 'Ya, Hapus Permanen',
-        tipe: 'danger'
-    });
-    if (!ok) return;
+
+    const bisaHapusPermanen = (item.status === 'BELUM_DIPROSES' && !item.noSpm && !item.noSp2d);
+    let alasanBatal = '';
+    if (bisaHapusPermanen) {
+        const ok = await tanyaKonfirmasi({
+            judul: `Hapus Permanen SPJ ${jenis} (BELUM_DIPROSES)?`,
+            pesan: 'Karena pengajuan ini belum diverifikasi/diproses, data dapat dihapus permanen dari database server.',
+            detailList,
+            catatan: 'Berkas yang sudah terlanjur diunggah di Google Drive tidak ikut terhapus.',
+            labelYa: 'Ya, Hapus Permanen',
+            tipe: 'danger'
+        });
+        if (!ok) return;
+    } else {
+        alasanBatal = await tanyaAlasanVoid({
+            judul: `Batalkan (Void) SPJ ${jenis}?`,
+            pesan: 'Pengajuan ini sudah masuk proses/verifikasi. Demi kepatuhan SPIP, baris tetap disimpan berstatus DIBATALKAN (Void), tidak mengurangi pagu, dan Nomor NPD/BAP dibebaskan untuk pengajuan ulang.',
+            detailList
+        });
+        if (!alasanBatal) return;
+    }
+
     const awal = btn ? btn.innerHTML : '';
     if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
-    apiPost({ action: 'delete_pengajuan', id: item.id })
+    apiPost({ action: 'delete_pengajuan', id: item.id, alasanBatal })
         .then(res => {
-            if (res.status !== 'success') { showToast('Gagal menghapus: ' + res.message, 'error'); if (btn) { btn.disabled = false; btn.innerHTML = awal; } return; }
-            spjData = spjData.filter(x => String(x.id) !== String(item.id));      // buang dari cache memori
-            if (res.realisasi) realisasiPagu = res.realisasi;                       // realisasi terbaru dari server
+            if (res.status !== 'success') { showToast('Gagal memproses: ' + res.message, 'error'); if (btn) { btn.disabled = false; btn.innerHTML = awal; } return; }
+            if (res.mode === 'void') {
+                item.status = 'DIBATALKAN';
+                item.alasanBatal = alasanBatal;
+                showToast('Pengajuan berhasil dibatalkan (status DIBATALKAN / Void tercatat di audit).');
+            } else {
+                spjData = spjData.filter(x => String(x.id) !== String(item.id));
+                showToast('Pengajuan BELUM_DIPROSES berhasil dihapus permanen.');
+            }
+            if (res.realisasi) realisasiPagu = res.realisasi;
             koreksiHalamanSpj();
-            renderTabelSpj(); hitungAnggaran();                                     // tabel + kartu ringkasan & realisasi pagu
+            renderTabelSpj(); hitungAnggaran();
             if (typeof BAP !== 'undefined') BAP.renderTabel();
-            showToast('Pengajuan dihapus.');
-            tarikDataDariServer(true);                                              // muat ulang transaksi: tidak ada data sisa
+            tarikDataDariServer(true);
         })
         .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi terputus: ' + err.message, 'error'); if (btn) { btn.disabled = false; btn.innerHTML = awal; } });
 }

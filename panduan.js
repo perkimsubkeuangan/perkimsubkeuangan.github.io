@@ -163,15 +163,15 @@ const PANDUAN = (() => {
                 {
                     judul: 'Membuat & Mencetak Surat PB + Lembar Verifikasi',
                     langkah: [
-                        { id: 'pb1', judul: 'Buat Draft dari Antrean SPJ GU atau PB Non-SPJ', detail: 'Buka sub-tab "Antrean Siap PB" untuk menarik SPJ GU berstatus DISETUJUI, atau klik "+ Buat PB Non-SPJ" untuk Gaji, TPP, dan THR (memakai nomor urut PB yang sama agar nomor ke Bank Jatim tidak loncat).' },
-                        { id: 'pb2', judul: 'Isi No. SPJ (Opsional) & Rincian Penerima', detail: 'Kolom "No. SPJ (Cetak PB, Opsional)" bisa diisi manual oleh Bendahara atau dibiarkan kosong. Kolom "No. NPD" tetap terisi otomatis untuk Lembar Verifikasi & BKU. Tambahkan satu atau banyak penerima beserta potongan pajak & biaya transfer.' },
+                        { id: 'pb1', judul: 'Buat Draft dari Antrean SPJ GU atau PB Non-SPJ', detail: 'Buka sub-tab "Antrean Siap PB" untuk menarik SPJ GU (DISETUJUI) maupun SPJ LS Bendahara (CAIR_SP2D), atau klik "+ Buat PB Non-SPJ" untuk Gaji, TPP, dan THR (memakai nomor urut PB yang sama agar nomor ke Bank Jatim tidak loncat).' },
+                        { id: 'pb2', judul: 'Isi No. SPJ (Opsional) & Rincian Penerima', detail: 'Isi rincian penerima & pilih skema pajak terkini: PPh 21 ASN Gol I–IV (0%/5%/15%), PPh 21 Bukan Pegawai 2,5% (PP 58/2023), PPh 23 2%, PBJT Mamin Daerah 10%, atau PPN 12%×11/12 + PPh 22 (PMK 131/2024). Biaya transfer antarbank (Rp 2.900 selain Bank Jatim) otomatis tercantum dengan catatan transparan pada cetakan Surat PB A4.' },
                         { id: 'pb3', judul: 'Cetak Surat PB & Lembar Verifikasi (A4)', detail: 'Klik tombol "PB" untuk mencetak Surat Permohonan Pemindah Bukuan Dana (header Potongan 2 tingkat + Lembar 1–4) dan tombol "Verif" untuk mencetak Lembar Verifikasi SPJ sesuai template resmi dinas.' }
                     ]
                 },
                 {
                     judul: 'Menyelesaikan PB (Gerbang Upload Bukti Bank Sah)',
                     langkah: [
-                        { id: 'pb4', judul: 'Upload Scan Bukti PB Bertandatangan & Stempel Bank', detail: 'Setelah diproses Bank Jatim, klik "Upload Bukti", pilih Tanggal Cair dan file scan (PDF/JPG/PNG ≤ 10 MB). Sistem menjalankan 4 proses otomatis sekaligus: (1) Status SPJ GU menjadi SUDAH DIPINDAHBUKUKAN & kirim email + lampiran Bukti PB ke PPTK, (2) Catat di BKU, (3) Buat Rekap Kwitansi GU, dan (4) Catat potongan pajak ke Rekap Pajak GU.' },
+                        { id: 'pb4', judul: 'Upload Scan Bukti PB Bertandatangan & Stempel Bank', detail: 'Setelah diproses Bank Jatim, klik "Upload Bukti", pilih Tanggal Cair (selaraskan dengan tanggal tanda terima kwitansi fisik) dan file scan (≤ 10 MB). Sistem menjalankan 4 otomatisasi sekaligus: (1) Status SPJ menjadi SUDAH DIPINDAHBUKUKAN + kirim email & lampiran Bukti PB, (2) Catat BKU (seimbang untuk LS Bendahara/Non-SPJ & terkunci permanen), (3) Buat Rekap Kwitansi GU, dan (4) Memecah otomatis Pajak Pusat (NTPN) vs PBJT Daerah (No. STS Kas Daerah).' },
                         { id: 'pb5', judul: 'Ekspor Excel BKU, PB, Kwitansi & Pajak', detail: 'Gunakan tombol Export Excel pada masing-masing sub-tab untuk mengunduh laporan siap pakai (termasuk kolom No. SPJ dan No. NPD pada Daftar PB).' }
                     ]
                 }
@@ -206,7 +206,7 @@ const PANDUAN = (() => {
                 {
                     judul: 'Arsip SPJ Clear (Staf Keuangan)',
                     langkah: [
-                        { id: 'ra2', judul: 'Unduh Berkas Final & Catat Nomor Ordner', detail: 'Buka menu "Arsip SPJ Clear". Seluruh SPJ Clear (GU & LS Bendahara Selesai PB serta LS Pihak Ketiga Cair SP2D) berkumpul di satu tabel lengkap dengan tombol Dokumen Keuangan / Kwitansi, Dokumen SPJ GU / Berkas LS, Bukti PB (proxy aman), dan PDF BAP. Klik tombol Arsipkan untuk mencatat Nomor Ordner fisik.' }
+                        { id: 'ra2', judul: 'Unduh Berkas Final & Catat Nomor Ordner', detail: 'Buka menu "Arsip SPJ Clear". Seluruh SPJ Clear (GU & LS Bendahara Selesai PB serta LS Pihak Ketiga Cair SP2D) berkumpul di satu tabel. Khusus LS ber-BAP, centang konfirmasi bahwa scan/berkas fisik BAP bertanda tangan basah/TTE & bermeterai telah masuk arsip (UU 43/2009), lalu catat Nomor Ordner fisik.' }
                     ]
                 }
             ],
@@ -236,7 +236,7 @@ const PANDUAN = (() => {
                     judul: 'Pagu Anggaran, Master BAP & Backup Lengkap',
                     langkah: [
                         { id: 'adm3', judul: 'Atur Pagu Anggaran 2027', detail: 'Klik menu "Atur Pagu Anggaran" di sidebar kiri (atau tombol "Atur Pagu" di kartu grafik) untuk mengatur Pagu Tahunan dan Triwulan I–IV.' },
-                        { id: 'adm4', judul: 'Unduh Backup Excel (.xlsx) Rutin', detail: 'Klik tombol "Backup Excel (.xlsx)" di sidebar kiri (Khusus Admin) untuk mengunduh cadangan lengkap multi-sheet seluruh data Supabase (SPJ, BAP, Pencairan LS, PB, BKU, Kwitansi, Pajak, dan Master).' }
+                        { id: 'adm4', judul: 'Unduh Backup Excel (.xlsx) Rutin', detail: 'Klik tombol "Backup Excel (.xlsx)" di sidebar kiri untuk mengunduh cadangan lengkap multi-sheet seluruh tabel (termasuk Kelengkapan SPP/SPM & Rekap SPM). Pembatalan transaksi yang sudah terproses/terregister memakai mekanisme VOID (DIBATALKAN) dengan alasan tercatat demi audit SPIP; hanya SPJ BELUM_DIPROSES dan Draf BAP tanpa nomor register yang boleh dihapus permanen.' }
                     ]
                 }
             ],
@@ -340,8 +340,16 @@ const PANDUAN = (() => {
             a: '"No. SPJ (Cetak PB, Opsional)" diisi manual oleh Bendahara (boleh dikosongkan) dan hanya dicetak pada Surat Permohonan Pemindah Bukuan Dana serta ikut diekspor di Excel Daftar PB. Sementara "No. NPD" ditarik otomatis dari SPJ GU untuk dicetak di Lembar Verifikasi SPJ dan BKU.'
         },
         {
-            q: 'Mengapa SPJ LS berstatus DISETUJUI belum mengurangi Pagu tahun berjalan?',
-            a: 'Pastikan Tanggal Pengajuan pada SPJ LS berada pada Tahun Anggaran aktif (mis. 2027). Jika tanggal pengajuan masih memakai tahun lain, sistem menampilkannya di banner peringatan kuning di bawah grafik Dashboard dan tidak mengurangkannya dari Pagu 2027 sampai tanggal diperbaiki.'
+            q: 'Mengapa SPJ LS berstatus DISETUJUI atau PROSES_SPM belum mengurangi Total Cair Pagu?',
+            a: 'Sesuai Permendagri 77/2020 & PP 71/2010 (SAP), belanja LS baru sah diakui sebagai realisasi cair setelah SP2D diterbitkan oleh BKAD. Begitu Bendahara, Staf Keuangan, atau Staf PPK mencatat No. & Tgl SP2D (status CAIR_SP2D), angka Total Cair Dashboard otomatis bertambah berdasarkan Tanggal SP2D.'
+        },
+        {
+            q: 'Mengapa tombol SETUJUI Verifikator terkunci pada SPJ LS akhir tahun?',
+            a: 'BAP terkait masih berstatus Draf Akhir Tahun (Jaminan Pemeliharaan Menyusul — Nomor & Tanggal BAP belum terbit). Verifikator tetap bisa memeriksa berkas/meminta REVISI, tetapi tombol SETUJUI baru terbuka otomatis setelah Staf PPK melengkapi Jaminan Pemeliharaan & Tanggal BAP di Modul BAP LS.'
+        },
+        {
+            q: 'Apa bedanya Hapus Permanen dan Batalkan (Void) bagi Super Admin?',
+            a: 'Hapus Permanen hanya diizinkan untuk SPJ berstatus BELUM_DIPROSES (belum diverifikasi/tanpa SPM) dan Draf BAP tanpa nomor register. Transaksi yang sudah masuk verifikasi atau BAP yang sudah memiliki Nomor Register wajib memakai mekanisme VOID (DIBATALKAN) dengan alasan tercatat agar urutan register tidak melompat dan jejak audit tetap utuh.'
         },
         {
             q: 'Apakah Lonceng Notifikasi memakan kuota email Gmail 100/hari atau penyimpanan Supabase?',

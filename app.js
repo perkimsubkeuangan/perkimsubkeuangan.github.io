@@ -2388,8 +2388,10 @@ const REKAP_LS = (function () {
 
         spjLolos.forEach(s => {
             const k = semuaKontrak.find(b =>
-                (s.kodeBap && String(b.kodeSpj) === String(s.kodeBap)) ||
-                (s.kodeBap && String(b.noKontrak).trim() === String(s.npd).trim() && String(b.tahapBayar).trim() === String(s.tahap).trim())
+                String(b.statusBap || 'AKTIF') !== 'DIBATALKAN' && (
+                    (s.kodeBap && String(b.kodeSpj) === String(s.kodeBap)) ||
+                    (s.kodeBap && String(b.noKontrak).trim() === String(s.npd).trim() && String(b.tahapBayar).trim() === String(s.tahap).trim())
+                )
             );
             const noK = String((k && k.noKontrak) || s.npd || '').trim();
             if (!noK) return;
@@ -2995,6 +2997,11 @@ const ARSIP_SPJ = (function () {
                 ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-[9px]"><i class="fa-solid fa-check me-1"></i>DIARSIPKAN</span>`
                 : `<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[9px]">BELUM ARSIP</span>`;
             const infoOrdner = x.noOrdner ? `<div class="mt-1 text-[10px] font-mono font-bold text-sky-800">${escapeHtml(x.noOrdner)}</div>` : '';
+            const infoBapTtd = (sudahArsip && isLs && kodeBap)
+                ? (x.arsipBapTtd
+                    ? `<div class="mt-0.5"><span class="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-[9px] font-bold"><i class="fa-solid fa-file-signature me-0.5"></i>Scan BAP TTD Sah</span></div>`
+                    : `<div class="mt-0.5"><span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[9px] font-semibold">Cek Scan BAP TTD</span></div>`)
+                : '';
             const infoMeta = (sudahArsip && x.tglArsip) ? `<div class="text-[9px] text-slate-400 mt-0.5">${escapeHtml(x.tglArsip)}${x.arsipOleh ? ' · ' + escapeHtml(x.arsipOleh) : ''}</div>` : '';
 
             const btnTandai = bisaEdit
@@ -3021,7 +3028,7 @@ const ARSIP_SPJ = (function () {
                     <div class="flex flex-wrap gap-1">${berkasGabung}</div>
                     ${infoRev}
                 </td>
-                <td class="py-3 px-3 text-center align-top whitespace-nowrap">${badgeArsip}${infoOrdner}${infoMeta}</td>
+                <td class="py-3 px-3 text-center align-top whitespace-nowrap">${badgeArsip}${infoOrdner}${infoBapTtd}${infoMeta}</td>
                 <td class="py-3 px-3 text-center align-top whitespace-nowrap sticky right-0 bg-white/95 border-l border-slate-100 z-10 space-x-1">
                     ${btnTandai}<button type="button" onclick="bukaModalVerifikasi('${escapeHtml(x.id)}')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded text-[10px] font-bold transition-colors" title="Lihat detail &amp; riwayat versi lama"><i class="fa-solid fa-folder-open"></i></button>
                 </td>
@@ -3040,6 +3047,10 @@ const ARSIP_SPJ = (function () {
         $('arsipStatusInput').value = item.statusArsip === 'SUDAH_DIARSIPKAN' ? 'SUDAH_DIARSIPKAN' : 'SUDAH_DIARSIPKAN';
         if (item.statusArsip === 'SUDAH_DIARSIPKAN') $('arsipStatusInput').value = 'SUDAH_DIARSIPKAN';
         $('arsipOrdnerInput').value = item.noOrdner || '';
+        const adaBap = String(item.jenisSurat || '') === 'LS' && !!cariKodeBapUntukSpj(item);
+        const boxBapTtd = $('boxArsipBapTtd');
+        if (boxBapTtd) boxBapTtd.classList.toggle('hidden', !adaBap);
+        if ($('arsipBapTtdChk')) $('arsipBapTtdChk').checked = !!item.arsipBapTtd;
         openModal('modalArsipSpj');
         setTimeout(() => { if ($('arsipOrdnerInput')) $('arsipOrdnerInput').focus(); }, 60);
     }
@@ -3054,7 +3065,8 @@ const ARSIP_SPJ = (function () {
         const asli = btn.innerHTML;
         btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Menyimpan...';
 
-        apiPost({ action: 'arsip_spj_simpan', id, statusArsip, noOrdner })
+        const arsipBapTtd = !!($('arsipBapTtdChk') && !$('boxArsipBapTtd').classList.contains('hidden') && $('arsipBapTtdChk').checked);
+        apiPost({ action: 'arsip_spj_simpan', id, statusArsip, noOrdner, arsipBapTtd })
             .then(res => {
                 if (res.status !== 'success') { showToast('Gagal menyimpan status arsip: ' + res.message, 'error'); return; }
                 closeModal('modalArsipSpj');
@@ -3714,4 +3726,47 @@ const NOTIF = (() => {
 
     return { perbarui, toggle, klikItem, tandaiSemuaDibaca, cekSekarang, toggleDesktop, mulaiAutoCek };
 })();
+
+// ================== MODAL ALASAN PEMBATALAN / VOID TERCATAT (SPIP) ==================
+let _resolveVoidModal = null;
+function tanyaAlasanVoid(opts) {
+    opts = opts || {};
+    return new Promise((resolve) => {
+        _resolveVoidModal = resolve;
+        const jEl = document.getElementById('voidJudul');
+        const pEl = document.getElementById('voidPesan');
+        const dEl = document.getElementById('voidDetail');
+        const inp = document.getElementById('voidAlasanInput');
+        if (jEl) jEl.textContent = opts.judul || 'Batalkan Transaksi (Void)';
+        if (pEl) pEl.textContent = opts.pesan || 'Transaksi yang sudah terproses/terregister tidak dihapus permanen, melainkan diberi status DIBATALKAN (Void) demi keutuhan jejak audit.';
+        if (dEl) {
+            const list = Array.isArray(opts.detailList) ? opts.detailList : [];
+            dEl.innerHTML = list.map(([k, val]) => `<div class="flex justify-between gap-2"><span class="text-slate-500">${escapeHtml(k)}</span><span class="font-bold text-slate-800 text-right break-words">${escapeHtml(val)}</span></div>`).join('');
+            dEl.classList.toggle('hidden', list.length === 0);
+        }
+        if (inp) inp.value = '';
+        const m = document.getElementById('modalVoidAlasan');
+        if (m) m.classList.remove('hidden');
+        setTimeout(() => { if (inp) inp.focus(); }, 60);
+    });
+}
+function tutupModalVoidAlasan(hasil) {
+    const m = document.getElementById('modalVoidAlasan');
+    if (m) m.classList.add('hidden');
+    if (_resolveVoidModal) {
+        const fn = _resolveVoidModal;
+        _resolveVoidModal = null;
+        fn(hasil);
+    }
+}
+function konfirmasiModalVoidAlasan() {
+    const inp = document.getElementById('voidAlasanInput');
+    const alasan = inp ? String(inp.value || '').trim() : '';
+    if (alasan.length < 5) {
+        showToast('Isi alasan pembatalan minimal 5 karakter demi jejak audit.', 'warning');
+        if (inp) inp.focus();
+        return;
+    }
+    tutupModalVoidAlasan(alasan);
+}
 

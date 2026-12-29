@@ -110,20 +110,22 @@ const BAP = (function () {
     let umTerpilihKode = '';  // KODE_SPJ BAP UM / UM JASA yang sedang ditarik pada form input baru
     let siap = false;
 
+    const isBapBatal = (k) => !!k && String(k.statusBap || 'AKTIF') === 'DIBATALKAN';
     const tahapLanjutanDari = (tahapUm) => tahapUm === 'UM' ? 'I (100)' : (tahapUm === 'UM JASA' ? '100 JASA' : '');
     const sudahAdaLanjutan = (k) => {
         const target = tahapLanjutanDari(String((k && k.tahapBayar) || '').trim());
         if (!target) return false;
         const noK = String(k.noKontrak || '').trim();
-        return daftar().some(x => String(x.noKontrak || '').trim() === noK && String(x.tahapBayar || '').trim() === target);
+        return daftar().some(x => !isBapBatal(x) && String(x.noKontrak || '').trim() === noK && String(x.tahapBayar || '').trim() === target);
     };
     const daftarUmTersedia = (tahapTarget) => {
         const t = KONFIG_TAHAP[tahapTarget];
         if (!t || !t.pengUmDari) return [];
         return daftar().filter(x => {
+            if (isBapBatal(x)) return false;
             if (String(x.tahapBayar || '').trim() !== t.pengUmDari) return false;
             if (sesiAktif.role === 'PPTK' && String(x.pptk || '').trim() !== String(sesiAktif.namaLengkap || '').trim()) return false;
-            return !daftar().some(y => String(y.noKontrak || '').trim() === String(x.noKontrak || '').trim() && String(y.tahapBayar || '').trim() === tahapTarget);
+            return !daftar().some(y => !isBapBatal(y) && String(y.noKontrak || '').trim() === String(x.noKontrak || '').trim() && String(y.tahapBayar || '').trim() === tahapTarget);
         });
     };
     const OPT_KEG = '<option value="" disabled selected>-- Pilih Kegiatan --</option>';
@@ -212,30 +214,37 @@ const BAP = (function () {
             let aksi = KONFIG_TAHAP[k.tahapBayar]
                 ? `<button type="button" data-aksi="preview" data-kode="${kode}" class="${tb} bg-sipd-navy hover:bg-slate-800"><i class="fa-solid fa-print"></i> Preview / Cetak</button>`
                 : `<span class="text-[10px] text-slate-400">Tahap tidak dikenal</span>`;
+            const batal = isBapBatal(k);
+            const isDrafJam = !batal && (!!k.jaminanMenyusul || !String(k.noBap || '').trim());
             const targetLanjut = tahapLanjutanDari(String(k.tahapBayar || '').trim());
-            if (targetLanjut && bolehInput() && !sudahAdaLanjutan(k)) {
+            if (!batal && targetLanjut && bolehInput() && !sudahAdaLanjutan(k)) {
                 aksi += ` <button type="button" data-aksi="buat_lanjutan" data-kode="${kode}" class="${tb} bg-emerald-600 hover:bg-emerald-700" title="Buat BAP ${e(targetLanjut)} dengan menarik data otomatis dari BAP ${e(k.tahapBayar)} ini"><i class="fa-solid fa-forward"></i> Buat ${e(targetLanjut)}</button>`;
             }
-            if (!sudahSpj && bolehAjukan && KONFIG_TAHAP[k.tahapBayar]) {
+            if (!batal && !sudahSpj && bolehAjukan && KONFIG_TAHAP[k.tahapBayar]) {
                 aksi += ` <button type="button" data-aksi="ajukan_spj" data-kode="${kode}" class="${tb} bg-purple-600 hover:bg-purple-700" title="Buat SPJ LS langsung dari BAP ini"><i class="fa-solid fa-paper-plane"></i> Ajukan SPJ</button>`;
             }
-            if (bolehEdit(k)) aksi += ` <button type="button" data-aksi="edit" data-kode="${kode}" class="${tb} bg-blue-600 hover:bg-blue-700"><i class="fa-solid fa-pen-to-square"></i> Edit Data</button>`;
-            if (adalahAdmin()) aksi += ` <button type="button" data-aksi="hapus" data-kode="${kode}" class="${tb} bg-red-600 hover:bg-red-700"><i class="fa-solid fa-trash"></i> Hapus</button>`;
+            if (!batal && bolehEdit(k)) aksi += ` <button type="button" data-aksi="edit" data-kode="${kode}" class="${tb} bg-blue-600 hover:bg-blue-700"><i class="fa-solid fa-pen-to-square"></i> Edit Data</button>`;
+            if (!batal && adalahAdmin()) {
+                aksi += isDrafJam
+                    ? ` <button type="button" data-aksi="hapus" data-kode="${kode}" class="${tb} bg-red-600 hover:bg-red-700" title="Hapus permanen draf BAP tanpa nomor register"><i class="fa-solid fa-trash"></i> Hapus Draf</button>`
+                    : ` <button type="button" data-aksi="hapus" data-kode="${kode}" class="${tb} bg-amber-600 hover:bg-amber-700" title="Batalkan (Void) BAP tanpa menghapus nomor register"><i class="fa-solid fa-ban"></i> Void</button>`;
+            }
             const badgeMilik = (sesiAktif.role === 'PPTK' && milikSaya)
                 ? ` <span class="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[9px] font-bold">Milik Saya</span>`
                 : (k.pptk ? ` <span class="text-[10px] text-slate-400 font-normal">&middot; ${e(k.pptk)}</span>` : '');
-            const isDrafJam = !!k.jaminanMenyusul || !String(k.noBap || '').trim();
-            const badgeDrafJam = isDrafJam
-                ? `<div class="mt-1"><span class="px-1.5 py-0.5 bg-amber-100 text-amber-800 border border-amber-300 rounded text-[9px] font-bold inline-flex items-center gap-1" title="Nomor & Tanggal BAP kosong menunggu Jaminan Pemeliharaan"><i class="fa-solid fa-hourglass-half"></i> Draf · Jaminan Menyusul</span></div>`
-                : '';
-            const badgeSpj = sudahSpj
+            const badgeDrafJam = batal
+                ? `<div class="mt-1"><span class="px-1.5 py-0.5 bg-slate-200 text-slate-700 border border-slate-300 rounded text-[9px] font-bold inline-flex items-center gap-1 line-through" title="${e(k.alasanBatal || 'Dibatalkan (Void)')}"><i class="fa-solid fa-ban"></i> DIBATALKAN</span></div>${k.alasanBatal ? `<div class="text-[9px] text-slate-500 mt-0.5 max-w-[160px] truncate" title="${e(k.alasanBatal)}">${e(k.alasanBatal)}</div>` : ''}`
+                : (isDrafJam
+                    ? `<div class="mt-1"><span class="px-1.5 py-0.5 bg-amber-100 text-amber-800 border border-amber-300 rounded text-[9px] font-bold inline-flex items-center gap-1" title="Nomor & Tanggal BAP kosong menunggu Jaminan Pemeliharaan"><i class="fa-solid fa-hourglass-half"></i> Draf · Jaminan Menyusul</span></div>`
+                    : '');
+            const badgeSpj = (!batal && sudahSpj)
                 ? `<div class="mt-1"><span class="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[9px] font-bold inline-flex items-center gap-1"><i class="fa-solid fa-check"></i> Sudah SPJ</span></div>`
                 : '';
             const labelTahap = (targetLanjut && Number(k.persenBayar) > 0)
                 ? `${e(k.tahapBayar)} <span class="text-[10px] font-mono text-slate-500">(${persenId(k.persenBayar)}%)</span>`
                 : e(k.tahapBayar || '-');
             return `
-            <tr class="hover:bg-blue-50/30 border-b border-slate-100">
+            <tr class="${batal ? 'bg-slate-50/80 opacity-75' : 'hover:bg-blue-50/30'} border-b border-slate-100">
                 <td class="py-3 px-4 font-bold text-slate-700">${k.kodeBerkas ? `<span class="px-1.5 py-0.5 mr-1.5 bg-teal-50 text-teal-800 border border-teal-200 rounded font-mono text-[10px]">${e(k.kodeBerkas)}</span>` : ''}${e(k.noKontrak || '-')}${badgeMilik}<br><span class="text-[10px] text-slate-400 font-normal">Tgl: ${formatTgl(k.tglKontrak)} &middot; ${isDrafJam ? '<span class="text-amber-700 font-semibold">(Belum ber-No. BAP)</span>' : e(k.noBap)}</span></td>
                 <td class="py-3 px-4 font-bold text-purple-700">${e(k.pelaksana || '-')}<br><span class="text-[10px] text-slate-500 font-normal block max-w-xs lg:max-w-md xl:max-w-2xl truncate" title="${e(k.uraian)}">${e(k.uraian || '-')}</span></td>
                 <td class="py-3 px-4 font-bold text-slate-800">${rpTeks(k.pembayaranBapIni)}${adaPotongan ? `<br><span class="text-[10px] text-slate-400 font-normal">Bruto ${rpTeks(k.nilaiBayar)} &minus; potongan ${rpTeks(k.jumlahPotongan)}</span>` : ''}</td>
@@ -605,7 +614,7 @@ const BAP = (function () {
         const idxSendiri = editKode ? all.findIndex(x => x.kodeSpj === editKode) : all.length;
         const lain = [], earlier = [], later = [];
         all.forEach((x, i) => {
-            if (i === idxSendiri || !key || String(x.noKontrak).trim() !== key) return;
+            if (i === idxSendiri || isBapBatal(x) || !key || String(x.noKontrak).trim() !== key) return;
             lain.push(x); (i < idxSendiri ? earlier : later).push(x);
         });
         return { lain, earlier, later };
@@ -910,34 +919,53 @@ const BAP = (function () {
 
     // ---------- Hapus (khusus SUPER_ADMIN; server memvalidasi ulang) ----------
     async function hapus(kode, btn) {
-        if (!adalahAdmin()) return;   // tombol memang tidak dirender untuk peran lain
+        if (!adalahAdmin()) return;
         const k = cariKontrak(kode);
         if (!k) { showToast('Data BAP tidak ditemukan. Muat ulang halaman.', 'error'); return; }
-        const ok = await tanyaKonfirmasi({
-            judul: 'Hapus Permanen Data BAP?',
-            pesan: 'Data BAP pada database server akan dihapus permanen dan tidak dapat dikembalikan.',
-            detailList: [
-                ['No. BAP', k.noBap || '-'],
-                ['No. Kontrak', `${k.noKontrak || '-'} (${k.tahapBayar || '-'})`],
-                ['Penyedia', k.pelaksana || '-'],
-                ['Pembayaran BAP Ini', rpTeks(k.pembayaranBapIni)],
-                ['Uraian', String(k.uraian || '-').slice(0, 100)]
-            ],
-            labelYa: 'Ya, Hapus Permanen',
-            tipe: 'danger'
-        });
-        if (!ok) return;
+        const detailList = [
+            ['No. BAP', k.noBap || '(Draf — Belum Ber-Nomor)'],
+            ['No. Kontrak', `${k.noKontrak || '-'} (${k.tahapBayar || '-'})`],
+            ['Penyedia', k.pelaksana || '-'],
+            ['Pembayaran BAP Ini', rpTeks(k.pembayaranBapIni)],
+            ['Uraian', String(k.uraian || '-').slice(0, 100)]
+        ];
+        const adalahDraf = !String(k.noBap || '').trim();
+        let alasanBatal = '';
+        if (adalahDraf) {
+            const ok = await tanyaKonfirmasi({
+                judul: 'Hapus Permanen Draf BAP?',
+                pesan: 'Draf BAP ini belum memiliki Nomor Register sehingga dapat dihapus permanen.',
+                detailList,
+                labelYa: 'Ya, Hapus Draf',
+                tipe: 'danger'
+            });
+            if (!ok) return;
+        } else {
+            alasanBatal = await tanyaAlasanVoid({
+                judul: `Batalkan (Void) BAP ${k.noBap}?`,
+                pesan: 'BAP yang sudah memiliki Nomor Register tidak dihapus permanen agar urutan register tidak melompat. Status akan menjadi DIBATALKAN (Void) dan Anda dapat membuat BAP pengganti bila perlu.',
+                detailList
+            });
+            if (!alasanBatal) return;
+        }
+
         const awal = btn ? btn.innerHTML : '';
         if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
-        apiPost({ action: 'delete_bap', kodeSpj: k.kodeSpj, noBap: k.noBap })
+        apiPost({ action: 'delete_bap', kodeSpj: k.kodeSpj, noBap: k.noBap, alasanBatal })
             .then(res => {
-                if (res.status !== 'success') { showToast('Gagal menghapus: ' + res.message, 'error'); if (btn) { btn.disabled = false; btn.innerHTML = awal; } return; }
-                window.DATABASE_KONTRAK = daftar().filter(x => x.kodeSpj !== k.kodeSpj);   // buang dari cache memori
+                if (res.status !== 'success') { showToast('Gagal memproses: ' + res.message, 'error'); if (btn) { btn.disabled = false; btn.innerHTML = awal; } return; }
+                if (res.mode === 'void') {
+                    k.statusBap = 'DIBATALKAN';
+                    k.alasanBatal = alasanBatal;
+                    showToast('BAP ' + k.noBap + ' dibatalkan (status DIBATALKAN / Void).');
+                } else {
+                    window.DATABASE_KONTRAK = daftar().filter(x => x.kodeSpj !== k.kodeSpj);
+                    showToast('Draf BAP dihapus permanen.');
+                }
                 hapusCachePdf(k.kodeSpj);
                 if (editKode === k.kodeSpj) resetForm();
                 renderTabel();
-                showToast('BAP ' + k.noBap + ' dihapus.');
-                tarikDataDariServer(true);                                                // muat ulang transaksi: tidak ada data sisa
+                tarikDataDariServer(true);
             })
             .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi terputus: ' + err.message, 'error'); if (btn) { btn.disabled = false; btn.innerHTML = awal; } });
     }
@@ -1321,7 +1349,8 @@ const BAP = (function () {
                 </div>
             </div>
 
-            ${isDrafJam ? `<div class="no-print" style="background:#fef3c7;border:1px solid #f59e0b;color:#92400e;padding:6px 10px;border-radius:6px;font-size:8.5pt;margin-bottom:8px;"><b>DRAF AKHIR TAHUN (Jaminan Pemeliharaan Menyusul):</b> Nomor &amp; Tanggal BAP sengaja dikosongkan dan belum mengambil nomor register. Lengkapi data Jaminan &amp; Tanggal BAP lewat <b>Edit Data</b> sebelum Verifikator menyetujui SPJ LS.</div>` : ''}
+            ${isBapBatal(rec) ? `<div style="background:#fee2e2;border:2px solid #dc2626;color:#991b1b;padding:7px 10px;border-radius:6px;font-size:9pt;margin-bottom:8px;text-align:center;"><b>DOKUMEN DIBATALKAN (VOID) — TIDAK BERLAKU UNTUK PENCAIRAN</b><br><span style="font-size:8pt;">Alasan: ${e(rec.alasanBatal || '-')} (${e(rec.dibatalkanOleh || '-')}${rec.tglBatal ? ' · ' + e(rec.tglBatal) : ''})</span></div>` : ''}
+            ${(!isBapBatal(rec) && isDrafJam) ? `<div class="no-print" style="background:#fef3c7;border:1px solid #f59e0b;color:#92400e;padding:6px 10px;border-radius:6px;font-size:8.5pt;margin-bottom:8px;"><b>DRAF AKHIR TAHUN (Jaminan Pemeliharaan Menyusul):</b> Nomor &amp; Tanggal BAP sengaja dikosongkan dan belum mengambil nomor register. Lengkapi data Jaminan &amp; Tanggal BAP lewat <b>Edit Data</b> sebelum Verifikator menyetujui SPJ LS.</div>` : ''}
             <div class="judul">BERITA ACARA PEMBAYARAN</div>
             <div class="nomor">Nomor : ${isDrafJam ? `B/BAP-LS/................./409.13.1/${e(tahunAnggaranTampil)}` : e(rec.noBap || '-')}</div>
 
