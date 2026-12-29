@@ -423,7 +423,7 @@ function masukSistem() {
     setVis('li-menu-ls', !isStafPpk && !isStafKeu);
     setVis('li-menu-bap', !isStafKeu);
     setVis('li-menu-pb', bisaLihatPb());
-    setVis('li-menu-rekap-ls', bisaRekapPencairanLs());
+    setVis('li-menu-rekap-ls', bisaLihatRekapLs());
     setVis('li-menu-arsip', bisaLihatArsip());
     setVis('sec-penatausahaan', bisaBuatSpj());
 
@@ -465,7 +465,7 @@ function masukSistem() {
     try { savedMenu = sessionStorage.getItem('sesi_menu_aktif') || ''; } catch (e) {}
     const menuDiizinkan = ['ALL', 'GU', 'LS', 'BAP', 'PB', 'REKAP_LS', 'ARSIP'].includes(savedMenu)
         && !(savedMenu === 'PB' && !bisaLihatPb())
-        && !(savedMenu === 'REKAP_LS' && !bisaRekapPencairanLs())
+        && !(savedMenu === 'REKAP_LS' && !bisaLihatRekapLs())
         && !(savedMenu === 'ARSIP' && !bisaLihatArsip());
     const tampilanAwal = isStafPpk ? 'BAP' : (isStafKeu ? 'ARSIP' : (menuDiizinkan ? savedMenu : (filterJenis || 'ALL')));
     setJenisTampilan(tampilanAwal);
@@ -806,8 +806,11 @@ function simpanPaguBaru() {
 
 // ---------- Hak akses di tampilan (penegakan sebenarnya ada di server / Code.gs) ----------
 function bisaBuatSpj() { return sesiAktif.role === 'PPTK' || sesiAktif.role === 'SUPER_ADMIN'; }
-function bisaVerifikasi() { return sesiAktif.role === 'VERIFIKATOR' || sesiAktif.role === 'BENDAHARA' || sesiAktif.role === 'SUPER_ADMIN'; }
-function bisaRekapPencairanLs() { return sesiAktif.role === 'BENDAHARA' || sesiAktif.role === 'SUPER_ADMIN'; }
+// Tahap 1 (SPIP & Permendagri 77/2020): Keputusan verifikasi khusus VERIFIKATOR (dicabut dari BENDAHARA & SUPER_ADMIN)
+function bisaVerifikasi() { return sesiAktif.role === 'VERIFIKATOR'; }
+function bisaLihatRekapLs() { return ['BENDAHARA', 'SUPER_ADMIN', 'VERIFIKATOR'].includes(sesiAktif.role); }
+function bisaKelolaRekapLs() { return sesiAktif.role === 'BENDAHARA' || sesiAktif.role === 'SUPER_ADMIN'; }
+function bisaRekapPencairanLs() { return bisaKelolaRekapLs(); }
 function bisaLihatPb() { return ['BENDAHARA', 'SUPER_ADMIN', 'VERIFIKATOR', 'PIMPINAN'].includes(sesiAktif.role); }
 function bisaKelolaPb() { return sesiAktif.role === 'BENDAHARA' || sesiAktif.role === 'SUPER_ADMIN'; }
 function bisaKelolaArsip() { return sesiAktif.role === 'STAFF_KEUANGAN' || sesiAktif.role === 'SUPER_ADMIN'; }
@@ -819,8 +822,8 @@ function bisaEditItem(item) {
 function setJenisTampilan(jenis) {
     if (sesiAktif.role === 'STAFF_PPK' && jenis !== 'BAP') jenis = 'BAP';
     if (sesiAktif.role === 'STAFF_KEUANGAN' && jenis !== 'ARSIP') jenis = 'ARSIP';
-    if (jenis === 'REKAP_LS' && !bisaRekapPencairanLs()) {
-        showToast('Menu Rekap Pencairan LS khusus untuk role BENDAHARA dan SUPER_ADMIN.', 'warning');
+    if (jenis === 'REKAP_LS' && !bisaLihatRekapLs()) {
+        showToast('Menu Rekap Pencairan LS khusus untuk role BENDAHARA, VERIFIKATOR, dan SUPER_ADMIN.', 'warning');
         return;
     }
     if (jenis === 'ARSIP' && !bisaLihatArsip()) {
@@ -2475,6 +2478,15 @@ const REKAP_LS = (function () {
             const butuhSpmTermin = r.nilaiTermin > 0 && !r.spmTermin;
             if (butuhSpmUm || butuhSpmTermin) belumSpm++;
         });
+        const bolehEditRls = bisaKelolaRekapLs();
+        const badgeRls = $('rlsBadgeRole');
+        if (badgeRls) badgeRls.textContent = bolehEditRls ? 'Bendahara & Admin' : 'Mode Lihat & Ekspor (Verifikator)';
+        const descRls = $('rlsDescHeader');
+        if (descRls) {
+            descRls.innerHTML = bolehEditRls
+                ? 'Hanya menampilkan kontrak SPJ LS berstatus <b>DISETUJUI</b>. Klik <b>Input / Edit</b> untuk mengisi No. SPM UM, No. SPM Termin, atau koreksi pajak.'
+                : 'Mode <b>Lihat &amp; Ekspor Saja</b> untuk kontrol PPK-SKPD (Verifikator). Pengisian No. SPM dan koreksi pajak dilakukan oleh Bendahara.';
+        }
         const setT = (id, t) => { const el = $(id); if (el) el.innerText = t; };
         setT('rlsStatKontrak', String(semua.length));
         setT('rlsStatBelumSpm', `Belum input SPM: ${belumSpm}`);
@@ -2564,7 +2576,9 @@ const REKAP_LS = (function () {
                 <td class="py-3 px-3 text-right align-top whitespace-nowrap">${pajakTerminHtml}</td>
                 <td class="py-3 px-3 text-right font-mono font-bold text-emerald-700 bg-emerald-50/40 align-top whitespace-nowrap">${r.nilaiTermin ? rp(r.bersihTermin) : '<span class="text-slate-300 font-normal">-</span>'}</td>
                 <td class="py-3 px-3 text-center align-top whitespace-nowrap sticky right-0 bg-white/95 border-l border-slate-100 z-10">
-                    <button type="button" data-rls-kontrak="${escapeHtml(r.noKontrak)}" onclick="REKAP_LS.bukaModal(this.getAttribute('data-rls-kontrak'))" class="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded text-[10px] font-bold shadow-sm transition-colors"><i class="fa-solid fa-pen-to-square me-1"></i>Input / Edit</button>
+                    ${bolehEditRls
+                        ? `<button type="button" data-rls-kontrak="${escapeHtml(r.noKontrak)}" onclick="REKAP_LS.bukaModal(this.getAttribute('data-rls-kontrak'))" class="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded text-[10px] font-bold shadow-sm transition-colors"><i class="fa-solid fa-pen-to-square me-1"></i>Input / Edit</button>`
+                        : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-semibold" title="Akses lihat & ekspor saja"><i class="fa-regular fa-eye"></i>Lihat Saja</span>`}
                 </td>
             </tr>`;
         }).join('');
@@ -3166,8 +3180,8 @@ const NOTIF = (() => {
             });
         }
 
-        // 2. VERIFIKATOR: SPJ baru & Revisi masuk
-        if (role === 'VERIFIKATOR' || role === 'SUPER_ADMIN') {
+        // 2. VERIFIKATOR (PPK-SKPD): SPJ baru & Revisi masuk (khusus role VERIFIKATOR)
+        if (role === 'VERIFIKATOR') {
             spj.filter(x => x.status === 'SUDAH_REVISI').forEach(x => {
                 addItem({
                     key: `ver_rev_${x.id}_${String(x.riwayatLog || '').slice(0, 22)}`,
@@ -3194,7 +3208,7 @@ const NOTIF = (() => {
             });
         }
 
-        // 3. BENDAHARA: Antrean Siap PB, Draft PB Menunggu Scan Bank, Rekap LS tanpa SPM, Antrean Verifikasi
+        // 3. BENDAHARA: Antrean Siap PB, Draft PB Menunggu Scan Bank, Rekap LS tanpa SPM (terpisah dari verifikasi)
         if (role === 'BENDAHARA' || role === 'SUPER_ADMIN') {
             const idSpjSudahPb = new Set(pbHdr.filter(h => h.idSpj).map(h => String(h.idSpj)));
             spj.filter(x => String(x.jenisSurat) === 'GU' && x.status === 'DISETUJUI' && !idSpjSudahPb.has(String(x.id))).forEach(x => {
@@ -3247,21 +3261,7 @@ const NOTIF = (() => {
                     });
                 }
             });
-            if (role === 'BENDAHARA') {
-                const antreVer = spj.filter(x => x.status === 'BELUM_DIPROSES' || x.status === 'SUDAH_REVISI').length;
-                if (antreVer > 0) {
-                    addItem({
-                        key: `ben_ver_cnt_${antreVer}`,
-                        prio: 4,
-                        warna: 'slate',
-                        ikon: 'fa-solid fa-clipboard-check',
-                        judul: `${antreVer} Pengajuan Menunggu Verifikasi`,
-                        sub: 'Antrean SPJ berstatus BELUM_DIPROSES / SUDAH_REVISI',
-                        meta: 'Klik untuk melihat daftar SPJ',
-                        aksi: { tipe: 'menu', menu: 'ALL' }
-                    });
-                }
-            }
+            // Antrean verifikasi tidak lagi ditampilkan di lonceng BENDAHARA (wewenang terpisah di VERIFIKATOR)
         }
 
         // 4. STAFF_PPK: BAP belum diajukan SPJ, SPJ LS REVISI, Kontrak UM siap pelunasan

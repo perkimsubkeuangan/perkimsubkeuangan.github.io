@@ -421,9 +421,31 @@ function badgeSlaHtml(item, selaluTampil = false) {
 function renderPrioritasDashboard() {
     const wadah = document.getElementById('listBerkasPrioritas');
     if (!wadah) return;
+    const rolePrio = sesiAktif.role;
+    const mapRekapSpm = {};
+    if (rolePrio === 'BENDAHARA' && Array.isArray(window.DATABASE_REKAP_LS)) {
+        window.DATABASE_REKAP_LS.forEach(r => { mapRekapSpm[String(r.noKontrak || '').trim()] = r; });
+    }
+    const belumAdaSpmLs = (item) => {
+        const nk = String(item.npd || '').trim();
+        const rk = mapRekapSpm[nk];
+        const tahap = String(item.tahap || '');
+        const isUm = (tahap === 'UM' || tahap === 'UM JASA');
+        return isUm ? (!rk || !rk.spmUm) : (!rk || !rk.spmTermin);
+    };
+
     const kandidat = (spjData || []).filter(item => {
-        if (sesiAktif.role === 'PPTK' && filterPemilikSpj === 'MINE' && !isPemilikSpj(item)) return false;
         const jns = String(item.jenisSurat || 'GU').trim();
+        if (rolePrio === 'PPTK') {
+            if (filterPemilikSpj === 'MINE' && !isPemilikSpj(item)) return false;
+            return item.status === 'BELUM_DIPROSES' || item.status === 'SUDAH_REVISI' || item.status === 'REVISI' || (jns === 'GU' && item.status === 'DISETUJUI');
+        }
+        if (rolePrio === 'VERIFIKATOR') {
+            return item.status === 'BELUM_DIPROSES' || item.status === 'SUDAH_REVISI' || item.status === 'REVISI';
+        }
+        if (rolePrio === 'BENDAHARA') {
+            return (jns === 'GU' && item.status === 'DISETUJUI') || (jns === 'LS' && item.status === 'DISETUJUI' && belumAdaSpmLs(item));
+        }
         return item.status === 'BELUM_DIPROSES' || item.status === 'SUDAH_REVISI' || item.status === 'REVISI' || (jns === 'GU' && item.status === 'DISETUJUI');
     }).map(item => ({ item, hari: hitungUsiaBerkasHari(item) }));
 
@@ -441,15 +463,23 @@ function renderPrioritasDashboard() {
     }
 
     if (kandidat.length === 0) {
-        wadah.innerHTML = `<div class="text-center py-6 text-slate-400 text-xs"><i class="fa-solid fa-circle-check text-emerald-500 text-xl mb-1.5 block"></i>Semua berkas sudah tertangani!</div>`;
+        const msgKosong = rolePrio === 'BENDAHARA'
+            ? 'Tidak ada antrean Siap PB atau LS belum SPM!'
+            : (rolePrio === 'VERIFIKATOR' ? 'Tidak ada antrean verifikasi saat ini!' : 'Semua berkas sudah tertangani!');
+        wadah.innerHTML = `<div class="text-center py-6 text-slate-400 text-xs"><i class="fa-solid fa-circle-check text-emerald-500 text-xl mb-1.5 block"></i>${msgKosong}</div>`;
         return;
     }
 
     wadah.innerHTML = kandidat.slice(0, 5).map(({ item, hari }) => {
         const jns = String(item.jenisSurat || 'GU').trim();
         const jnsCls = jns === 'LS' ? 'bg-purple-100 text-purple-700' : 'bg-indigo-100 text-indigo-700';
-        const stLabel = item.status === 'BELUM_DIPROSES' ? 'Menunggu' : (item.status === 'SUDAH_REVISI' ? 'Sudah Revisi' : (item.status === 'REVISI' ? 'Perlu Revisi' : 'Siap PB'));
-        const stCls = item.status === 'REVISI' ? 'text-amber-700' : (item.status === 'SUDAH_REVISI' ? 'text-sky-700' : (item.status === 'DISETUJUI' ? 'text-emerald-700' : 'text-slate-600'));
+        const stLabel = item.status === 'BELUM_DIPROSES' ? 'Menunggu'
+            : (item.status === 'SUDAH_REVISI' ? 'Sudah Revisi'
+            : (item.status === 'REVISI' ? 'Perlu Revisi'
+            : (jns === 'LS' ? 'Belum SPM' : 'Siap PB')));
+        const stCls = item.status === 'REVISI' ? 'text-amber-700'
+            : (item.status === 'SUDAH_REVISI' ? 'text-sky-700'
+            : (item.status === 'DISETUJUI' ? (jns === 'LS' ? 'text-teal-700' : 'text-emerald-700') : 'text-slate-600'));
         const sla = badgeSlaHtml(item, true) || `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-semibold">${hari === 0 ? 'Hari ini' : hari + ' hr'}</span>`;
         return `<button type="button" onclick="bukaModalVerifikasi('${escapeHtml(item.id)}')" class="w-full text-left p-2 rounded-lg border border-slate-100 hover:border-slate-300 hover:bg-slate-50 transition-all flex items-center justify-between gap-2">
             <div class="min-w-0 flex-1">
@@ -998,25 +1028,56 @@ function bukaModalVerifikasi(id) {
     document.getElementById('panelPptkRevisi').classList.add('hidden');
     document.getElementById('catatanRevisiInput').value = ""; 
 
-    if (bisaVerifikasi()) {
+    const isVerif = bisaVerifikasi();
+    const isBendahara = sesiAktif.role === 'BENDAHARA';
+    const isAdmin = sesiAktif.role === 'SUPER_ADMIN';
+    if (isVerif || isBendahara || isAdmin) {
     document.getElementById('panelAksiVerifikator').classList.remove('hidden'); 
     
-    // Logika Pemisahan Wewenang Tombol
+    // Logika Pemisahan Fungsi (SPIP & Permendagri 77/2020):
+    // - SETUJUI / REVISI / TOLAK: HANYA VERIFIKATOR (PPK-SKPD)
+    // - PB (GU) / Rekap Pencairan LS (LS): HANYA BENDAHARA & SUPER_ADMIN
+    // - EDIT TEKS (koreksi): HANYA SUPER_ADMIN
     const btnSetuju = document.getElementById('btnSetuju');
     const btnRevisi = document.getElementById('btnRevisi');
     const btnTolak = document.getElementById('btnTolak');
     const btnPb = document.getElementById('btnPb');
+    const btnKeRekapLs = document.getElementById('btnKeRekapLs');
+    const gridAksi = document.getElementById('gridTombolAksi');
+    const infoPisah = document.getElementById('infoPisahRoleModal');
     
-    if(btnSetuju && btnRevisi && btnTolak && btnPb) {
-        // SPJ LS berakhir pada DISETUJUI (tanpa tombol PB). SPJ GU lanjut ke PB.
-        const isLs = String(item.jenisSurat || 'GU').trim() === 'LS';
-        const showPbBtn = !isLs && (typeof bisaKelolaPb === 'function' ? bisaKelolaPb() : true);
-        btnSetuju.style.display = 'flex'; btnRevisi.style.display = 'flex'; btnTolak.style.display = 'flex';
-        btnPb.style.display = showPbBtn ? 'flex' : 'none';
-        document.getElementById('gridTombolAksi').className = showPbBtn ? "grid grid-cols-4 gap-2 mb-2" : "grid grid-cols-3 gap-2 mb-2";
+    const isLs = String(item.jenisSurat || 'GU').trim() === 'LS';
+    const showVerifBtns = isVerif && item.status !== 'SUDAH DIPINDAHBUKUKAN';
+    const showPbBtn = !isLs && (typeof bisaKelolaPb === 'function' ? bisaKelolaPb() : false);
+    const showRekapLsBtn = isLs && (typeof bisaKelolaRekapLs === 'function' ? bisaKelolaRekapLs() : false) && item.status === 'DISETUJUI';
+
+    if (btnSetuju) btnSetuju.style.display = showVerifBtns ? 'flex' : 'none';
+    if (btnRevisi) btnRevisi.style.display = showVerifBtns ? 'flex' : 'none';
+    if (btnTolak)  btnTolak.style.display  = showVerifBtns ? 'flex' : 'none';
+    if (btnPb)     btnPb.style.display     = showPbBtn ? 'flex' : 'none';
+    if (btnKeRekapLs) btnKeRekapLs.style.display = showRekapLsBtn ? 'flex' : 'none';
+
+    const jmlTombol = (showVerifBtns ? 3 : 0) + (showPbBtn ? 1 : 0) + (showRekapLsBtn ? 1 : 0);
+    if (gridAksi) {
+        if (jmlTombol === 0) {
+            gridAksi.className = "hidden";
+        } else if (jmlTombol === 1) {
+            gridAksi.className = "grid grid-cols-1 gap-2 mb-2";
+        } else if (jmlTombol === 2) {
+            gridAksi.className = "grid grid-cols-2 gap-2 mb-2";
+        } else {
+            gridAksi.className = "grid grid-cols-3 gap-2 mb-2";
+        }
     }
-    // Edit teks pengajuan milik PPTK: hanya SUPER_ADMIN (koreksi); VERIFIKATOR tidak boleh
-    const btnEditVerif = document.getElementById('btnEditTeksVerif'); if (btnEditVerif) btnEditVerif.style.display = (sesiAktif.role === 'SUPER_ADMIN') ? 'flex' : 'none';
+    if (infoPisah) {
+        const tampilInfo = !isVerif && (item.status === 'BELUM_DIPROSES' || item.status === 'REVISI' || item.status === 'SUDAH_REVISI');
+        infoPisah.classList.toggle('hidden', !tampilInfo);
+        if (tampilInfo) {
+            infoPisah.innerHTML = `<i class="fa-solid fa-shield-halved text-amber-600 mt-0.5 shrink-0"></i><span>Pemisahan fungsi aktif: keputusan <b>SETUJUI / REVISI / TOLAK</b> hanya dapat dilakukan oleh role <b>VERIFIKATOR (PPK-SKPD)</b>.</span>`;
+        }
+    }
+    // Edit teks pengajuan milik PPTK: hanya SUPER_ADMIN (koreksi); VERIFIKATOR & BENDAHARA tidak boleh
+    const btnEditVerif = document.getElementById('btnEditTeksVerif'); if (btnEditVerif) btnEditVerif.style.display = isAdmin ? 'flex' : 'none';
 
     let cleanPhone = String(item.wa || '').replace(/[^0-9]/g, '');
     if (cleanPhone.startsWith('0')) { cleanPhone = '62' + cleanPhone.slice(1); } else if (cleanPhone.startsWith('8')) { cleanPhone = '62' + cleanPhone; }
@@ -1107,12 +1168,20 @@ function bukaFormEdit() {
 let _sedangUpdateStatus = false;
 function actionSetujui() {
     if (_sedangUpdateStatus) return;
+    if (!bisaVerifikasi()) {
+        showToast('Hanya role VERIFIKATOR (PPK-SKPD) yang berwenang menyetujui pengajuan SPJ.', 'warning');
+        return;
+    }
     pendingStatusChange = 'DISETUJUI';
     prosesUpdateStatusAksi();
 }
 function toggleActionForm(type) {
     if (_sedangUpdateStatus) return;
     if (type === 'SUDAH DIPINDAHBUKUKAN' && typeof PB !== 'undefined') {
+        if (typeof bisaKelolaPb === 'function' && !bisaKelolaPb()) {
+            showToast('Hanya role BENDAHARA atau SUPER_ADMIN yang dapat memproses Pemindahbukuan (PB).', 'warning');
+            return;
+        }
         const item = spjData.find(i => String(i.id) === String(activeSelectedId));
         if (!item) return;
         if (item.status !== 'DISETUJUI') {
@@ -1120,6 +1189,10 @@ function toggleActionForm(type) {
             return;
         }
         PB.bukaDariSpj(activeSelectedId);
+        return;
+    }
+    if ((type === 'REVISI' || type === 'DITOLAK') && !bisaVerifikasi()) {
+        showToast('Hanya role VERIFIKATOR (PPK-SKPD) yang berwenang meminta revisi atau menolak pengajuan SPJ.', 'warning');
         return;
     }
     pendingStatusChange = type;

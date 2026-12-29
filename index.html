@@ -602,8 +602,8 @@
                         <div class="flex items-center gap-3">
                             <div class="w-11 h-11 rounded-lg bg-white/15 border border-white/20 flex items-center justify-center text-xl shrink-0"><i class="fa-solid fa-table-list"></i></div>
                             <div>
-                                <div class="flex items-center gap-2"><span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 bg-white/20 rounded">Khusus Bendahara</span><span class="text-[11px] text-teal-100">Rekap Pencairan LS Disetujui</span></div>
-                                <p class="text-xs text-teal-100 mt-1">Hanya menampilkan kontrak SPJ LS berstatus <b>DISETUJUI</b>. Klik <b>Input / Edit</b> untuk mengisi No. SPM UM, No. SPM Termin, atau koreksi pajak.</p>
+                                <div class="flex items-center gap-2"><span id="rlsBadgeRole" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 bg-white/20 rounded">Bendahara &amp; Admin</span><span class="text-[11px] text-teal-100">Rekap Pencairan LS Disetujui</span></div>
+                                <p id="rlsDescHeader" class="text-xs text-teal-100 mt-1">Hanya menampilkan kontrak SPJ LS berstatus <b>DISETUJUI</b>. Klik <b>Input / Edit</b> untuk mengisi No. SPM UM, No. SPM Termin, atau koreksi pajak.</p>
                             </div>
                         </div>
                         <div class="flex items-center gap-2">
@@ -1293,11 +1293,13 @@
                     </div>
                     
                     <div id="panelAksiVerifikator" class="hidden mt-4 pt-4 border-t border-slate-100">
-                        <div class="grid grid-cols-4 gap-2 mb-2" id="gridTombolAksi">
+                        <div id="infoPisahRoleModal" class="hidden mb-2.5 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[10px] text-amber-900 flex items-start gap-2 leading-relaxed"></div>
+                        <div class="grid grid-cols-3 gap-2 mb-2" id="gridTombolAksi">
     <button id="btnSetuju" onclick="actionSetujui()" class="py-1.5 bg-sipd-emerald hover:bg-emerald-700 text-white rounded font-bold text-[10px] transition-colors flex items-center justify-center gap-1"><i class="fa-solid fa-check"></i> SETUJUI</button>
     <button id="btnRevisi" onclick="toggleActionForm('REVISI')" class="py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded font-bold text-[10px] transition-colors flex items-center justify-center gap-1"><i class="fa-solid fa-rotate-left"></i> REVISI</button>
     <button id="btnTolak" onclick="toggleActionForm('DITOLAK')" class="py-1.5 bg-red-600 hover:bg-red-700 text-white rounded font-bold text-[10px] transition-colors flex items-center justify-center gap-1"><i class="fa-solid fa-xmark"></i> TOLAK</button>
-    <button id="btnPb" onclick="toggleActionForm('SUDAH DIPINDAHBUKUKAN')" class="py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded font-bold text-[10px] transition-colors flex items-center justify-center gap-1"><i class="fa-solid fa-money-bill-transfer"></i> PB</button>
+    <button id="btnPb" onclick="toggleActionForm('SUDAH DIPINDAHBUKUKAN')" class="py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded font-bold text-[10px] transition-colors flex items-center justify-center gap-1"><i class="fa-solid fa-money-bill-transfer"></i> PROSES PINDAHBUKU (PB)</button>
+    <button id="btnKeRekapLs" onclick="closeModal('modalVerify'); setJenisTampilan('REKAP_LS');" class="py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded font-bold text-[10px] transition-colors flex items-center justify-center gap-1"><i class="fa-solid fa-table-list"></i> BUKA REKAP PENCAIRAN LS</button>
 </div>
                         <button id="btnEditTeksVerif" onclick="bukaFormEdit()" class="w-full py-1.5 mb-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded font-bold text-[10px] transition-colors flex items-center justify-center gap-1.5"><i class="fa-solid fa-pen-to-square"></i> EDIT TEKS</button>
                         <div class="grid grid-cols-1 gap-2 mt-3 pt-3 border-t border-slate-100">
@@ -2347,11 +2349,11 @@
     </div>
 
     <script src="config.js?v=95"></script>
-    <script src="app.js?v=97"></script>
-    <script src="spj.js?v=97"></script>
+    <script src="app.js?v=98"></script>
+    <script src="spj.js?v=98"></script>
     <script src="bap.js?v=97"></script>
     <script src="pindahbuku.js?v=97"></script>
-    <script src="panduan.js?v=97"></script>
+    <script src="panduan.js?v=98"></script>
     
     <script>
         const catatanRevisiArea = document.getElementById('catatanRevisiInput');
