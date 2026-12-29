@@ -451,8 +451,8 @@
                         <div class="flex items-center gap-3">
                             <div class="w-11 h-11 rounded-lg bg-white/15 border border-white/20 flex items-center justify-center text-xl shrink-0"><i class="fa-solid fa-file-signature"></i></div>
                             <div>
-                                <div class="flex items-center gap-2"><span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 bg-white/20 rounded">Langsung (LS)</span><span class="text-[11px] text-purple-100">Terintegrasi Modul BAP LS</span></div>
-                                <p class="text-xs text-purple-100 mt-1">Alur: <b>Input BAP</b> &rarr; <b>Diajukan</b> &rarr; <b>Verifikasi</b> &rarr; <b>Disetujui (Selesai)</b></p>
+                                <div class="flex items-center gap-2"><span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 bg-white/20 rounded">Langsung (LS)</span><span class="text-[11px] text-purple-100">Kontrak BAP (&gt;50 Jt) &amp; Non-BAP (&le;50 Jt)</span></div>
+                                <p class="text-xs text-purple-100 mt-1">Alur: <b>Pengajuan LS</b> &rarr; <b>Verifikasi</b> &rarr; <b>Proses SPM</b> &rarr; <b>Cair SP2D</b> <span class="opacity-80">(+ PB bila LS Bendahara)</span></p>
                             </div>
                         </div>
                         <div class="text-left sm:text-right">
@@ -473,8 +473,8 @@
                             <div><div class="text-[10px] font-bold uppercase text-amber-600">Dikembalikan LS</div><div class="text-sm font-bold text-amber-800">Perlu Revisi</div></div>
                             <div class="w-10 h-10 rounded-full bg-amber-200 text-amber-800 font-black text-lg flex items-center justify-center border border-amber-300" id="lsCountRevisi">0</div>
                         </div>
-                        <div onclick="setFilterStatus('DISETUJUI')" title="Saring: Disetujui" class="cursor-pointer bg-emerald-50 rounded-lg border border-emerald-200 p-4 shadow-sm flex items-center justify-between hover:bg-emerald-100 transition-colors">
-                            <div><div class="text-[10px] font-bold uppercase text-emerald-600">Selesai LS</div><div class="text-sm font-bold text-emerald-800">Disetujui</div><div class="text-[10px] text-emerald-700 font-mono mt-0.5" id="lsNominalDisetujui">Rp 0</div></div>
+                        <div onclick="setFilterStatus('CAIR_SP2D')" title="Saring: Cair SP2D (Realisasi LS)" class="cursor-pointer bg-emerald-50 rounded-lg border border-emerald-200 p-4 shadow-sm flex items-center justify-between hover:bg-emerald-100 transition-colors">
+                            <div><div class="text-[10px] font-bold uppercase text-emerald-600">Realisasi LS</div><div class="text-sm font-bold text-emerald-800">Cair SP2D</div><div class="text-[10px] text-emerald-700 font-mono mt-0.5" id="lsNominalDisetujui">Rp 0</div></div>
                             <div class="w-10 h-10 rounded-full bg-emerald-200 text-emerald-800 font-black text-lg flex items-center justify-center border border-emerald-300" id="lsCountDisetujui">0</div>
                         </div>
                     </div>
@@ -498,7 +498,9 @@
                                 <option value="BELUM_DIPROSES">Menunggu Verifikasi (Baru)</option>
                                 <option value="SUDAH_REVISI">Sudah Revisi (Cek Ulang)</option>
                                 <option value="REVISI">Perlu Revisi (Dikembalikan)</option>
-                                <option value="DISETUJUI">Disetujui</option>
+                                <option value="DISETUJUI">Disetujui (Siap PB / SPM)</option>
+                                <option value="PROSES_SPM">Proses SPM (LS)</option>
+                                <option value="CAIR_SP2D">Cair SP2D (LS)</option>
                                 <option value="SUDAH DIPINDAHBUKUKAN">Selesai PB</option>
                                 <option value="DITOLAK">Ditolak</option>
                             </select>
@@ -648,8 +650,10 @@
                                     <input type="text" id="cariRekapLs" oninput="REKAP_LS.render()" placeholder="Cari kode, kontrak, CV, No. SPM..." class="w-full pl-8 pr-3 py-1.5 border border-slate-200 rounded text-xs focus:ring-1 focus:ring-teal-600 outline-none bg-white">
                                 </div>
                                 <select id="filterSpmRekapLs" onchange="REKAP_LS.render()" class="border border-slate-200 rounded px-2 py-1.5 text-xs outline-none bg-white focus:border-teal-600 cursor-pointer">
-                                    <option value="ALL">Semua Kontrak</option>
+                                    <option value="ALL">Semua Pengajuan LS</option>
                                     <option value="BELUM_SPM">Belum Ada No. SPM</option>
+                                    <option value="PROSES_SPM">Sudah SPM (Belum SP2D)</option>
+                                    <option value="CAIR_SP2D">Sudah Cair SP2D</option>
                                     <option value="SUDAH_SPM">Sudah Ada No. SPM</option>
                                 </select>
                                 <button type="button" id="btnResetFilterRekapLs" onclick="REKAP_LS.resetFilter()" class="hidden px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded text-xs font-bold transition-colors items-center gap-1 whitespace-nowrap"><i class="fa-solid fa-rotate-left text-[10px]"></i> Reset</button>
@@ -663,10 +667,10 @@
                                         <th class="py-3 px-2.5 border-b border-teal-200 text-center w-9">No</th>
                                         <th class="py-3 px-3 border-b border-teal-200">Kode &amp; Kontrak</th>
                                         <th class="py-3 px-3 border-b border-teal-200 text-right">Kontrak &amp; Selisih</th>
-                                        <th class="py-3 px-3 border-b border-teal-200">Uang Muka (SPM &amp; Nilai)</th>
+                                        <th class="py-3 px-3 border-b border-teal-200">Uang Muka (SPM / SP2D)</th>
                                         <th class="py-3 px-3 border-b border-teal-200 text-right">Pajak UM</th>
                                         <th class="py-3 px-3 border-b border-teal-200 text-right bg-emerald-50/70">Bersih UM</th>
-                                        <th class="py-3 px-3 border-b border-teal-200">Termin (SPM &amp; Nilai)</th>
+                                        <th class="py-3 px-3 border-b border-teal-200">Termin / 100% (SPM / SP2D)</th>
                                         <th class="py-3 px-3 border-b border-teal-200 text-right">Pajak Termin</th>
                                         <th class="py-3 px-3 border-b border-teal-200 text-right bg-emerald-50/70">Bersih Termin</th>
                                         <th class="py-3 px-3 border-b border-teal-200 text-center sticky right-0 bg-teal-50 border-l border-teal-200 z-20">Aksi</th>
@@ -678,7 +682,7 @@
                                 <tfoot id="tabelRekapLsFoot" class="bg-slate-100 font-bold text-slate-800 border-t-2 border-slate-300 text-[11px]"></tfoot>
                             </table>
                         </div>
-                        <p class="text-[10px] text-slate-400 mt-2">Kolom <b>KODE</b> diambil otomatis dari isian <b>Kode Berkas</b> di Modul BAP LS (dapat dilengkapi lewat tombol Input / Edit). File <b>Export Excel (.xlsx)</b> tetap mengekspor seluruh 19 kolom terpisah siap cetak/olah.</p>
+                        <p class="text-[10px] text-slate-400 mt-2">Kolom <b>KODE</b> diambil otomatis dari isian <b>Kode Berkas</b> di Modul BAP LS (dapat dilengkapi lewat tombol Input / Edit). Mengisi No. &amp; Tgl SPM mengubah status ke <b>PROSES_SPM</b>; mengisi No. &amp; Tgl SP2D mengubah status ke <b>CAIR_SP2D</b> (mengurangi Pagu &amp; membuka Arsip/PB). <b>Export Excel (.xlsx)</b> mengekspor seluruh kolom lengkap termasuk tanggal SPM &amp; SP2D.</p>
                     </section>
                 </div>
 
@@ -688,7 +692,7 @@
                         <div class="flex items-center gap-3">
                             <div class="w-11 h-11 rounded-lg bg-white/15 border border-white/20 flex items-center justify-center text-xl shrink-0"><i class="fa-solid fa-box-archive"></i></div>
                             <div>
-                                <div class="flex items-center gap-2"><span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 bg-white/20 rounded">Pengarsipan Final</span><span class="text-[11px] text-sky-100">Hanya SPJ Clear (GU Selesai PB &amp; LS Disetujui)</span></div>
+                                <div class="flex items-center gap-2"><span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 bg-white/20 rounded">Pengarsipan Final</span><span class="text-[11px] text-sky-100">Hanya SPJ Clear (GU/LS Bendahara Selesai PB &amp; LS Pihak Ketiga Cair SP2D)</span></div>
                                 <p class="text-xs text-sky-100 mt-1">Setiap dokumen di kolom <b>Berkas Final</b> adalah versi terbaru yang sudah lolos verifikasi (berkas revisi lama otomatis terpisah).</p>
                             </div>
                         </div>
@@ -833,8 +837,8 @@
                     <section id="pb-panel-antrean" class="pb-subtab-panel bg-white rounded-lg shadow-sm border border-indigo-200 border-t-4 border-t-indigo-600 p-4">
                         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
                             <div>
-                                <h2 class="text-sm font-bold text-sipd-slate"><i class="fa-solid fa-inbox text-indigo-600 me-2"></i>Antrean SPJ GU Siap Pemindahbukuan</h2>
-                                <p class="text-[11px] text-slate-500 mt-0.5">Menampilkan SPJ GU berstatus <b>DISETUJUI</b>. Buat Draft PB &rarr; Cetak &rarr; TTD &amp; Stempel Bank &rarr; Upload Bukti Sah.</p>
+                                <h2 class="text-sm font-bold text-sipd-slate"><i class="fa-solid fa-inbox text-indigo-600 me-2"></i>Antrean SPJ Siap Pemindahbukuan (GU &amp; LS Bendahara)</h2>
+                                <p class="text-[11px] text-slate-500 mt-0.5">Menampilkan <b>SPJ GU (DISETUJUI)</b> dan <b>SPJ LS Bendahara (CAIR_SP2D)</b>. Buat Draft PB &rarr; Cetak &rarr; TTD &amp; Stempel Bank &rarr; Upload Bukti Sah.</p>
                             </div>
                             <div class="relative w-full sm:w-64">
                                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
@@ -870,7 +874,8 @@
                                 <select id="filterSumberPb" onchange="PB.render()" class="border border-slate-200 rounded px-2 py-1.5 text-xs bg-white outline-none">
                                     <option value="ALL">Semua Sumber</option>
                                     <option value="SPJ_GU">Khusus SPJ GU</option>
-                                    <option value="NON_SPJ">Khusus Non-SPJ</option>
+                                    <option value="SPJ_LS">Khusus LS Bendahara</option>
+                                    <option value="NON_SPJ">Khusus Non-SPJ (Gaji/TPP)</option>
                                 </select>
                                 <select id="filterStatusPb" onchange="PB.render()" class="border border-slate-200 rounded px-2 py-1.5 text-xs bg-white outline-none">
                                     <option value="ALL">Semua Status</option>
@@ -1061,7 +1066,7 @@
     <!-- MODAL EDIT PAGU (Tahunan + 4 Triwulan) -->
     <div id="modalEditPagu" class="fixed inset-0 bg-sipd-navy/60 backdrop-blur-sm z-[200] hidden flex items-center justify-center p-4">
         <div class="bg-white rounded-lg shadow-xl max-w-md w-full relative overflow-hidden">
-            <div class="p-5 border-b border-slate-100 bg-slate-50"><h2 class="text-base font-bold text-sipd-slate">Atur Pagu Anggaran</h2><p class="text-[10px] text-slate-500 mt-0.5">Realisasi tiap triwulan dihitung otomatis dari bulan pada nomor NPD.</p></div>
+            <div class="p-5 border-b border-slate-100 bg-slate-50"><h2 class="text-base font-bold text-sipd-slate">Atur Pagu Anggaran</h2><p class="text-[10px] text-slate-500 mt-0.5">Realisasi cair per triwulan dihitung asas kas: Tanggal Cair PB (GU) &amp; Tanggal SP2D (LS).</p></div>
             <div class="p-5 space-y-3">
                 <div><label class="block text-xs font-bold text-slate-700 mb-1">Pagu Tahunan (Rp)</label><input type="number" min="0" step="any" id="inputPaguTahunan" oninput="hitungSelisihPagu()" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none font-mono text-sm text-slate-700"></div>
                 <div class="grid grid-cols-2 gap-3">
@@ -1091,8 +1096,27 @@
                     <label class="font-bold text-sipd-slate text-sm w-32">Jenis Surat:</label>
                     <select id="inputJenisSurat" onchange="ubahLabelNpdKontrak()" required class="flex-1 px-4 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm bg-white font-bold text-sipd-slate"><option value="GU">Ganti Uang (GU)</option><option value="LS">Langsung (LS)</option></select>
                 </div>
+                <!-- OPSI SUMBER & JALUR PENCAIRAN KHUSUS LS -->
+                <div id="box-opsi-ls" class="hidden bg-slate-50 border border-purple-200 rounded-lg p-4 mb-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-purple-900 mb-1"><i class="fa-solid fa-layer-group me-1"></i> Sumber Pengajuan LS <span class="text-red-500">*</span></label>
+                        <select id="inputSumberLs" onchange="ubahModeSumberLs()" class="w-full px-3 py-2 border border-purple-300 rounded focus:ring-1 focus:ring-purple-500 outline-none text-xs bg-white font-bold text-slate-700">
+                            <option value="BAP">LS Kontrak (Tarik dari BAP LS — wajib &gt; Rp 50 Juta)</option>
+                            <option value="NON_BAP">LS Tanpa BAP (Belanja &le; Rp 50.000.000)</option>
+                        </select>
+                        <p class="text-[10px] text-slate-500 mt-1">Sesuai Perpres PBJ, belanja LS sampai Rp 50 juta tidak memerlukan BAP kontrak.</p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-teal-900 mb-1"><i class="fa-solid fa-route me-1"></i> Jalur Pencairan SP2D LS <span class="text-red-500">*</span></label>
+                        <select id="inputJalurLs" class="w-full px-3 py-2 border border-teal-300 rounded focus:ring-1 focus:ring-teal-500 outline-none text-xs bg-white font-bold text-slate-700">
+                            <option value="PIHAK_KETIGA">LS Pihak Ketiga (SP2D langsung ke rekening penyedia)</option>
+                            <option value="BENDAHARA">LS Bendahara (SP2D masuk Bendahara &rarr; lanjut Surat PB)</option>
+                        </select>
+                        <p class="text-[10px] text-slate-500 mt-1">Pilih <b>LS Bendahara</b> bila setelah SP2D terbit dana perlu dipindahbukukan via Bank Jatim.</p>
+                    </div>
+                </div>
                 <!-- TAMBAHAN: KOTAK PILIH BAP KHUSUS LS -->
-<div id="box-pilih-bap" class="hidden md:col-span-2 bg-purple-50 p-4 rounded-lg border border-purple-200 mb-2 mt-2 shadow-sm">
+<div id="box-pilih-bap" class="hidden md:col-span-2 bg-purple-50 p-4 rounded-lg border border-purple-200 mb-4 shadow-sm">
     <label class="block text-xs font-bold text-purple-800 mb-1"><i class="fa-solid fa-file-contract me-1"></i> Tarik Data dari Kontrak / BAP <span class="text-red-500">*</span></label>
     <select id="inputPilihBap" onchange="autoFillDariBap()" class="w-full px-3 py-2 border border-purple-300 rounded focus:ring-1 focus:ring-purple-500 outline-none text-sm bg-white text-slate-700 font-bold">
         <option value="" disabled selected>-- Pilih Kontrak BAP Anda --</option>
@@ -1275,6 +1299,7 @@
                         </div>
                         <div id="berkas-area-gu"></div>
                         <div class="text-sm border-t border-slate-200 pt-3 mt-3"><span class="font-bold text-slate-600 block mb-1 text-[11px]">3. Riwayat Versi Lama / Revisi</span><div id="linkDokRevisi"></div></div>
+                        <div id="detailSpmSp2dBox" class="text-sm border-t border-slate-200 pt-3 mt-3 hidden"><span class="font-bold text-teal-700 block mb-1 text-[11px]"><i class="fa-solid fa-stamp"></i> Info Penatausahaan SPM &amp; SP2D (LS)</span><div id="detailSpmSp2dTeks" class="text-slate-700 text-[11px] space-y-1"></div></div>
                         <div id="detailBuktiPbBox" class="text-sm border-t border-slate-200 pt-3 mt-3 hidden"><span class="font-bold text-sipd-emerald block mb-1 text-[11px]"><i class="fa-solid fa-money-check-dollar"></i> Info Pencairan (PB)</span><div id="detailBuktiPbTeks" class="text-slate-600 font-mono text-[10px] mb-1"></div><div id="detailBuktiPbLink"></div></div>
                     </div>
                 </div>
@@ -1298,8 +1323,10 @@
     <button id="btnSetuju" onclick="actionSetujui()" class="py-1.5 bg-sipd-emerald hover:bg-emerald-700 text-white rounded font-bold text-[10px] transition-colors flex items-center justify-center gap-1"><i class="fa-solid fa-check"></i> SETUJUI</button>
     <button id="btnRevisi" onclick="toggleActionForm('REVISI')" class="py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded font-bold text-[10px] transition-colors flex items-center justify-center gap-1"><i class="fa-solid fa-rotate-left"></i> REVISI</button>
     <button id="btnTolak" onclick="toggleActionForm('DITOLAK')" class="py-1.5 bg-red-600 hover:bg-red-700 text-white rounded font-bold text-[10px] transition-colors flex items-center justify-center gap-1"><i class="fa-solid fa-xmark"></i> TOLAK</button>
+    <button id="btnCatatSpm" onclick="toggleActionForm('PROSES_SPM')" class="py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded font-bold text-[10px] transition-colors flex items-center justify-center gap-1"><i class="fa-solid fa-file-contract"></i> CATAT SPM</button>
+    <button id="btnCatatSp2d" onclick="toggleActionForm('CAIR_SP2D')" class="py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-bold text-[10px] transition-colors flex items-center justify-center gap-1"><i class="fa-solid fa-money-check-dollar"></i> CATAT SP2D (CAIR)</button>
     <button id="btnPb" onclick="toggleActionForm('SUDAH DIPINDAHBUKUKAN')" class="py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded font-bold text-[10px] transition-colors flex items-center justify-center gap-1"><i class="fa-solid fa-money-bill-transfer"></i> PROSES PINDAHBUKU (PB)</button>
-    <button id="btnKeRekapLs" onclick="closeModal('modalVerify'); setJenisTampilan('REKAP_LS');" class="py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded font-bold text-[10px] transition-colors flex items-center justify-center gap-1"><i class="fa-solid fa-table-list"></i> BUKA REKAP PENCAIRAN LS</button>
+    <button id="btnKeRekapLs" onclick="closeModal('modalVerify'); setJenisTampilan('REKAP_LS');" class="py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded font-bold text-[10px] transition-colors flex items-center justify-center gap-1"><i class="fa-solid fa-table-list"></i> REKAP PENCAIRAN LS</button>
 </div>
                         <button id="btnEditTeksVerif" onclick="bukaFormEdit()" class="w-full py-1.5 mb-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded font-bold text-[10px] transition-colors flex items-center justify-center gap-1.5"><i class="fa-solid fa-pen-to-square"></i> EDIT TEKS</button>
                         <div class="grid grid-cols-1 gap-2 mt-3 pt-3 border-t border-slate-100">
@@ -1314,6 +1341,21 @@
                 <div id="revisiContainer" class="hidden space-y-3 mb-4">
                     <label class="block text-[11px] font-bold text-slate-700">Catatan <span class="text-red-500">*</span></label>
                     <textarea id="catatanRevisiInput" rows="3" class="w-full px-3 py-2 border border-slate-300 rounded text-xs bg-white outline-none focus:ring-1 focus:ring-sipd-emerald"></textarea>
+                </div>
+                <div id="spmContainer" class="hidden space-y-3 mb-4 bg-white p-4 border border-teal-200 rounded">
+                    <h5 class="text-[11px] font-bold text-teal-800"><i class="fa-solid fa-file-contract me-1"></i> Catat Penerbitan SPM (Status &rarr; PROSES_SPM)</h5>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Nomor SPM <span class="text-red-500">*</span></label><input type="text" id="spmNoInput" placeholder="Cth: 35.05/03.0/000010/LS/.../2027" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-[11px] font-mono outline-none focus:border-teal-600"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Tanggal SPM <span class="text-red-500">*</span></label><input type="date" id="spmTglInput" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-[11px] outline-none focus:border-teal-600"></div>
+                    </div>
+                </div>
+                <div id="sp2dContainer" class="hidden space-y-3 mb-4 bg-white p-4 border border-emerald-200 rounded">
+                    <h5 class="text-[11px] font-bold text-emerald-800"><i class="fa-solid fa-money-check-dollar me-1"></i> Catat Pencairan SP2D (Status &rarr; CAIR_SP2D)</h5>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Nomor SP2D <span class="text-red-500">*</span></label><input type="text" id="sp2dNoInput" placeholder="Cth: 35.05/04.0/000010/LS/.../2027" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-[11px] font-mono outline-none focus:border-emerald-600"></div>
+                        <div><label class="block text-[10px] font-bold text-slate-600 mb-1">Tanggal SP2D <span class="text-red-500">*</span></label><input type="date" id="sp2dTglInput" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-[11px] outline-none focus:border-emerald-600"></div>
+                    </div>
+                    <p class="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-2.5 py-1.5"><i class="fa-solid fa-circle-info me-1"></i>Realisasi anggaran LS akan sah dihitung pada <b>Total Cair</b> Dashboard berdasarkan <b>Tanggal SP2D</b> ini.</p>
                 </div>
                 <div id="pindahbukuContainer" class="hidden space-y-3 mb-4 bg-white p-4 border border-slate-200 rounded">
                     <h5 class="text-[11px] font-bold text-sipd-slate"><i class="fa-solid fa-money-bill-transfer"></i> Data Pencairan (PB)</h5>
@@ -1906,10 +1948,11 @@
             </div>
             <form id="formRekapLs" class="p-5 space-y-4" onsubmit="REKAP_LS.simpan(event)">
                 <input type="hidden" id="rlsNoKontrak">
+                <div id="rlsRoleHint" class="hidden bg-sky-50 border border-sky-200 rounded px-3 py-2 text-[11px] text-sky-900"></div>
                 <div class="bg-slate-50 border border-slate-200 rounded p-3 grid grid-cols-2 md:grid-cols-3 gap-2 text-xs">
                     <div class="col-span-2 md:col-span-1"><span class="text-[10px] text-slate-400 font-bold uppercase block">Penyedia</span><span id="rlsInfoCv" class="font-bold text-purple-700"></span></div>
                     <div><span class="text-[10px] text-slate-400 font-bold uppercase block">Nilai Kontrak</span><span id="rlsInfoNilai" class="font-bold font-mono text-slate-800"></span></div>
-                    <div><span class="text-[10px] text-slate-400 font-bold uppercase block">Jenis PPh</span><span id="rlsInfoPph" class="font-bold text-teal-700"></span></div>
+                    <div><span class="text-[10px] text-slate-400 font-bold uppercase block">Jenis PPh / Jalur</span><span id="rlsInfoPph" class="font-bold text-teal-700"></span></div>
                 </div>
 
                 <div>
@@ -1924,9 +1967,25 @@
                             <span class="text-xs font-bold text-sipd-navy">Uang Muka (UM)</span>
                             <span id="rlsValUm" class="text-xs font-bold font-mono text-slate-700">Rp 0</span>
                         </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 mb-1">No. SPM UM</label>
-                            <input type="text" id="rlsSpmUm" maxlength="120" placeholder="Isi nomor SPM UM..." class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs font-mono bg-white outline-none focus:border-teal-600">
+                        <div class="grid grid-cols-1 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">No. SPM UM</label>
+                                <input type="text" id="rlsSpmUm" maxlength="120" placeholder="Isi nomor SPM UM..." class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs font-mono bg-white outline-none focus:border-teal-600 disabled:bg-slate-100">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-600 mb-1">Tanggal SPM UM</label>
+                                <input type="date" id="rlsTglSpmUm" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs bg-white outline-none focus:border-teal-600 disabled:bg-slate-100">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 gap-2 pt-2 border-t border-slate-200">
+                            <div>
+                                <label class="block text-[11px] font-bold text-emerald-800 mb-1">No. SP2D UM <span class="font-normal text-slate-400">(Cair)</span></label>
+                                <input type="text" id="rlsSp2dUm" maxlength="120" placeholder="Isi nomor SP2D UM..." class="w-full px-2.5 py-1.5 border border-emerald-300 rounded text-xs font-mono bg-white outline-none focus:border-emerald-600 disabled:bg-slate-100">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-emerald-800 mb-1">Tanggal SP2D UM</label>
+                                <input type="date" id="rlsTglSp2dUm" class="w-full px-2.5 py-1.5 border border-emerald-300 rounded text-xs bg-white outline-none focus:border-emerald-600 disabled:bg-slate-100">
+                            </div>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
@@ -1950,9 +2009,25 @@
                             <span class="text-xs font-bold text-sipd-navy">Termin / 100%</span>
                             <span id="rlsValTermin" class="text-xs font-bold font-mono text-slate-700">Rp 0</span>
                         </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-slate-600 mb-1">No. SPM Termin</label>
-                            <input type="text" id="rlsSpmTermin" maxlength="120" placeholder="Isi nomor SPM Termin..." class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs font-mono bg-white outline-none focus:border-teal-600">
+                        <div class="grid grid-cols-1 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">No. SPM Termin / 100%</label>
+                                <input type="text" id="rlsSpmTermin" maxlength="120" placeholder="Isi nomor SPM Termin..." class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs font-mono bg-white outline-none focus:border-teal-600 disabled:bg-slate-100">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-slate-600 mb-1">Tanggal SPM Termin</label>
+                                <input type="date" id="rlsTglSpmTermin" class="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs bg-white outline-none focus:border-teal-600 disabled:bg-slate-100">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 gap-2 pt-2 border-t border-slate-200">
+                            <div>
+                                <label class="block text-[11px] font-bold text-emerald-800 mb-1">No. SP2D Termin / 100% <span class="font-normal text-slate-400">(Cair)</span></label>
+                                <input type="text" id="rlsSp2dTermin" maxlength="120" placeholder="Isi nomor SP2D Termin..." class="w-full px-2.5 py-1.5 border border-emerald-300 rounded text-xs font-mono bg-white outline-none focus:border-emerald-600 disabled:bg-slate-100">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-bold text-emerald-800 mb-1">Tanggal SP2D Termin</label>
+                                <input type="date" id="rlsTglSp2dTermin" class="w-full px-2.5 py-1.5 border border-emerald-300 rounded text-xs bg-white outline-none focus:border-emerald-600 disabled:bg-slate-100">
+                            </div>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
@@ -1973,7 +2048,7 @@
 
                 <div class="flex items-center justify-between bg-teal-50/70 border border-teal-200 rounded px-3 py-2 text-xs">
                     <span>Selisih / Sisa Kontrak: <b id="rlsSelisihModal" class="font-mono text-teal-900">Rp 0</b></span>
-                    <button type="button" onclick="REKAP_LS.resetPajakOtomatis()" class="text-[11px] text-teal-700 hover:underline font-bold"><i class="fa-solid fa-rotate-left me-1"></i>Reset Pajak ke Otomatis BAP</button>
+                    <button type="button" id="btnResetPajakRls" onclick="REKAP_LS.resetPajakOtomatis()" class="text-[11px] text-teal-700 hover:underline font-bold"><i class="fa-solid fa-rotate-left me-1"></i>Reset Pajak ke Otomatis BAP</button>
                 </div>
 
                 <div>
@@ -2028,6 +2103,16 @@
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">No. SPM (Opsional)</label>
                         <input type="text" id="pbNoSpm" placeholder="Cth: 35.05/03.0/.../2027" class="w-full px-3 py-1.5 border border-slate-300 rounded text-xs font-mono">
+                    </div>
+                </div>
+                <div id="boxPbSp2dRow" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 bg-emerald-50/70 border border-emerald-200 rounded-lg p-3">
+                    <div>
+                        <label class="block text-xs font-bold text-emerald-900 mb-1">No. SP2D LS (Opsional / Otomatis dari LS Bendahara)</label>
+                        <input type="text" id="pbNoSp2d" placeholder="Cth: 35.05/04.0/.../2027" class="w-full px-3 py-1.5 border border-emerald-300 rounded text-xs font-mono bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-emerald-900 mb-1">Tanggal SP2D LS</label>
+                        <input type="date" id="pbTglSp2d" class="w-full px-3 py-1.5 border border-emerald-300 rounded text-xs bg-white">
                     </div>
                 </div>
 
@@ -2349,11 +2434,11 @@
     </div>
 
     <script src="config.js?v=95"></script>
-    <script src="app.js?v=98"></script>
-    <script src="spj.js?v=98"></script>
+    <script src="app.js?v=99"></script>
+    <script src="spj.js?v=99"></script>
     <script src="bap.js?v=97"></script>
-    <script src="pindahbuku.js?v=97"></script>
-    <script src="panduan.js?v=98"></script>
+    <script src="pindahbuku.js?v=99"></script>
+    <script src="panduan.js?v=99"></script>
     
     <script>
         const catatanRevisiArea = document.getElementById('catatanRevisiInput');

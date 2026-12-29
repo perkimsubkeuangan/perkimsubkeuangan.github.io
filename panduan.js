@@ -192,15 +192,15 @@ const PANDUAN = (() => {
             shortcut: { label: 'Buka Arsip SPJ Clear', roles: ['STAFF_KEUANGAN', 'VERIFIKATOR', 'BENDAHARA', 'PIMPINAN', 'SUPER_ADMIN'], aksi: "PANDUAN.tutup(); setJenisTampilan('ARSIP');" },
             bagian: [
                 {
-                    judul: 'Rekap Pencairan LS (Bendahara & Admin Kelola; Verifikator Lihat/Ekspor)',
+                    judul: 'Rekap Pencairan LS (SPM: Staf PPK/Bendahara · SP2D: +Staf Keuangan)',
                     langkah: [
-                        { id: 'ra1', judul: 'Lengkapi Nomor SPM UM & SPM Termin', detail: 'Buka menu "Rekap Pencairan LS". Setiap kontrak LS berstatus DISETUJUI otomatis tampil beserta potongan PPN, PPh, dan nilai bersih transfer. Klik Edit untuk melengkapi Nomor SPM dan catatan pencairan.' }
+                        { id: 'ra1', judul: 'Lengkapi Nomor SPM UM & SPM Termin', detail: 'Buka menu "Rekap Pencairan LS". Pengajuan LS berstatus DISETUJUI (baik BAP >50 Jt maupun Non-BAP ≤50 Jt) otomatis tampil. Staf PPK / Bendahara mengisi No. & Tgl SPM (status PROSES_SPM), lalu Bendahara / Staf Keuangan / Staf PPK mengisi No. & Tgl SP2D (status CAIR_SP2D — sah mengurangi Pagu & masuk Arsip/Antrean PB).' }
                     ]
                 },
                 {
                     judul: 'Arsip SPJ Clear (Staf Keuangan)',
                     langkah: [
-                        { id: 'ra2', judul: 'Unduh Berkas Final & Catat Nomor Ordner', detail: 'Buka menu "Arsip SPJ Clear". Seluruh SPJ GU (SUDAH DIPINDAHBUKUKAN) dan SPJ LS (DISETUJUI) berkumpul di satu tabel lengkap dengan tombol Dokumen Keuangan / Kwitansi, Dokumen SPJ GU / Berkas LS, Bukti PB (proxy aman), dan PDF BAP. Klik tombol Arsipkan untuk mencatat Nomor Ordner fisik.' }
+                        { id: 'ra2', judul: 'Unduh Berkas Final & Catat Nomor Ordner', detail: 'Buka menu "Arsip SPJ Clear". Seluruh SPJ Clear (GU & LS Bendahara Selesai PB serta LS Pihak Ketiga Cair SP2D) berkumpul di satu tabel lengkap dengan tombol Dokumen Keuangan / Kwitansi, Dokumen SPJ GU / Berkas LS, Bukti PB (proxy aman), dan PDF BAP. Klik tombol Arsipkan untuk mencatat Nomor Ordner fisik.' }
                     ]
                 }
             ],
@@ -267,10 +267,10 @@ const PANDUAN = (() => {
             sub: 'Terintegrasi dari Modul BAP LS (cetak A4 instan) hingga Rekap Pencairan LS dan Arsip Clear.',
             simpul: [
                 { id: 'l1', x: 30,  y: 95,  w: 155, h: 74, tipe: 'box', warna: '#2563eb', judul: '1. Buat BAP LS', peran: 'STAFF_PPK / PPTK', status: 'DATA KONTRAK & BAP', modul: 'bap_ls', detail: 'Input data kontrak & tahap (UM / I(100) / 100 / UM JASA / 100 JASA). Cetak dokumen BAP resmi 2 halaman A4 secara instan memakai data Master PPK, DPA, dan SPD.' },
-                { id: 'l2', x: 240, y: 95,  w: 155, h: 74, tipe: 'box', warna: '#7c3aed', judul: '2. Ajukan SPJ LS', peran: 'PPTK', status: 'BELUM_DIPROSES', modul: 'bap_ls', detail: 'Tarik data BAP ke form SPJ LS (nominal & kontrak terkunci otomatis), dapat Nomor Antrean LS, dan unggah 1. Kwitansi serta 2. Berkas Pencairan LS.' },
-                { id: 'l3', x: 450, y: 80,  w: 150, h: 104, tipe: 'diamond', warna: '#d97706', judul: '3. Verifikasi LS', peran: 'VERIFIKATOR (PPK-SKPD)', status: 'Cek Berkas', modul: 'verif_revisi', detail: 'Pemeriksaan berkas LS. Jika REVISI, PPTK mengganti file (Auto-Swap) atau memperbaiki teks hingga SUDAH_REVISI. Jika DISETUJUI, realisasi Pagu langsung berkurang sesuai Tanggal Pengajuan.' },
+                { id: 'l2', x: 240, y: 95,  w: 155, h: 74, tipe: 'box', warna: '#7c3aed', judul: '2. Ajukan SPJ LS', peran: 'PPTK', status: 'BELUM_DIPROSES', modul: 'bap_ls', detail: 'Pilih Sumber LS: Kontrak BAP (>50 Jt) atau Tanpa BAP (≤50 Jt), serta Jalur LS (Pihak Ketiga atau LS Bendahara), dapat Nomor Antrean LS, lalu unggah 1. Kwitansi & 2. Berkas Pencairan LS.' },
+                { id: 'l3', x: 450, y: 80,  w: 150, h: 104, tipe: 'diamond', warna: '#d97706', judul: '3. Verifikasi LS', peran: 'VERIFIKATOR (PPK-SKPD)', status: 'Cek Berkas', modul: 'verif_revisi', detail: 'Pemeriksaan berkas LS oleh Verifikator (PPK-SKPD). Jika DISETUJUI, berkas masuk ke Rekap Pencairan LS untuk proses SPM & SP2D (belum dihitung cair hingga SP2D terbit).' },
                 { id: 'l4', x: 450, y: 235, w: 155, h: 70, tipe: 'box', warna: '#0284c7', judul: 'Revisi LS', peran: 'PPTK / STAFF_PPK', status: 'SUDAH_REVISI', modul: 'verif_revisi', detail: 'Perbaikan berkas Kwitansi / Berkas Pencairan LS via tombol Revisi (Auto-Swap) atau koreksi BAP/data teks, lalu otomatis masuk kembali ke antrean Verifikator.' },
-                { id: 'l5', x: 665, y: 40,  w: 175, h: 70, tipe: 'box', warna: '#0d9488', judul: '4A. Rekap Pencairan LS', peran: 'BENDAHARA', status: 'ISI NO. SPM', modul: 'rekap_arsip', detail: 'Kontrak LS disetujui otomatis masuk ke Rekap Pencairan LS. Bendahara melengkapi Nomor SPM UM / SPM Termin serta memantau potongan PPN & PPh.' },
+                { id: 'l5', x: 665, y: 40,  w: 175, h: 70, tipe: 'box', warna: '#0d9488', judul: '4A. Proses SPM & SP2D', peran: 'STAF PPK / BENDAHARA / STAF KEU', status: 'PROSES_SPM → CAIR_SP2D', modul: 'rekap_arsip', detail: 'Staf PPK/Bendahara mencatat No. & Tgl SPM (PROSES_SPM); Bendahara/Staf Keuangan/Staf PPK mencatat No. & Tgl SP2D (CAIR_SP2D -> realisasi Pagu berkurang & LS Bendahara masuk Antrean PB).' },
                 { id: 'l6', x: 665, y: 175, w: 175, h: 70, tipe: 'box', warna: '#0284c7', judul: '4B. Arsip SPJ Clear', peran: 'STAFF_KEUANGAN', status: 'SUDAH_DIARSIPKAN', modul: 'rekap_arsip', detail: 'Staf Keuangan mengunduh Kwitansi, Berkas Pencairan LS, dan mencetak PDF BAP instan dari 1 tabel lalu mencatat Nomor Ordner fisik.' }
             ],
             panah: [
@@ -306,7 +306,7 @@ const PANDUAN = (() => {
         { modul: 'Modul BAP LS & Cetak A4 Instan', PPTK: 'Milik Sendiri', STAFF_PPK: 'Penuh', VERIFIKATOR: 'Lihat/Cetak', BENDAHARA: 'Lihat/Cetak', STAFF_KEUANGAN: 'Lihat/Cetak', PIMPINAN: 'Lihat/Cetak', SUPER_ADMIN: 'Penuh' },
         { modul: 'Master PPK / DPA / SPD (BAP)', PPTK: '-', STAFF_PPK: 'Edit', VERIFIKATOR: '-', BENDAHARA: '-', STAFF_KEUANGAN: '-', PIMPINAN: '-', SUPER_ADMIN: 'Edit' },
         { modul: 'Modul Pindahbuku, BKU, Kwt & Pajak', PPTK: '-', STAFF_PPK: '-', VERIFIKATOR: 'Lihat', BENDAHARA: 'Penuh', STAFF_KEUANGAN: '-', PIMPINAN: 'Lihat', SUPER_ADMIN: 'Penuh' },
-        { modul: 'Rekap Pencairan LS (No. SPM)', PPTK: '-', STAFF_PPK: '-', VERIFIKATOR: 'Lihat/Ekspor', BENDAHARA: 'Penuh', STAFF_KEUANGAN: '-', PIMPINAN: '-', SUPER_ADMIN: 'Penuh' },
+        { modul: 'Rekap Pencairan LS (SPM & SP2D)', PPTK: '-', STAFF_PPK: 'SPM & SP2D', VERIFIKATOR: 'Lihat/Ekspor', BENDAHARA: 'Penuh', STAFF_KEUANGAN: 'Input SP2D', PIMPINAN: '-', SUPER_ADMIN: 'Penuh' },
         { modul: 'Arsip SPJ Clear & Catat Ordner', PPTK: '-', STAFF_PPK: '-', VERIFIKATOR: 'Lihat', BENDAHARA: 'Lihat', STAFF_KEUANGAN: 'Penuh', PIMPINAN: 'Lihat', SUPER_ADMIN: 'Penuh' },
         { modul: 'Pengaturan Master, Buka Kunci & Backup', PPTK: '-', STAFF_PPK: '-', VERIFIKATOR: '-', BENDAHARA: '-', STAFF_KEUANGAN: '-', PIMPINAN: '-', SUPER_ADMIN: 'Penuh' }
     ];

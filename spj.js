@@ -83,47 +83,94 @@ function updateSubkegiatanDropdown() {
 // Satu BAP hanya boleh diajukan SPJ-nya satu kali (server menegakkan aturan yang sama di aksiSimpanSpjBaru_).
 // Baris baru menyimpan kodeBap; baris lama tanpa kodeBap dicocokkan lewat No. Kontrak + Tahap.
 function bapSudahDiajukan(k) {
-    return (spjData || []).some(x => String(x.jenisSurat) === 'LS' && (x.kodeBap
+    return (spjData || []).some(x => String(x.jenisSurat) === 'LS' && x.status !== 'DITOLAK' && (x.kodeBap
         ? String(x.kodeBap) === String(k.kodeSpj)
         : String(x.npd) === String(k.noKontrak) && String(x.tahap) === String(k.tahapBayar)));
 }
 
-function ubahLabelNpdKontrak() {
+function ubahModeSumberLs() {
     const jenis = document.getElementById('inputJenisSurat').value;
+    if (jenis !== 'LS') return;
+    const selSumber = document.getElementById('inputSumberLs');
+    const modeNonBap = selSumber && selSumber.value === 'NON_BAP';
     const boxBap = document.getElementById('box-pilih-bap');
     const inputPilihBap = document.getElementById('inputPilihBap');
     const inputTeks = ['inputNpd', 'inputUraian', 'inputNominal'].map(id => document.getElementById(id));
     const selectAnggaran = ['inputProgram', 'inputKegiatan', 'inputSubkegiatan'].map(id => document.getElementById(id));
+    const elCvLs = document.getElementById('inputCv');
+    const elTahapLs = document.getElementById('inputTahap');
+    const elNom = document.getElementById('inputNominal');
 
-    if (jenis === 'LS') {
+    if (modeNonBap) {
+        document.getElementById('label-npd-kontrak').innerText = 'Nomor NPD / Kwitansi / SPK';
+        document.getElementById('inputNpd').placeholder = 'Cth: 001/LS/2027 atau No. Kwitansi';
+        const lblNom = document.getElementById('label-nominal'); if (lblNom) lblNom.innerText = 'Nominal Bruto LS Tanpa BAP (Maks. Rp 50.000.000)';
+        if (elNom) elNom.max = '50000000';
+        if (boxBap) boxBap.classList.add('hidden');
+        if (inputPilihBap) { inputPilihBap.required = false; inputPilihBap.value = ''; }
+
+        inputTeks.forEach(el => { if (el) { el.readOnly = false; el.classList.remove('bg-slate-100'); if (!isEditMode) el.value = ''; } });
+        selectAnggaran.forEach(el => { if (el) { el.style.pointerEvents = 'auto'; el.tabIndex = 0; el.classList.remove('bg-slate-100'); } });
+        if (elCvLs) { elCvLs.readOnly = false; elCvLs.required = true; elCvLs.classList.remove('bg-slate-100'); if (!isEditMode) elCvLs.value = ''; }
+        if (elTahapLs) {
+            elTahapLs.style.pointerEvents = 'none'; elTahapLs.tabIndex = -1; elTahapLs.classList.add('bg-slate-100');
+            setSelectValue(elTahapLs, '100%');
+        }
+        if (!isEditMode) {
+            isiDropdownProgram();
+            document.getElementById('inputKegiatan').innerHTML = '<option value="" disabled selected>-- Pilih Kegiatan --</option>';
+            document.getElementById('inputSubkegiatan').innerHTML = '<option value="" disabled selected>-- Pilih Subkegiatan --</option>';
+        }
+    } else {
         document.getElementById('label-npd-kontrak').innerText = 'Nomor Kontrak / SPK';
         const lblNom = document.getElementById('label-nominal'); if (lblNom) lblNom.innerText = 'Pembayaran BAP Ini (Rp, termasuk PPN)';
-        document.getElementById('box-cv').classList.remove('hidden');
-        document.getElementById('box-tahap').classList.remove('hidden');
-
-        // Data LS diambil dari BAP -> kolom dikunci; saat mode edit, kotak pilih BAP disembunyikan
+        if (elNom) elNom.removeAttribute('max');
         if (boxBap) boxBap.classList.toggle('hidden', isEditMode);
         inputTeks.forEach(el => { if (el) { el.readOnly = true; el.classList.add('bg-slate-100'); } });
         selectAnggaran.forEach(el => { if (el) { el.style.pointerEvents = 'none'; el.tabIndex = -1; el.classList.add('bg-slate-100'); } });
-        const elCvLs = document.getElementById('inputCv'), elTahapLs = document.getElementById('inputTahap');
-        if (elCvLs) { elCvLs.readOnly = true; elCvLs.classList.add('bg-slate-100'); }
+        if (elCvLs) { elCvLs.readOnly = true; elCvLs.required = false; elCvLs.classList.add('bg-slate-100'); }
         if (elTahapLs) { elTahapLs.style.pointerEvents = 'none'; elTahapLs.tabIndex = -1; elTahapLs.classList.add('bg-slate-100'); }
 
         if (inputPilihBap) {
             inputPilihBap.required = !isEditMode;
-            // PPTK hanya melihat BAP miliknya; peran lain melihat semua. BAP yang SPJ-nya sudah diajukan tidak ditawarkan lagi.
             const daftar = (window.DATABASE_KONTRAK || []).filter(k =>
                 (sesiAktif.role !== 'PPTK' || String(k.pptk).trim() === String(sesiAktif.namaLengkap).trim()) &&
                 (isEditMode || !bapSudahDiajukan(k)));
             let html = daftar.length
                 ? '<option value="" disabled selected>-- Pilih Kontrak BAP Anda --</option>'
-                : '<option value="" disabled selected>-- Belum ada BAP yang siap diajukan (isi dulu di Modul BAP LS) --</option>';
+                : '<option value="" disabled selected>-- Belum ada BAP yang siap diajukan (atau pilih LS Tanpa BAP bila ≤ 50 Jt) --</option>';
             daftar.forEach(k => {
                 html += `<option value="${escapeHtml(k.kodeSpj)}">${escapeHtml(k.noKontrak)} - ${escapeHtml(k.pelaksana)} (${escapeHtml(k.tahapBayar)}) - Rp ${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Math.round(Number(k.pembayaranBapIni) || 0))}</option>`;
             });
             inputPilihBap.innerHTML = html;
         }
+    }
+}
+
+function ubahLabelNpdKontrak() {
+    const jenis = document.getElementById('inputJenisSurat').value;
+    const boxOpsiLs = document.getElementById('box-opsi-ls');
+    const selSumber = document.getElementById('inputSumberLs');
+    const selJalur = document.getElementById('inputJalurLs');
+    const boxBap = document.getElementById('box-pilih-bap');
+    const inputPilihBap = document.getElementById('inputPilihBap');
+    const inputTeks = ['inputNpd', 'inputUraian', 'inputNominal'].map(id => document.getElementById(id));
+    const selectAnggaran = ['inputProgram', 'inputKegiatan', 'inputSubkegiatan'].map(id => document.getElementById(id));
+    const elNom = document.getElementById('inputNominal');
+
+    if (jenis === 'LS') {
+        if (boxOpsiLs) boxOpsiLs.classList.remove('hidden');
+        if (selSumber && !isEditMode) {
+            selSumber.disabled = false;
+            if (!selSumber.value) selSumber.value = 'BAP';
+        }
+        if (selJalur && !isEditMode && !selJalur.value) selJalur.value = 'PIHAK_KETIGA';
+        document.getElementById('box-cv').classList.remove('hidden');
+        document.getElementById('box-tahap').classList.remove('hidden');
+        ubahModeSumberLs();
     } else {
+        if (boxOpsiLs) boxOpsiLs.classList.add('hidden');
+        if (elNom) elNom.removeAttribute('max');
         document.getElementById('label-npd-kontrak').innerText = 'Nomor NPD';
         const lblNom2 = document.getElementById('label-nominal'); if (lblNom2) lblNom2.innerText = 'Nominal Bruto (Rp)';
         document.getElementById('inputNpd').placeholder = 'Cth: 001/NPD/2027';
@@ -135,10 +182,9 @@ function ubahLabelNpdKontrak() {
         inputTeks.forEach(el => { if (el) { el.readOnly = false; el.classList.remove('bg-slate-100'); el.value = ""; } });
         selectAnggaran.forEach(el => { if (el) { el.style.pointerEvents = 'auto'; el.tabIndex = 0; el.classList.remove('bg-slate-100'); } });
         const elCvGu = document.getElementById('inputCv'), elTahapGu = document.getElementById('inputTahap');
-        if (elCvGu) { elCvGu.readOnly = false; elCvGu.classList.remove('bg-slate-100'); }
+        if (elCvGu) { elCvGu.readOnly = false; elCvGu.required = false; elCvGu.classList.remove('bg-slate-100'); }
         if (elTahapGu) { elTahapGu.style.pointerEvents = 'auto'; elTahapGu.tabIndex = 0; elTahapGu.classList.remove('bg-slate-100'); }
 
-        // Pulihkan dropdown anggaran yang sebelumnya dikunci jadi 1 pilihan oleh autoFillDariBap()
         isiDropdownProgram();
         document.getElementById('inputKegiatan').innerHTML = '<option value="" disabled selected>-- Pilih Kegiatan --</option>';
         document.getElementById('inputSubkegiatan').innerHTML = '<option value="" disabled selected>-- Pilih Subkegiatan --</option>';
@@ -189,7 +235,20 @@ async function kirimPengajuanSpjBaru(e) {
     document.getElementById('inputEmail').value = cekEm.teks;
 
     const jenisSubmit = document.getElementById('inputJenisSurat').value;
+    const sumberLsVal = document.getElementById('inputSumberLs') ? document.getElementById('inputSumberLs').value : 'BAP';
+    const jalurLsVal = document.getElementById('inputJalurLs') ? document.getElementById('inputJalurLs').value : 'PIHAK_KETIGA';
     const npdVal = (document.getElementById('inputNpd').value || '').trim();
+    const nomNum = Math.round(Number(document.getElementById('inputNominal').value) || 0);
+    if (jenisSubmit === 'LS' && sumberLsVal === 'NON_BAP') {
+        if (nomNum <= 0 || nomNum > 50000000) {
+            showToast('Nominal pengajuan LS Tanpa BAP harus antara Rp 1 sampai Rp 50.000.000. Untuk di atas Rp 50 juta wajib menggunakan BAP LS.', 'warning');
+            return;
+        }
+        if (!(document.getElementById('inputCv').value || '').trim()) {
+            showToast('Nama Penyedia / Penerima wajib diisi untuk LS Tanpa BAP.', 'warning');
+            return;
+        }
+    }
     if (jenisSubmit === 'GU' && !npdPunyaBulanTahun(npdVal)) {
         const taAktif = String((typeof CONFIG !== 'undefined' && CONFIG.TAHUN_ANGGARAN) || '2027');
         const okFormat = await tanyaKonfirmasi({
@@ -223,7 +282,8 @@ async function kirimPengajuanSpjBaru(e) {
 
     const payload = {
         action: actionType, id: idSistem, createdAt: rawDate,
-        kodeBap: (document.getElementById('inputPilihBap') ? document.getElementById('inputPilihBap').value : ''),
+        kodeBap: (jenisSubmit === 'LS' && sumberLsVal === 'BAP' && document.getElementById('inputPilihBap')) ? document.getElementById('inputPilihBap').value : '',
+        jalurLs: (jenisSubmit === 'LS') ? jalurLsVal : 'PIHAK_KETIGA',
         jenisSurat: document.getElementById('inputJenisSurat').value, pptk: document.getElementById('inputPptk').value, emailPptk: document.getElementById('inputEmail').value, 
         unitKerja: document.getElementById('inputUnitKerja').value, npd: document.getElementById('inputNpd').value, 
         program: document.getElementById('inputProgram').value, kegiatan: document.getElementById('inputKegiatan').value, 
@@ -336,7 +396,7 @@ function getFilteredSpjData() {
         data = data.filter(item => String(item.jenisSurat || 'GU') === filterJenis);
     }
     if (filterStatus === 'DISETUJUI_GU') {
-        data = data.filter(item => String(item.jenisSurat || 'GU') === 'GU' && item.status === 'DISETUJUI');
+        data = data.filter(item => (String(item.jenisSurat || 'GU') === 'GU' && item.status === 'DISETUJUI') || (String(item.jenisSurat) === 'LS' && String(item.jalurLs || '') === 'BENDAHARA' && item.status === 'CAIR_SP2D'));
     } else if (filterStatus === 'PERLU_VERIFIKASI') {
         data = data.filter(item => item.status === 'BELUM_DIPROSES' || item.status === 'SUDAH_REVISI');
     } else if (filterStatus && filterStatus !== 'ALL') {
@@ -444,7 +504,9 @@ function renderPrioritasDashboard() {
             return item.status === 'BELUM_DIPROSES' || item.status === 'SUDAH_REVISI' || item.status === 'REVISI';
         }
         if (rolePrio === 'BENDAHARA') {
-            return (jns === 'GU' && item.status === 'DISETUJUI') || (jns === 'LS' && item.status === 'DISETUJUI' && belumAdaSpmLs(item));
+            return (jns === 'GU' && item.status === 'DISETUJUI')
+                || (jns === 'LS' && String(item.jalurLs || '') === 'BENDAHARA' && item.status === 'CAIR_SP2D')
+                || (jns === 'LS' && (item.status === 'DISETUJUI' || item.status === 'PROSES_SPM'));
         }
         return item.status === 'BELUM_DIPROSES' || item.status === 'SUDAH_REVISI' || item.status === 'REVISI' || (jns === 'GU' && item.status === 'DISETUJUI');
     }).map(item => ({ item, hari: hitungUsiaBerkasHari(item) }));
@@ -476,10 +538,14 @@ function renderPrioritasDashboard() {
         const stLabel = item.status === 'BELUM_DIPROSES' ? 'Menunggu'
             : (item.status === 'SUDAH_REVISI' ? 'Sudah Revisi'
             : (item.status === 'REVISI' ? 'Perlu Revisi'
-            : (jns === 'LS' ? 'Belum SPM' : 'Siap PB')));
+            : (item.status === 'PROSES_SPM' ? 'Proses SPM'
+            : (item.status === 'CAIR_SP2D' ? 'Siap PB (LS)'
+            : (jns === 'LS' ? 'Siap SPM' : 'Siap PB')))));
         const stCls = item.status === 'REVISI' ? 'text-amber-700'
             : (item.status === 'SUDAH_REVISI' ? 'text-sky-700'
-            : (item.status === 'DISETUJUI' ? (jns === 'LS' ? 'text-teal-700' : 'text-emerald-700') : 'text-slate-600'));
+            : (item.status === 'PROSES_SPM' ? 'text-teal-700'
+            : (item.status === 'CAIR_SP2D' ? 'text-purple-700'
+            : (item.status === 'DISETUJUI' ? (jns === 'LS' ? 'text-teal-700' : 'text-emerald-700') : 'text-slate-600'))));
         const sla = badgeSlaHtml(item, true) || `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-semibold">${hari === 0 ? 'Hari ini' : hari + ' hr'}</span>`;
         return `<button type="button" onclick="bukaModalVerifikasi('${escapeHtml(item.id)}')" class="w-full text-left p-2 rounded-lg border border-slate-100 hover:border-slate-300 hover:bg-slate-50 transition-all flex items-center justify-between gap-2">
             <div class="min-w-0 flex-1">
@@ -526,11 +592,16 @@ function exportSpjExcel() {
     const data = getFilteredSpjData();
     if (!data.length) { showToast('Tidak ada data SPJ untuk diekspor.', 'warning'); return; }
     const ta = String(CONFIG.TAHUN_ANGGARAN || '2027');
-    const head = ['No', 'Tanggal', 'Jenis', 'No. NPD / Kontrak', 'PPTK', 'Unit Kerja', 'Program', 'Kegiatan', 'Sub Kegiatan', 'Penyedia / CV', 'Tahap', 'Uraian', 'Nominal (Rp)', 'Status', 'No. PB', 'Tanggal PB'];
+    const head = ['No', 'Tanggal', 'Jenis', 'Jalur LS', 'No. NPD / Kontrak', 'PPTK', 'Unit Kerja', 'Program', 'Kegiatan', 'Sub Kegiatan', 'Penyedia / CV', 'Tahap', 'Uraian', 'Nominal (Rp)', 'Status', 'No. SPM', 'Tgl SPM', 'No. SP2D', 'Tgl SP2D', 'No. PB', 'Tanggal PB'];
     const rows = data.map((x, i) => [
-        i + 1, formatTanggalIndo(x.createdAt), x.jenisSurat || 'GU', x.npd || '-', x.pptk || '-', x.unitKerja || '-',
+        i + 1, formatTanggalIndo(x.createdAt), x.jenisSurat || 'GU',
+        x.jenisSurat === 'LS' ? (x.jalurLs === 'BENDAHARA' ? 'LS Bendahara' : 'LS Pihak Ketiga') : '-',
+        x.npd || '-', x.pptk || '-', x.unitKerja || '-',
         x.program || '-', x.kegiatan || '-', x.subKegiatan || '-', x.namaCv || '-', x.tahap || '-', x.uraian || '-',
-        Number(x.nominal) || 0, x.status || '-', x.noPb || '-', x.tglPb ? formatTanggalIndo(String(x.tglPb)) : '-'
+        Number(x.nominal) || 0, x.status || '-',
+        x.noSpm || '-', x.tglSpm ? formatTanggalIndo(String(x.tglSpm)) : '-',
+        x.noSp2d || '-', x.tglSp2d ? formatTanggalIndo(String(x.tglSp2d)) : '-',
+        x.noPb || '-', x.tglPb ? formatTanggalIndo(String(x.tglPb)) : '-'
     ]);
     const namaFile = `DATA_SPJ_${filterJenis}_${ta}`;
     if (typeof XLSX !== 'undefined') {
@@ -553,7 +624,7 @@ function renderTabelSpj() {
 
     // --- HITUNG STATISTIK BERKAS GU, LS, & ACTIONABLE COUNTERS ---
     let guTotal = 0, guNominal = 0, guMenunggu = 0, guRevisi = 0, guSiapPb = 0, guSelesaiPb = 0, guDitolak = 0;
-    let lsTotal = 0, lsNominal = 0, lsMenunggu = 0, lsRevisi = 0, lsDisetujui = 0, lsNominalDisetujui = 0, lsDitolak = 0;
+    let lsTotal = 0, lsNominal = 0, lsMenunggu = 0, lsRevisi = 0, lsProsesSpm = 0, lsCair = 0, lsNominalCair = 0, lsDitolak = 0, lsSiapPb = 0;
 
     spjData.forEach(item => {
         if (sesiAktif.role === 'PPTK' && filterPemilikSpj === 'MINE' && !isPemilikSpj(item)) return;
@@ -565,7 +636,11 @@ function renderTabelSpj() {
             if (st !== 'DITOLAK') lsNominal += nom;
             if (st === 'BELUM_DIPROSES' || st === 'SUDAH_REVISI') lsMenunggu++;
             else if (st === 'REVISI') lsRevisi++;
-            else if (st === 'DISETUJUI' || st === 'SUDAH DIPINDAHBUKUKAN') { lsDisetujui++; lsNominalDisetujui += nom; }
+            else if (st === 'DISETUJUI' || st === 'PROSES_SPM') lsProsesSpm++;
+            else if (st === 'CAIR_SP2D' || st === 'SUDAH DIPINDAHBUKUKAN') {
+                lsCair++; lsNominalCair += nom;
+                if (st === 'CAIR_SP2D' && String(item.jalurLs || '') === 'BENDAHARA') lsSiapPb++;
+            }
             else if (st === 'DITOLAK') lsDitolak++;
         } else {
             guTotal++;
@@ -586,13 +661,13 @@ function renderTabelSpj() {
 
     setT('totalBerkasLs', String(lsTotal));
     setT('totalNominalLs', formatRupiah(lsNominal));
-    setT('subBerkasLs', `Disetujui: ${lsDisetujui} · Proses: ${lsMenunggu + lsRevisi}${lsDitolak ? ' · Ditolak: ' + lsDitolak : ''}`);
+    setT('subBerkasLs', `Cair SP2D: ${lsCair} · SPM/Setuju: ${lsProsesSpm} · Verif: ${lsMenunggu + lsRevisi}${lsDitolak ? ' · Ditolak: ' + lsDitolak : ''}`);
     setT('subBerkasSemua', `Total ${guTotal + lsTotal} berkas`);
 
-    // Dashboard Semua: Actionable Counters (Tunggu Transfer PB KHUSUS GU, LS tidak masuk!)
+    // Dashboard Semua: Actionable Counters (Tunggu Transfer PB = GU Disetujui + LS Bendahara Cair SP2D)
     setT('countMenunggu', String(guMenunggu + lsMenunggu));
     setT('countRevisi', String(guRevisi + lsRevisi));
-    setT('countSiapPb', String(guSiapPb));
+    setT('countSiapPb', String(guSiapPb + lsSiapPb));
 
     // Panel Khusus GU
     setT('guCountTotal', String(guTotal));
@@ -607,8 +682,8 @@ function renderTabelSpj() {
     setT('lsNominalTotal', formatRupiah(lsNominal));
     setT('lsCountMenunggu', String(lsMenunggu));
     setT('lsCountRevisi', String(lsRevisi));
-    setT('lsCountDisetujui', String(lsDisetujui));
-    setT('lsNominalDisetujui', formatRupiah(lsNominalDisetujui));
+    setT('lsCountDisetujui', String(lsCair));
+    setT('lsNominalDisetujui', formatRupiah(lsNominalCair));
 
     // Perbarui daftar prioritas & grafik status untuk PPTK
     renderPrioritasDashboard();
@@ -643,9 +718,11 @@ function renderTabelSpj() {
         let badge = `<span class="px-2.5 py-0.5 rounded-full border border-slate-200 font-bold text-slate-600 bg-slate-100 text-[10px] tracking-wide">MENUNGGU</span>`;
         if (item.status === 'DISETUJUI') {
             badge = jenisSurat === 'LS'
-                ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-300 text-[10px] tracking-wide"><i class="fa-solid fa-circle-check me-1"></i>DISETUJUI</span>`
+                ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200 text-[10px] tracking-wide">DISETUJUI (SIAP SPM)</span>`
                 : `<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200 text-[10px] tracking-wide">DISETUJUI</span>`;
         }
+        if (item.status === 'PROSES_SPM') badge = `<span class="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 font-bold border border-teal-300 text-[10px] tracking-wide"><i class="fa-solid fa-file-contract me-1"></i>PROSES SPM</span>`;
+        if (item.status === 'CAIR_SP2D') badge = `<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-300 text-[10px] tracking-wide"><i class="fa-solid fa-circle-check me-1"></i>CAIR SP2D</span>`;
         if (item.status === 'SUDAH_REVISI') badge = `<span class="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 font-bold border border-sky-300 text-[10px] tracking-wide"><i class="fa-solid fa-rotate me-1"></i>SUDAH REVISI</span>`;
         if (item.status === 'REVISI') badge = `<span class="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold border border-amber-200 text-[10px] tracking-wide">REVISI</span>`;
         if (item.status === 'DITOLAK') badge = `<span class="px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 font-bold border border-red-200 text-[10px] tracking-wide">DITOLAK</span>`;
@@ -661,6 +738,8 @@ function renderTabelSpj() {
         const metaNpd = [];
         if (filterJenis === 'ALL') metaNpd.push(`<span class="px-1.5 py-0.5 rounded border font-bold text-[9px] ${jenisBadge}">${jenisSurat}</span>`);
         if (jenisSurat === 'LS' && item.tahap) metaNpd.push(`<span class="px-1.5 py-0.5 bg-purple-50 text-purple-700 border border-purple-200 rounded font-bold text-[9px]">${escapeHtml(item.tahap)}</span>`);
+        if (jenisSurat === 'LS' && !item.kodeBap) metaNpd.push(`<span class="px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded font-bold text-[9px]">Tanpa BAP</span>`);
+        if (jenisSurat === 'LS' && String(item.jalurLs || '') === 'BENDAHARA') metaNpd.push(`<span class="px-1.5 py-0.5 bg-cyan-50 text-cyan-700 border border-cyan-200 rounded font-bold text-[9px]">LS Bendahara</span>`);
         if (jenisSurat === 'LS' && item.noAntreanLs) metaNpd.push(`<span class="px-1.5 py-0.5 bg-slate-100 text-slate-600 border border-slate-200 rounded font-mono font-bold text-[9px]">${escapeHtml(item.noAntreanLs)}</span>`);
 
         const cvText = jenisSurat === 'LS' && item.namaCv ? escapeHtml(item.namaCv) : '<span class="text-slate-300 font-normal">-</span>';
@@ -670,8 +749,11 @@ function renderTabelSpj() {
         const tdCvHtml = (filterJenis === 'GU') ? '' : `<td class="py-3.5 px-3.5 text-xs align-top font-bold text-purple-700 max-w-[160px] whitespace-normal break-words">${cvText}</td>`;
 
         const slaBadge = badgeSlaHtml(item, false);
-        const pbTglBadge = (jenisSurat === 'GU' && item.status === 'SUDAH DIPINDAHBUKUKAN' && item.tglPb)
-            ? `<div class="mt-1 text-[9px] font-bold text-blue-600">PB: ${formatTanggalIndo(String(item.tglPb))}</div>` : '';
+        const pbTglBadge = (item.status === 'SUDAH DIPINDAHBUKUKAN' && item.tglPb)
+            ? `<div class="mt-1 text-[9px] font-bold text-blue-600">PB: ${formatTanggalIndo(String(item.tglPb))}</div>`
+            : (jenisSurat === 'LS' && item.tglSp2d
+                ? `<div class="mt-1 text-[9px] font-bold text-emerald-600">SP2D: ${formatTanggalIndo(String(item.tglSp2d))}</div>`
+                : (jenisSurat === 'LS' && item.tglSpm ? `<div class="mt-1 text-[9px] font-bold text-teal-600">SPM: ${formatTanggalIndo(String(item.tglSpm))}</div>` : ''));
         const belumUploadBadge = (!item.linkKeuangan || item.linkKeuangan === '-') && (!item.linkSpj || item.linkSpj === '-')
             ? '<div class="mt-1"><span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 border border-rose-200 text-[9px] font-bold">Belum Upload</span></div>' : '';
 
@@ -875,9 +957,16 @@ function bukaModalVerifikasi(id) {
                         <span class="block text-[10px] font-bold text-purple-700 uppercase mb-0.5">Penyedia / CV</span>
                         <span class="text-sm font-bold text-slate-800">${escapeHtml(item.namaCv || '-')}</span>
                       </div>
-                      <div class="pb-2 mb-2 border-b border-slate-200">
-                        <span class="block text-[10px] font-bold text-purple-700 uppercase mb-0.5">Tahap</span>
-                        <span class="text-sm text-slate-700">${escapeHtml(item.tahap || '-')}</span>
+                      <div class="pb-2 mb-2 border-b border-slate-200 grid grid-cols-2 gap-2">
+                        <div>
+                          <span class="block text-[10px] font-bold text-purple-700 uppercase mb-0.5">Tahap &amp; Sumber</span>
+                          <span class="text-xs font-bold text-slate-700">${escapeHtml(item.tahap || '-')}</span>
+                          <span class="ms-1 px-1.5 py-0.5 rounded text-[9px] font-bold ${item.kodeBap ? 'bg-purple-100 text-purple-700' : 'bg-amber-100 text-amber-800'}">${item.kodeBap ? 'Kontrak BAP' : 'Tanpa BAP ≤50 Jt'}</span>
+                        </div>
+                        <div>
+                          <span class="block text-[10px] font-bold text-teal-700 uppercase mb-0.5">Jalur Pencairan</span>
+                          <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${String(item.jalurLs || '') === 'BENDAHARA' ? 'bg-cyan-100 text-cyan-800' : 'bg-slate-200 text-slate-700'}">${String(item.jalurLs || '') === 'BENDAHARA' ? 'LS Bendahara (Butuh PB)' : 'LS Pihak Ketiga'}</span>
+                        </div>
                       </div>
                       <div class="pt-1">
                         <span class="block text-[10px] font-bold text-slate-400 uppercase mb-0.5">Nama Pekerjaan</span>
@@ -921,6 +1010,20 @@ function bukaModalVerifikasi(id) {
     // 3. Riwayat Versi Lama / Revisi hanya menampilkan daftar arsip versi lama (tanpa tombol upload revisi terpisah);
     // ikon hapus khusus SUPER_ADMIN agar jejak audit tidak terhapus PPTK.
     document.getElementById('linkDokRevisi').innerHTML = renderListRevisi(item.linkRevisi, item.id, isAdminDetail);
+
+    const spmSp2dBox = document.getElementById('detailSpmSp2dBox');
+    const spmSp2dTeks = document.getElementById('detailSpmSp2dTeks');
+    if (spmSp2dBox && spmSp2dTeks) {
+        if (String(item.jenisSurat) === 'LS' && (item.noSpm || item.noSp2d)) {
+            let hDok = '';
+            if (item.noSpm) hDok += `<div><span class="font-bold text-teal-800">No. SPM:</span> <span class="font-mono">${escapeHtml(item.noSpm)}</span>${item.tglSpm ? ` (${formatTanggalIndo(item.tglSpm)})` : ''}</div>`;
+            if (item.noSp2d) hDok += `<div><span class="font-bold text-emerald-800">No. SP2D:</span> <span class="font-mono">${escapeHtml(item.noSp2d)}</span>${item.tglSp2d ? ` (${formatTanggalIndo(item.tglSp2d)})` : ''}</div>`;
+            spmSp2dTeks.innerHTML = hDok;
+            spmSp2dBox.classList.remove('hidden');
+        } else {
+            spmSp2dBox.classList.add('hidden');
+        }
+    }
 
     const buktiPbBox = document.getElementById('detailBuktiPbBox');
     if (item.status === 'SUDAH DIPINDAHBUKUKAN' && item.buktiPb) {
@@ -1002,6 +1105,8 @@ function bukaModalVerifikasi(id) {
                 else if (isRevisiUpload) { dotColor = 'bg-orange-500 ring-orange-200'; isiHtml = `<div><span class="bg-orange-500 ${badgeClass}"><i class="fa-solid fa-cloud-arrow-up"></i> ${isiHtml}</span></div>${extraLinkHtml}`; }
                 else if (isiHtml.includes('REVISI')) { dotColor = 'bg-orange-500 ring-orange-200'; isiHtml = `<span class="bg-orange-500 ${badgeClass}"><i class="fa-solid fa-rotate-left"></i> ${isiHtml}</span>`; }
                 else if (isiHtml.includes('DITOLAK')) { dotColor = 'bg-red-600 ring-red-200'; isiHtml = `<span class="bg-red-600 ${badgeClass}"><i class="fa-solid fa-circle-xmark"></i> ${isiHtml}</span>`; } 
+                else if (isiHtml.includes('CAIR SP2D')) { dotColor = 'bg-emerald-600 ring-emerald-200'; isiHtml = `<span class="bg-emerald-600 ${badgeClass}"><i class="fa-solid fa-money-check-dollar"></i> ${isiHtml}</span>`; }
+                else if (isiHtml.includes('PROSES SPM')) { dotColor = 'bg-teal-600 ring-teal-200'; isiHtml = `<span class="bg-teal-600 ${badgeClass}"><i class="fa-solid fa-file-contract"></i> ${isiHtml}</span>`; }
                 else if (isiHtml.includes('DISETUJUI')) { dotColor = 'bg-emerald-500 ring-emerald-200'; isiHtml = `<span class="bg-emerald-500 ${badgeClass}"><i class="fa-solid fa-circle-check"></i> ${isiHtml}</span>`; }
                 else if (isiHtml.includes('DIAJUKAN')) { dotColor = 'bg-slate-500 ring-slate-200'; isiHtml = `<span class="bg-slate-600 ${badgeClass}"><i class="fa-solid fa-file-arrow-up"></i> ${isiHtml}</span>`; } 
                 else { isiHtml = `<span class="text-slate-800 font-bold">${isiHtml}</span>`; }
@@ -1024,50 +1129,58 @@ function bukaModalVerifikasi(id) {
     
     document.getElementById('revisiContainer').classList.add('hidden'); 
     document.getElementById('pindahbukuContainer').classList.add('hidden'); 
+    if (document.getElementById('spmContainer')) document.getElementById('spmContainer').classList.add('hidden');
+    if (document.getElementById('sp2dContainer')) document.getElementById('sp2dContainer').classList.add('hidden');
     document.getElementById('confirmActionContainer').classList.add('hidden'); 
     document.getElementById('panelPptkRevisi').classList.add('hidden');
     document.getElementById('catatanRevisiInput').value = ""; 
 
     const isVerif = bisaVerifikasi();
     const isBendahara = sesiAktif.role === 'BENDAHARA';
+    const isStafPpk = sesiAktif.role === 'STAFF_PPK';
+    const isStafKeu = sesiAktif.role === 'STAFF_KEUANGAN';
     const isAdmin = sesiAktif.role === 'SUPER_ADMIN';
-    if (isVerif || isBendahara || isAdmin) {
+    if (isVerif || isBendahara || isStafPpk || isStafKeu || isAdmin) {
     document.getElementById('panelAksiVerifikator').classList.remove('hidden'); 
     
-    // Logika Pemisahan Fungsi (SPIP & Permendagri 77/2020):
+    // Logika Pemisahan Fungsi (Tahap 1 & 2):
     // - SETUJUI / REVISI / TOLAK: HANYA VERIFIKATOR (PPK-SKPD)
-    // - PB (GU) / Rekap Pencairan LS (LS): HANYA BENDAHARA & SUPER_ADMIN
+    // - CATAT SPM (PROSES_SPM): STAFF_PPK, BENDAHARA, SUPER_ADMIN
+    // - CATAT SP2D (CAIR_SP2D): BENDAHARA, STAFF_KEUANGAN, STAFF_PPK, SUPER_ADMIN
+    // - PROSES PB: BENDAHARA, SUPER_ADMIN (GU=DISETUJUI atau LS Bendahara=CAIR_SP2D)
     // - EDIT TEKS (koreksi): HANYA SUPER_ADMIN
     const btnSetuju = document.getElementById('btnSetuju');
     const btnRevisi = document.getElementById('btnRevisi');
     const btnTolak = document.getElementById('btnTolak');
+    const btnCatatSpm = document.getElementById('btnCatatSpm');
+    const btnCatatSp2d = document.getElementById('btnCatatSp2d');
     const btnPb = document.getElementById('btnPb');
     const btnKeRekapLs = document.getElementById('btnKeRekapLs');
     const gridAksi = document.getElementById('gridTombolAksi');
     const infoPisah = document.getElementById('infoPisahRoleModal');
     
     const isLs = String(item.jenisSurat || 'GU').trim() === 'LS';
-    const showVerifBtns = isVerif && item.status !== 'SUDAH DIPINDAHBUKUKAN';
-    const showPbBtn = !isLs && (typeof bisaKelolaPb === 'function' ? bisaKelolaPb() : false);
-    const showRekapLsBtn = isLs && (typeof bisaKelolaRekapLs === 'function' ? bisaKelolaRekapLs() : false) && item.status === 'DISETUJUI';
+    const isLsBendahara = isLs && String(item.jalurLs || '') === 'BENDAHARA';
+    const showVerifBtns = isVerif && !['PROSES_SPM', 'CAIR_SP2D', 'SUDAH DIPINDAHBUKUKAN'].includes(item.status);
+    const showSpmBtn = isLs && (typeof bisaInputSpm === 'function' && bisaInputSpm()) && (item.status === 'DISETUJUI' || item.status === 'PROSES_SPM');
+    const showSp2dBtn = isLs && (typeof bisaInputSp2d === 'function' && bisaInputSp2d()) && ['DISETUJUI', 'PROSES_SPM', 'CAIR_SP2D'].includes(item.status);
+    const showPbBtn = (typeof bisaKelolaPb === 'function' && bisaKelolaPb()) && ((!isLs && item.status === 'DISETUJUI') || (isLsBendahara && item.status === 'CAIR_SP2D'));
+    const showRekapLsBtn = isLs && (typeof bisaLihatRekapLs === 'function' && bisaLihatRekapLs()) && ['DISETUJUI', 'PROSES_SPM', 'CAIR_SP2D', 'SUDAH DIPINDAHBUKUKAN'].includes(item.status);
 
     if (btnSetuju) btnSetuju.style.display = showVerifBtns ? 'flex' : 'none';
     if (btnRevisi) btnRevisi.style.display = showVerifBtns ? 'flex' : 'none';
     if (btnTolak)  btnTolak.style.display  = showVerifBtns ? 'flex' : 'none';
+    if (btnCatatSpm) btnCatatSpm.style.display = showSpmBtn ? 'flex' : 'none';
+    if (btnCatatSp2d) btnCatatSp2d.style.display = showSp2dBtn ? 'flex' : 'none';
     if (btnPb)     btnPb.style.display     = showPbBtn ? 'flex' : 'none';
     if (btnKeRekapLs) btnKeRekapLs.style.display = showRekapLsBtn ? 'flex' : 'none';
 
-    const jmlTombol = (showVerifBtns ? 3 : 0) + (showPbBtn ? 1 : 0) + (showRekapLsBtn ? 1 : 0);
+    const jmlTombol = (showVerifBtns ? 3 : 0) + (showSpmBtn ? 1 : 0) + (showSp2dBtn ? 1 : 0) + (showPbBtn ? 1 : 0) + (showRekapLsBtn ? 1 : 0);
     if (gridAksi) {
-        if (jmlTombol === 0) {
-            gridAksi.className = "hidden";
-        } else if (jmlTombol === 1) {
-            gridAksi.className = "grid grid-cols-1 gap-2 mb-2";
-        } else if (jmlTombol === 2) {
-            gridAksi.className = "grid grid-cols-2 gap-2 mb-2";
-        } else {
-            gridAksi.className = "grid grid-cols-3 gap-2 mb-2";
-        }
+        if (jmlTombol === 0) gridAksi.className = "hidden";
+        else if (jmlTombol === 1) gridAksi.className = "grid grid-cols-1 gap-2 mb-2";
+        else if (jmlTombol === 2) gridAksi.className = "grid grid-cols-2 gap-2 mb-2";
+        else gridAksi.className = "grid grid-cols-3 gap-2 mb-2";
     }
     if (infoPisah) {
         const tampilInfo = !isVerif && (item.status === 'BELUM_DIPROSES' || item.status === 'REVISI' || item.status === 'SUDAH_REVISI');
@@ -1151,6 +1264,12 @@ function bukaFormEdit() {
     selJenisEdit.style.pointerEvents = 'none';
     selJenisEdit.tabIndex = -1;
     selJenisEdit.classList.add('bg-slate-100');
+    if (item.jenisSurat === 'LS') {
+        const selSrc = document.getElementById('inputSumberLs');
+        if (selSrc) { selSrc.value = item.kodeBap ? 'BAP' : 'NON_BAP'; selSrc.disabled = true; }
+        const selJlr = document.getElementById('inputJalurLs');
+        if (selJlr) selJlr.value = item.jalurLs || 'PIHAK_KETIGA';
+    }
     ubahLabelNpdKontrak();
     document.getElementById('inputNpd').value = item.npd; document.getElementById('inputPptk').value = item.pptk;
     document.getElementById('inputUnitKerja').value = item.unitKerja; document.getElementById('inputEmail').value = item.emailPptk; document.getElementById('inputWa').value = item.wa;
@@ -1158,7 +1277,7 @@ function bukaFormEdit() {
     document.getElementById('inputNominal').value = item.nominal; document.getElementById('inputUraian').value = item.uraian;
     if (item.jenisSurat === 'LS') {
         const inputCv = document.getElementById('inputCv'); const inputTahap = document.getElementById('inputTahap');
-        if(inputCv) inputCv.value = item.namaCv || ""; if(inputTahap) setSelectValue(inputTahap, item.tahap || "UM");
+        if(inputCv) inputCv.value = item.namaCv || ""; if(inputTahap) setSelectValue(inputTahap, item.tahap || (item.kodeBap ? "UM" : "100%"));
     }
     
     document.getElementById('btnSubmitNew').innerText = "Simpan Perubahan (Edit)";
@@ -1177,14 +1296,21 @@ function actionSetujui() {
 }
 function toggleActionForm(type) {
     if (_sedangUpdateStatus) return;
+    const item = spjData.find(i => String(i.id) === String(activeSelectedId));
+    if (!item) return;
+
     if (type === 'SUDAH DIPINDAHBUKUKAN' && typeof PB !== 'undefined') {
         if (typeof bisaKelolaPb === 'function' && !bisaKelolaPb()) {
             showToast('Hanya role BENDAHARA atau SUPER_ADMIN yang dapat memproses Pemindahbukuan (PB).', 'warning');
             return;
         }
-        const item = spjData.find(i => String(i.id) === String(activeSelectedId));
-        if (!item) return;
-        if (item.status !== 'DISETUJUI') {
+        const isLsBen = String(item.jenisSurat) === 'LS' && String(item.jalurLs || '') === 'BENDAHARA';
+        if (isLsBen) {
+            if (item.status !== 'CAIR_SP2D') {
+                showToast('SPJ LS Bendahara hanya dapat dipindahbukukan setelah berstatus CAIR_SP2D.', 'warning');
+                return;
+            }
+        } else if (item.status !== 'DISETUJUI') {
             showToast('Hanya SPJ GU berstatus DISETUJUI yang dapat diproses ke Modul Pindahbuku.', 'warning');
             return;
         }
@@ -1195,9 +1321,34 @@ function toggleActionForm(type) {
         showToast('Hanya role VERIFIKATOR (PPK-SKPD) yang berwenang meminta revisi atau menolak pengajuan SPJ.', 'warning');
         return;
     }
+    if (type === 'PROSES_SPM' && !(typeof bisaInputSpm === 'function' && bisaInputSpm())) {
+        showToast('Hanya STAFF_PPK, BENDAHARA, atau SUPER_ADMIN yang dapat mencatat No. & Tgl SPM.', 'warning');
+        return;
+    }
+    if (type === 'CAIR_SP2D' && !(typeof bisaInputSp2d === 'function' && bisaInputSp2d())) {
+        showToast('Hanya BENDAHARA, STAFF_KEUANGAN, STAFF_PPK, atau SUPER_ADMIN yang dapat mencatat No. & Tgl SP2D.', 'warning');
+        return;
+    }
+
     pendingStatusChange = type;
-    document.getElementById('revisiContainer').classList.add('hidden'); document.getElementById('pindahbukuContainer').classList.add('hidden'); document.getElementById('confirmActionContainer').classList.remove('hidden');
-    if(type === 'REVISI' || type === 'DITOLAK') document.getElementById('revisiContainer').classList.remove('hidden');
+    document.getElementById('revisiContainer').classList.add('hidden');
+    document.getElementById('pindahbukuContainer').classList.add('hidden');
+    if (document.getElementById('spmContainer')) document.getElementById('spmContainer').classList.add('hidden');
+    if (document.getElementById('sp2dContainer')) document.getElementById('sp2dContainer').classList.add('hidden');
+    document.getElementById('confirmActionContainer').classList.remove('hidden');
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    if (type === 'REVISI' || type === 'DITOLAK') {
+        document.getElementById('revisiContainer').classList.remove('hidden');
+    } else if (type === 'PROSES_SPM') {
+        document.getElementById('spmContainer').classList.remove('hidden');
+        document.getElementById('spmNoInput').value = item.noSpm || '';
+        document.getElementById('spmTglInput').value = item.tglSpm || todayIso;
+    } else if (type === 'CAIR_SP2D') {
+        document.getElementById('sp2dContainer').classList.remove('hidden');
+        document.getElementById('sp2dNoInput').value = item.noSp2d || '';
+        document.getElementById('sp2dTglInput').value = item.tglSp2d || todayIso;
+    }
     
     const modalContent = document.getElementById('modalVerify');
     modalContent.scrollTo({ top: modalContent.scrollHeight, behavior: 'smooth' });
@@ -1205,12 +1356,27 @@ function toggleActionForm(type) {
 
 function prosesUpdateStatusAksi() {
     if (_sedangUpdateStatus) return;
-    let payload = { action: 'update_status', id: activeSelectedId, status: pendingStatusChange, noPb: '', tglPb: '', catatanRevisi: '', buktiPb: '' };
-    if (pendingStatusChange === 'REVISI' || pendingStatusChange === 'DITOLAK') { payload.catatanRevisi = document.getElementById('catatanRevisiInput').value; if(!payload.catatanRevisi) { showToast('Catatan wajib diisi!', 'warning'); return; } } 
-    else if (pendingStatusChange === 'SUDAH DIPINDAHBUKUKAN') { payload.noPb = document.getElementById('noPbInput').value; payload.tglPb = document.getElementById('tglPbInput').value; payload.buktiPb = document.getElementById('buktiPbInput').value; if(!payload.noPb || !payload.tglPb) { showToast('No PB & Tgl wajib diisi!', 'warning'); return; } }
+    let payload = { action: 'update_status', id: activeSelectedId, status: pendingStatusChange, noPb: '', tglPb: '', catatanRevisi: '', buktiPb: '', noSpm: '', tglSpm: '', noSp2d: '', tglSp2d: '' };
+    if (pendingStatusChange === 'REVISI' || pendingStatusChange === 'DITOLAK') {
+        payload.catatanRevisi = document.getElementById('catatanRevisiInput').value;
+        if (!payload.catatanRevisi) { showToast('Catatan wajib diisi!', 'warning'); return; }
+    } else if (pendingStatusChange === 'PROSES_SPM') {
+        payload.noSpm = (document.getElementById('spmNoInput').value || '').trim();
+        payload.tglSpm = (document.getElementById('spmTglInput').value || '').trim();
+        if (!payload.noSpm || !payload.tglSpm) { showToast('Nomor SPM dan Tanggal SPM wajib diisi!', 'warning'); return; }
+    } else if (pendingStatusChange === 'CAIR_SP2D') {
+        payload.noSp2d = (document.getElementById('sp2dNoInput').value || '').trim();
+        payload.tglSp2d = (document.getElementById('sp2dTglInput').value || '').trim();
+        if (!payload.noSp2d || !payload.tglSp2d) { showToast('Nomor SP2D dan Tanggal SP2D wajib diisi!', 'warning'); return; }
+    } else if (pendingStatusChange === 'SUDAH DIPINDAHBUKUKAN') {
+        payload.noPb = document.getElementById('noPbInput').value;
+        payload.tglPb = document.getElementById('tglPbInput').value;
+        payload.buktiPb = document.getElementById('buktiPbInput').value;
+        if (!payload.noPb || !payload.tglPb) { showToast('No PB & Tgl wajib diisi!', 'warning'); return; }
+    }
     
     _sedangUpdateStatus = true;
-    const semuaBtnIds = ['btnSetuju', 'btnRevisi', 'btnTolak', 'btnPb', 'btnEditTeksVerif', 'btnConfirmAction'];
+    const semuaBtnIds = ['btnSetuju', 'btnRevisi', 'btnTolak', 'btnCatatSpm', 'btnCatatSp2d', 'btnPb', 'btnEditTeksVerif', 'btnConfirmAction'];
     semuaBtnIds.forEach(id => { const el = document.getElementById(id); if (el) el.disabled = true; });
 
     const isSetuju = pendingStatusChange === 'DISETUJUI';

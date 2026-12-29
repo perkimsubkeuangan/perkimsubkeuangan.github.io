@@ -198,7 +198,10 @@ const PB = (function () {
     }
 
     function updateKpi() {
-        const spjGuSiap = (spjData || []).filter(x => String(x.jenisSurat || 'GU').trim() === 'GU' && x.status === 'DISETUJUI');
+        const spjGuSiap = (spjData || []).filter(x => {
+            const jns = String(x.jenisSurat || 'GU').trim();
+            return (jns === 'GU' && x.status === 'DISETUJUI') || (jns === 'LS' && String(x.jalurLs || '') === 'BENDAHARA' && x.status === 'CAIR_SP2D');
+        });
         const hdrs = listHeader();
         const tunggu = hdrs.filter(h => h.statusPb !== 'SELESAI_PB');
         const selesai = hdrs.filter(h => h.statusPb === 'SELESAI_PB');
@@ -231,18 +234,21 @@ const PB = (function () {
         listHeader().forEach(h => { if (h.idSpj) hdrMap[h.idSpj] = h; });
 
         const list = (spjData || []).filter(x => {
-            if (String(x.jenisSurat || 'GU').trim() !== 'GU') return false;
-            if (x.status !== 'DISETUJUI') return false;
-            if (q && !`${x.npd} ${x.pptk} ${x.subKegiatan} ${x.uraian}`.toLowerCase().includes(q)) return false;
+            const jns = String(x.jenisSurat || 'GU').trim();
+            const okGu = jns === 'GU' && x.status === 'DISETUJUI';
+            const okLs = jns === 'LS' && String(x.jalurLs || '') === 'BENDAHARA' && x.status === 'CAIR_SP2D';
+            if (!okGu && !okLs) return false;
+            if (q && !`${x.npd} ${x.pptk} ${x.subKegiatan} ${x.uraian} ${x.noSp2d || ''}`.toLowerCase().includes(q)) return false;
             return true;
         });
 
         if (!list.length) {
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-10 text-slate-400 font-medium">Tidak ada antrean SPJ GU berstatus DISETUJUI yang menunggu Pemindahbukuan.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-10 text-slate-400 font-medium">Tidak ada antrean SPJ GU (DISETUJUI) atau LS Bendahara (CAIR_SP2D) yang menunggu Pemindahbukuan.</td></tr>';
             return;
         }
         const canEdit = bolehKelola();
         tbody.innerHTML = list.map(x => {
+            const isLsBen = String(x.jenisSurat || 'GU').trim() === 'LS';
             const draft = hdrMap[x.id];
             const stDraft = draft
                 ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold text-[9px]"><i class="fa-solid fa-clock me-1"></i>Draft PB #${String(draft.noPbUrut).padStart(6, '0')} (Tunggu Bukti Bank)</span>`
@@ -251,18 +257,21 @@ const PB = (function () {
             if (draft) {
                 aksi = `<div class="flex flex-wrap justify-center gap-1">
                     <button type="button" onclick="PB.cetakSuratPb('${e(draft.idPb)}')" class="px-2.5 py-1 bg-sipd-navy hover:bg-slate-800 text-white rounded text-[10px] font-bold"><i class="fa-solid fa-print me-1"></i>Cetak PB</button>
-                    <button type="button" onclick="PB.cetakLembarVerif('${e(draft.idPb)}')" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-[10px] font-bold"><i class="fa-solid fa-clipboard-check me-1"></i>Verif</button>
+                    ${!isLsBen ? `<button type="button" onclick="PB.cetakLembarVerif('${e(draft.idPb)}')" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-[10px] font-bold"><i class="fa-solid fa-clipboard-check me-1"></i>Verif</button>` : ''}
                     ${canEdit ? `<button type="button" onclick="PB.bukaEdit('${e(draft.idPb)}')" class="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded text-[10px] font-bold" title="Edit Draft"><i class="fa-solid fa-pen"></i></button>
                     <button type="button" onclick="PB.bukaUploadBukti('${e(draft.idPb)}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[10px] font-bold shadow-sm"><i class="fa-solid fa-cloud-arrow-up me-1"></i>Upload Bukti Sah</button>` : ''}
                 </div>`;
             } else {
                 aksi = canEdit
-                    ? `<button type="button" onclick="PB.bukaFormDariSpj('${e(x.id)}')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded text-[10px] font-bold shadow-sm"><i class="fa-solid fa-file-circle-plus me-1"></i>Buat Surat PB</button>`
+                    ? `<button type="button" onclick="PB.bukaFormDariSpj('${e(x.id)}')" class="px-3 py-1.5 ${isLsBen ? 'bg-purple-600 hover:bg-purple-700' : 'bg-indigo-600 hover:bg-indigo-700'} text-white rounded text-[10px] font-bold shadow-sm"><i class="fa-solid fa-file-circle-plus me-1"></i>Buat Surat PB</button>`
                     : '<span class="text-[10px] text-slate-400 italic">Menunggu Bendahara</span>';
             }
+            const jnsTag = isLsBen
+                ? `<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 border border-purple-200 font-bold text-[9px]">LS BENDAHARA</span>`
+                : `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[9px]">SPJ GU</span>`;
             return `<tr class="hover:bg-indigo-50/30 transition-colors">
-                <td class="py-3 px-3 align-top whitespace-nowrap text-slate-500">${formatTanggalIndo(x.createdAt)}</td>
-                <td class="py-3 px-3 align-top max-w-[190px] whitespace-normal break-words"><div class="font-bold text-indigo-900">${e(x.npd || '-')}</div><div class="text-[10px] text-slate-400 mt-0.5">${e(x.id)}</div></td>
+                <td class="py-3 px-3 align-top whitespace-nowrap text-slate-500">${formatTanggalIndo(isLsBen && x.tglSp2d ? x.tglSp2d : x.createdAt)}<div class="mt-1">${jnsTag}</div></td>
+                <td class="py-3 px-3 align-top max-w-[190px] whitespace-normal break-words"><div class="font-bold ${isLsBen ? 'text-purple-900' : 'text-indigo-900'}">${e(x.npd || '-')}</div>${isLsBen && x.noSp2d ? `<div class="text-[9px] font-mono text-emerald-700 mt-0.5">SP2D: ${e(x.noSp2d)}</div>` : ''}<div class="text-[10px] text-slate-400 mt-0.5">${e(x.id)}</div></td>
                 <td class="py-3 px-3 align-top max-w-[260px] whitespace-normal break-words"><div class="font-bold text-slate-800">${e(x.subKegiatan || '-')}</div><div class="text-[10px] text-slate-500 line-clamp-2 mt-0.5">${e(x.uraian || '-')}</div></td>
                 <td class="py-3 px-3 align-top whitespace-nowrap"><div class="font-semibold text-slate-700">${e(x.pptk || '-')}</div><div class="text-[10px] text-slate-400">${e(x.unitKerja || '-')}</div></td>
                 <td class="py-3 px-3 align-top text-right font-mono font-bold text-slate-800 whitespace-nowrap">${rp(x.nominal)}</td>
@@ -320,10 +329,13 @@ const PB = (function () {
         const canEdit = bolehKelola();
         tbody.innerHTML = rows.map(h => {
             const isGu = h.sumber === 'SPJ_GU';
+            const isLsSpj = h.sumber === 'SPJ_LS';
             const isDone = h.statusPb === 'SELESAI_PB';
             const smBadge = isGu
                 ? '<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[9px] font-bold">SPJ GU</span>'
-                : '<span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[9px] font-bold">NON-SPJ</span>';
+                : (isLsSpj
+                    ? '<span class="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-[9px] font-bold">LS BENDAHARA</span>'
+                    : '<span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[9px] font-bold">NON-SPJ</span>');
             const stBadge = isDone
                 ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold text-[9px]"><i class="fa-solid fa-circle-check me-1"></i>SELESAI PB</span>
                    <div class="text-[9px] text-slate-400 mt-0.5">Cair: ${formatTanggalIndo(h.tglCair)}</div>`
@@ -360,6 +372,7 @@ const PB = (function () {
                     <div class="font-bold text-slate-800">${e(h.subKegiatan || h.uraian || '-')}</div>
                     ${h.noNpd ? `<div class="text-[10px] font-mono text-indigo-700 mt-0.5">NPD: ${e(h.noNpd)}</div>` : ''}
                     ${h.noSpm ? `<div class="text-[10px] font-mono text-slate-500 mt-0.5">SPM: ${e(h.noSpm)}</div>` : ''}
+                    ${h.noSp2d ? `<div class="text-[10px] font-mono text-emerald-700 mt-0.5">SP2D: ${e(h.noSp2d)}</div>` : ''}
                     <div class="text-[10px] text-slate-400 mt-0.5">${detCount[h.idPb] || 0} baris penerima</div>
                 </td>
                 <td class="py-3 px-3 align-top text-right font-mono font-bold text-slate-800 whitespace-nowrap">${rp(h.totalBruto)}</td>
@@ -411,22 +424,29 @@ const PB = (function () {
     function bukaFormDariSpj(idSpj) {
         if (!bolehKelola()) { showToast('Hanya BENDAHARA atau SUPER_ADMIN yang dapat membuat Surat PB.', 'warning'); return; }
         const spj = (spjData || []).find(x => String(x.id) === String(idSpj));
-        if (!spj) { showToast('Data SPJ GU tidak ditemukan.', 'error'); return; }
+        if (!spj) { showToast('Data SPJ tidak ditemukan.', 'error'); return; }
+        const isLsBen = String(spj.jenisSurat || 'GU').trim() === 'LS';
         formEditId = '';
-        formSumber = 'SPJ_GU';
+        formSumber = isLsBen ? 'SPJ_LS' : 'SPJ_GU';
         formTargetSpjNom = Math.round(Number(spj.nominal) || 0);
 
-        $('pbModalJudul').textContent = 'Buat Surat Permohonan Pemindahbukuan (SPJ GU)';
-        $('pbModalSub').textContent = `Tarik otomatis dari SPJ GU • NPD: ${spj.npd || '-'}`;
+        $('pbModalJudul').textContent = isLsBen
+            ? 'Buat Surat Permohonan Pemindahbukuan (LS Bendahara)'
+            : 'Buat Surat Permohonan Pemindahbukuan (SPJ GU)';
+        $('pbModalSub').textContent = isLsBen
+            ? `Tarik otomatis dari SPJ LS Bendahara • No: ${spj.npd || '-'} • SP2D: ${spj.noSp2d || '-'}`
+            : `Tarik otomatis dari SPJ GU • NPD: ${spj.npd || '-'}`;
         $('pbIdSpj').value = spj.id;
         $('pbTglPb').value = hariIniIso();
-        $('pbTglVerif').value = hariIniIso();
+        $('pbTglVerif').value = isLsBen ? '' : hariIniIso();
         $('pbNoNpd').value = spj.npd || '';
         if ($('pbNoSpj')) $('pbNoSpj').value = '';
-        $('pbNoSpm').value = '';
+        $('pbNoSpm').value = isLsBen ? (spj.noSpm || '') : '';
+        if ($('pbNoSp2d')) $('pbNoSp2d').value = isLsBen ? (spj.noSp2d || '') : '';
+        if ($('pbTglSp2d')) $('pbTglSp2d').value = isLsBen ? (spj.tglSp2d || '') : '';
         $('pbUraian').value = spj.uraian || '';
         $('pbCatatan').value = '';
-        $('pbNumpangLewat').checked = false;
+        $('pbNumpangLewat').checked = isLsBen;
 
         isiDatalistPenerima();
         isiDropdownProgramPb();
@@ -434,7 +454,7 @@ const PB = (function () {
         setSelectValue($('pbKegiatan'), spj.kegiatan || ''); updateSubPb();
         setSelectValue($('pbSubKegiatan'), spj.subKegiatan || '');
 
-        aturModeFormPb(true);
+        aturModeFormPb(formSumber);
         formItems = [buatItemKosong(spj.uraian || '', formTargetSpjNom)];
         renderBarisFormPb();
         openModal('modalFormPb');
@@ -446,7 +466,7 @@ const PB = (function () {
         formSumber = 'NON_SPJ';
         formTargetSpjNom = 0;
 
-        $('pbModalJudul').textContent = 'Buat Surat PB Mandiri / Non-SPJ (Gaji, TPP, THR, dll.)';
+        $('pbModalJudul').textContent = 'Buat Surat PB Mandiri / Non-SPJ (Gaji, TPP, THR, LS Rutin)';
         $('pbModalSub').textContent = 'Menggunakan penomoran urut PB yang sama agar nomor ke Bank Jatim tidak loncat';
         $('pbIdSpj').value = '';
         $('pbTglPb').value = hariIniIso();
@@ -454,14 +474,16 @@ const PB = (function () {
         $('pbNoNpd').value = '';
         if ($('pbNoSpj')) $('pbNoSpj').value = '';
         $('pbNoSpm').value = '';
+        if ($('pbNoSp2d')) $('pbNoSp2d').value = '';
+        if ($('pbTglSp2d')) $('pbTglSp2d').value = '';
         $('pbUraian').value = '';
         $('pbCatatan').value = '';
-        $('pbNumpangLewat').checked = true; // default Gaji/TPP numpang lewat BKU (in = out)
+        $('pbNumpangLewat').checked = true;
 
         isiDatalistPenerima();
         isiDropdownProgramPb();
         updateKegPb();
-        aturModeFormPb(false);
+        aturModeFormPb('NON_SPJ');
         formItems = [buatItemKosong('', 0)];
         renderBarisFormPb();
         openModal('modalFormPb');
@@ -486,6 +508,8 @@ const PB = (function () {
         $('pbNoNpd').value = h.noNpd || '';
         if ($('pbNoSpj')) $('pbNoSpj').value = h.noSpj || '';
         $('pbNoSpm').value = h.noSpm || '';
+        if ($('pbNoSp2d')) $('pbNoSp2d').value = h.noSp2d || '';
+        if ($('pbTglSp2d')) $('pbTglSp2d').value = h.tglSp2d || '';
         $('pbUraian').value = h.uraian || '';
         $('pbCatatan').value = h.catatan || '';
         $('pbNumpangLewat').checked = !!h.numpangLewatBku;
@@ -496,7 +520,7 @@ const PB = (function () {
         setSelectValue($('pbKegiatan'), h.kegiatan || ''); updateSubPb();
         setSelectValue($('pbSubKegiatan'), h.subKegiatan || '');
 
-        aturModeFormPb(h.sumber === 'SPJ_GU');
+        aturModeFormPb(h.sumber);
         const dets = listDetail().filter(d => d.idPb === h.idPb).sort((a, b) => (a.noUrut || 0) - (b.noUrut || 0));
         formItems = dets.length ? dets.map(d => ({
             keterangan: d.keterangan, namaPenerima: d.namaPenerima, noRek: d.noRek, bank: d.bank || 'Bank Jatim',
@@ -507,14 +531,19 @@ const PB = (function () {
         openModal('modalFormPb');
     }
 
-    function aturModeFormPb(isGu) {
+    function aturModeFormPb(sumber) {
+        const isGu = sumber === 'SPJ_GU';
+        const isLsSpj = sumber === 'SPJ_LS';
+        const isLinkedSpj = isGu || isLsSpj;
         $('boxPbVerifTgl').classList.toggle('hidden', !isGu);
         $('boxPbNumpangLewat').classList.toggle('hidden', isGu);
-        $('boxPbTargetBanner').classList.toggle('hidden', !isGu);
-        ['pbNoNpd'].forEach(id => { const el = $(id); if (el) { el.readOnly = isGu; el.classList.toggle('bg-slate-100', isGu); } });
+        if ($('pbNumpangLewat')) $('pbNumpangLewat').disabled = isLsSpj;
+        if ($('boxPbSp2dRow')) $('boxPbSp2dRow').classList.toggle('hidden', isGu);
+        $('boxPbTargetBanner').classList.toggle('hidden', !isLinkedSpj);
+        ['pbNoNpd'].forEach(id => { const el = $(id); if (el) { el.readOnly = isLinkedSpj; el.classList.toggle('bg-slate-100', isLinkedSpj); } });
         ['pbProgram', 'pbKegiatan', 'pbSubKegiatan'].forEach(id => {
             const el = $(id);
-            if (el) { el.style.pointerEvents = isGu ? 'none' : 'auto'; el.tabIndex = isGu ? -1 : 0; el.classList.toggle('bg-slate-100', isGu); }
+            if (el) { el.style.pointerEvents = isLinkedSpj ? 'none' : 'auto'; el.tabIndex = isLinkedSpj ? -1 : 0; el.classList.toggle('bg-slate-100', isLinkedSpj); }
         });
     }
 
@@ -678,12 +707,13 @@ const PB = (function () {
         if ($('pbTotNetto')) $('pbTotNetto').textContent = rp(totN);
         if ($('pbTerbilangPreview')) $('pbTerbilangPreview').textContent = totB > 0 ? (terbilang(totB) + ' rupiah') : '-';
 
-        if (formSumber === 'SPJ_GU' && $('pbTargetInfo')) {
+        if ((formSumber === 'SPJ_GU' || formSumber === 'SPJ_LS') && $('pbTargetInfo')) {
+            const lblSpj = formSumber === 'SPJ_LS' ? 'SPJ LS Bendahara' : 'SPJ GU';
             const selisih = formTargetSpjNom - totB;
             if (selisih === 0) {
-                $('pbTargetInfo').innerHTML = `<span class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check me-1"></i>Cocok 100% dengan Nominal SPJ GU (${rp(formTargetSpjNom)})</span>`;
+                $('pbTargetInfo').innerHTML = `<span class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check me-1"></i>Cocok 100% dengan Nominal ${lblSpj} (${rp(formTargetSpjNom)})</span>`;
             } else {
-                $('pbTargetInfo').innerHTML = `<span class="text-amber-700 font-bold"><i class="fa-solid fa-triangle-exclamation me-1"></i>Target Nominal SPJ GU: ${rp(formTargetSpjNom)} &bull; Selisih: ${rp(selisih)}</span>`;
+                $('pbTargetInfo').innerHTML = `<span class="text-amber-700 font-bold"><i class="fa-solid fa-triangle-exclamation me-1"></i>Target Nominal ${lblSpj}: ${rp(formTargetSpjNom)} &bull; Selisih: ${rp(selisih)}</span>`;
             }
         }
     }
@@ -692,7 +722,7 @@ const PB = (function () {
         ev.preventDefault();
         if (!bolehKelola()) return;
         const totB = formItems.reduce((a, x) => a + (Number(x.bruto) || 0), 0);
-        if (formSumber === 'SPJ_GU' && formTargetSpjNom > 0 && totB !== formTargetSpjNom) {
+        if ((formSumber === 'SPJ_GU' || formSumber === 'SPJ_LS') && formTargetSpjNom > 0 && totB !== formTargetSpjNom) {
             const okSelisih = await tanyaKonfirmasi({
                 judul: 'Total Bruto Berbeda dengan Nominal SPJ GU',
                 pesan: `Total Bruto rincian PB (${rp(totB)}) tidak sama dengan Nominal SPJ GU (${rp(formTargetSpjNom)}). Tetap simpan Draft PB?`,
@@ -715,6 +745,8 @@ const PB = (function () {
             noNpd: v('pbNoNpd'),
             noSpj: v('pbNoSpj'),
             noSpm: v('pbNoSpm'),
+            noSp2d: v('pbNoSp2d'),
+            tglSp2d: v('pbTglSp2d'),
             program: v('pbProgram'),
             kegiatan: v('pbKegiatan'),
             subKegiatan: v('pbSubKegiatan'),
@@ -791,7 +823,7 @@ const PB = (function () {
         $('upPbTglCair').value = h.tglCair || h.tglPb || hariIniIso();
         $('upPbFile').value = '';
         $('upPbChecklistOtomatis').classList.toggle('hidden', gantiBuktiSaja);
-        $('upPbInfoSpjGu').classList.toggle('hidden', h.sumber !== 'SPJ_GU');
+        $('upPbInfoSpjGu').classList.toggle('hidden', h.sumber !== 'SPJ_GU' && h.sumber !== 'SPJ_LS');
         openModal('modalUploadBuktiPb');
     }
 
@@ -1192,6 +1224,7 @@ const PB = (function () {
                 UP_MASUK: 'bg-emerald-100 text-emerald-800 border-emerald-300',
                 GU_MASUK: 'bg-teal-100 text-teal-800 border-teal-300',
                 PB_GU: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+                PB_LS: 'bg-purple-50 text-purple-700 border-purple-200',
                 PB_NON_SPJ: 'bg-sky-50 text-sky-700 border-sky-200'
             }[j] || 'bg-slate-100 text-slate-600 border-slate-200';
             return `<span class="px-1.5 py-0.5 border rounded text-[9px] font-bold ${m}">${e(j)}</span>`;
@@ -1599,8 +1632,8 @@ const PB = (function () {
     function exportExcel(jenis) {
         const ta = String(CONFIG.TAHUN_ANGGARAN || '2027');
         if (jenis === 'PB') {
-            const head = ['No', 'No. PB', 'Tgl PB', 'Sumber', 'No. SPJ', 'No. NPD', 'Sub Kegiatan / Uraian', 'Bruto', 'Potongan Pajak', 'Potongan Bank', 'Netto', 'Status', 'Tgl Cair', 'Link Bukti Sah'];
-            const rows = listHeader().map((h, i) => [i + 1, h.noPbLengkap, formatTanggalIndo(h.tglPb), h.sumber, h.noSpj || '', h.noNpd, h.subKegiatan || h.uraian, h.totalBruto, h.totalPajak, h.totalPotBank, h.totalNetto, h.statusPb, formatTanggalIndo(h.tglCair), h.linkBuktiPb]);
+            const head = ['No', 'No. PB', 'Tgl PB', 'Sumber', 'No. SPJ', 'No. NPD', 'No. SPM', 'No. SP2D', 'Tgl SP2D', 'Sub Kegiatan / Uraian', 'Bruto', 'Potongan Pajak', 'Potongan Bank', 'Netto', 'Status', 'Tgl Cair', 'Link Bukti Sah'];
+            const rows = listHeader().map((h, i) => [i + 1, h.noPbLengkap, formatTanggalIndo(h.tglPb), h.sumber, h.noSpj || '', h.noNpd, h.noSpm || '', h.noSp2d || '', formatTanggalIndo(h.tglSp2d), h.subKegiatan || h.uraian, h.totalBruto, h.totalPajak, h.totalPotBank, h.totalNetto, h.statusPb, formatTanggalIndo(h.tglCair), h.linkBuktiPb]);
             unduhExcel(head, rows, 'PINDAHBUKU_' + ta, 'REKAP_PINDAHBUKU_' + ta);
         } else if (jenis === 'BKU') {
             const { rows } = hitungSaldoBku();

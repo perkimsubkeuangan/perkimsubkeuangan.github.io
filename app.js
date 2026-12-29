@@ -467,7 +467,9 @@ function masukSistem() {
         && !(savedMenu === 'PB' && !bisaLihatPb())
         && !(savedMenu === 'REKAP_LS' && !bisaLihatRekapLs())
         && !(savedMenu === 'ARSIP' && !bisaLihatArsip());
-    const tampilanAwal = isStafPpk ? 'BAP' : (isStafKeu ? 'ARSIP' : (menuDiizinkan ? savedMenu : (filterJenis || 'ALL')));
+    const tampilanAwal = isStafPpk
+        ? (savedMenu === 'REKAP_LS' ? 'REKAP_LS' : 'BAP')
+        : (isStafKeu ? (savedMenu === 'REKAP_LS' ? 'REKAP_LS' : 'ARSIP') : (menuDiizinkan ? savedMenu : (filterJenis || 'ALL')));
     setJenisTampilan(tampilanAwal);
     if (typeof NOTIF !== 'undefined') { NOTIF.perbarui(true); NOTIF.mulaiAutoCek(); }
 }
@@ -641,20 +643,21 @@ function renderGrafikDashboard() {
         if (judulEl) judulEl.innerHTML = `<i class="fa-solid fa-chart-column text-sipd-emerald"></i> <span>Ringkasan Status Berkas SPJ &mdash; TA <span id="labelTahunAnggaran">${escapeHtml(String(CONFIG.TAHUN_ANGGARAN || '2027'))}</span></span>`;
         if (subEl) subEl.textContent = (filterPemilikSpj === 'MINE') ? 'Perbandingan jumlah berkas GU & LS milik Anda' : 'Perbandingan jumlah berkas GU & LS seluruh PPTK';
 
-        let gu = [0, 0, 0, 0, 0], ls = [0, 0, 0, 0, 0];
+        let gu = [0, 0, 0, 0, 0, 0], ls = [0, 0, 0, 0, 0, 0];
         (spjData || []).forEach(x => {
             if (sesiAktif.role === 'PPTK' && filterPemilikSpj === 'MINE' && typeof isPemilikSpj === 'function' && !isPemilikSpj(x)) return;
             const arr = String(x.jenisSurat || 'GU').trim() === 'LS' ? ls : gu;
             if (x.status === 'BELUM_DIPROSES') arr[0]++;
             else if (x.status === 'SUDAH_REVISI') arr[1]++;
             else if (x.status === 'REVISI') arr[2]++;
-            else if (x.status === 'DISETUJUI') arr[3]++;
-            else if (x.status === 'SUDAH DIPINDAHBUKUKAN') arr[4]++;
+            else if (x.status === 'DISETUJUI' || x.status === 'PROSES_SPM') arr[3]++;
+            else if (x.status === 'CAIR_SP2D') arr[4]++;
+            else if (x.status === 'SUDAH DIPINDAHBUKUKAN') arr[5]++;
         });
         chartRealisasiInst = new Chart(canvas, {
             type: 'bar',
             data: {
-                labels: ['Baru', 'Sudah Revisi', 'Perlu Revisi', 'Disetujui', 'Selesai PB'],
+                labels: ['Baru', 'Sudah Revisi', 'Perlu Revisi', 'Setuju / SPM', 'Cair SP2D', 'Selesai PB'],
                 datasets: [
                     { label: 'SPJ GU', data: gu, backgroundColor: '#4f46e5', borderRadius: 4, barPercentage: 0.72 },
                     { label: 'SPJ LS', data: ls, backgroundColor: '#9333ea', borderRadius: 4, barPercentage: 0.72 }
@@ -751,7 +754,7 @@ function hitungAnggaran() {
                 </div>`;
             }).join('');
         }
-        let cat = 'Triwulan ditentukan dari bulan pada nomor NPD (contoh <b>.../P2/<u>4</u>/2027</b> = bulan 4) untuk GU, dan dari tanggal pengajuan untuk LS. “Cair” = GU sudah dipindahbukukan &amp; LS sudah disetujui; “Proses” = diajukan namun belum selesai (ditolak tidak dihitung).';
+        let cat = 'Acuan Triwulan (asas kas): <b>GU Cair</b> memakai <b>Tanggal Cair PB</b> (GU Proses memakai bulan pada Nomor NPD); <b>LS Cair</b> memakai <b>Tanggal SP2D</b> (LS Proses memakai tanggal pengajuan). “Cair” = GU Selesai PB &amp; LS Cair SP2D; “Proses” = pengajuan berjalan (ditolak tidak dihitung).';
         if (real.tanpaPeriode) cat += ` <span class="text-amber-600">${real.tanpaPeriode} pengajuan tidak terhitung karena bulan tidak dapat dibaca.</span>`;
         if (real.luarTahun) cat += ` <span class="text-slate-500">${real.luarTahun} pengajuan di luar TA ${CONFIG.TAHUN_ANGGARAN} tidak dihitung.</span>`;
         const elCat = document.getElementById('infoPaguCatatan'); if (elCat) elCat.innerHTML = cat;
@@ -806,10 +809,17 @@ function simpanPaguBaru() {
 
 // ---------- Hak akses di tampilan (penegakan sebenarnya ada di server / Code.gs) ----------
 function bisaBuatSpj() { return sesiAktif.role === 'PPTK' || sesiAktif.role === 'SUPER_ADMIN'; }
-// Tahap 1 (SPIP & Permendagri 77/2020): Keputusan verifikasi khusus VERIFIKATOR (dicabut dari BENDAHARA & SUPER_ADMIN)
+// Tahap 1 & 2 (SPIP & Permendagri 77/2020):
+// - Verifikasi SPJ: khusus VERIFIKATOR (PPK-SKPD)
+// - Input No. & Tgl SPM: STAFF_PPK, BENDAHARA, SUPER_ADMIN (Opsi A)
+// - Input No. & Tgl SP2D: BENDAHARA, STAFF_KEUANGAN, STAFF_PPK, SUPER_ADMIN
+// - Koreksi Pajak LS & Kelola PB: BENDAHARA, SUPER_ADMIN
 function bisaVerifikasi() { return sesiAktif.role === 'VERIFIKATOR'; }
-function bisaLihatRekapLs() { return ['BENDAHARA', 'SUPER_ADMIN', 'VERIFIKATOR'].includes(sesiAktif.role); }
-function bisaKelolaRekapLs() { return sesiAktif.role === 'BENDAHARA' || sesiAktif.role === 'SUPER_ADMIN'; }
+function bisaInputSpm() { return ['STAFF_PPK', 'BENDAHARA', 'SUPER_ADMIN'].includes(sesiAktif.role); }
+function bisaInputSp2d() { return ['BENDAHARA', 'STAFF_KEUANGAN', 'STAFF_PPK', 'SUPER_ADMIN'].includes(sesiAktif.role); }
+function bisaKoreksiPajakLs() { return sesiAktif.role === 'BENDAHARA' || sesiAktif.role === 'SUPER_ADMIN'; }
+function bisaLihatRekapLs() { return ['BENDAHARA', 'SUPER_ADMIN', 'VERIFIKATOR', 'STAFF_PPK', 'STAFF_KEUANGAN'].includes(sesiAktif.role); }
+function bisaKelolaRekapLs() { return ['BENDAHARA', 'STAFF_PPK', 'STAFF_KEUANGAN', 'SUPER_ADMIN'].includes(sesiAktif.role); }
 function bisaRekapPencairanLs() { return bisaKelolaRekapLs(); }
 function bisaLihatPb() { return ['BENDAHARA', 'SUPER_ADMIN', 'VERIFIKATOR', 'PIMPINAN'].includes(sesiAktif.role); }
 function bisaKelolaPb() { return sesiAktif.role === 'BENDAHARA' || sesiAktif.role === 'SUPER_ADMIN'; }
@@ -820,10 +830,10 @@ function bisaEditItem(item) {
     return sesiAktif.role === 'PPTK' && String(item.pptk).trim() === String(sesiAktif.namaLengkap).trim() && (item.status === 'BELUM_DIPROSES' || item.status === 'REVISI' || item.status === 'SUDAH_REVISI');
 }
 function setJenisTampilan(jenis) {
-    if (sesiAktif.role === 'STAFF_PPK' && jenis !== 'BAP') jenis = 'BAP';
-    if (sesiAktif.role === 'STAFF_KEUANGAN' && jenis !== 'ARSIP') jenis = 'ARSIP';
+    if (sesiAktif.role === 'STAFF_PPK' && jenis !== 'BAP' && jenis !== 'REKAP_LS') jenis = 'BAP';
+    if (sesiAktif.role === 'STAFF_KEUANGAN' && jenis !== 'ARSIP' && jenis !== 'REKAP_LS') jenis = 'ARSIP';
     if (jenis === 'REKAP_LS' && !bisaLihatRekapLs()) {
-        showToast('Menu Rekap Pencairan LS khusus untuk role BENDAHARA, VERIFIKATOR, dan SUPER_ADMIN.', 'warning');
+        showToast('Menu Rekap Pencairan LS tidak tersedia untuk peran Anda.', 'warning');
         return;
     }
     if (jenis === 'ARSIP' && !bisaLihatArsip()) {
@@ -915,7 +925,7 @@ function setJenisTampilan(jenis) {
         const vBap = document.getElementById('viewBap'); if (vBap) vBap.classList.add('hidden');
         const hAksi = document.getElementById('headerAksiSpj'); if (hAksi) hAksi.classList.add('hidden');
         if (title) title.innerText = 'Arsip SPJ Clear';
-        if (sub) sub.innerText = 'Pengunduhan berkas final dan penandaan ordner untuk SPJ GU (Selesai PB) & LS (Disetujui)';
+        if (sub) sub.innerText = 'Pengunduhan berkas final & ordner untuk SPJ Clear (GU/LS Bendahara Selesai PB & LS Pihak Ketiga Cair SP2D)';
         if (typeof ARSIP_SPJ !== 'undefined') ARSIP_SPJ.render();
         return;
     }
@@ -990,7 +1000,7 @@ function setJenisTampilan(jenis) {
         if (inpCari) inpCari.placeholder = 'Cari Nomor NPD, Kegiatan, Uraian GU...';
     } else if (jenis === 'LS') {
         if (title) title.innerText = 'Data SPJ Langsung (LS)';
-        if (sub) sub.innerText = 'Daftar pengajuan LS berbasis BAP & Kontrak (berakhir pada status Disetujui)';
+        if (sub) sub.innerText = 'Daftar pengajuan LS (BAP >50 Jt & Non-BAP ≤50 Jt) hingga tahap Proses SPM & Cair SP2D';
         if (tbTitle) tbTitle.innerText = 'Langsung (LS)';
         if (lblBuat) lblBuat.innerText = 'Buat SPJ LS';
         if (btnBuat) btnBuat.className = 'btn-buat-spj px-4 py-2 bg-purple-600 hover:bg-purple-700 border border-transparent rounded text-xs font-bold text-white shadow-sm transition-colors flex items-center gap-2 whitespace-nowrap';
@@ -2335,7 +2345,7 @@ const REKAP_LS = (function () {
     let cacheBaris = [];
     let aktifRow = null;
 
-    // Bangun daftar 1 baris per nomor kontrak, HANYA dari kontrak yang SPJ LS-nya sudah DISETUJUI
+    // Bangun daftar 1 baris per nomor kontrak/NPD LS (baik kontrak BAP maupun LS Tanpa BAP <= 50 Jt)
     function susunData() {
         const semuaSpj = spjData || [];
         const semuaKontrak = window.DATABASE_KONTRAK || [];
@@ -2344,20 +2354,18 @@ const REKAP_LS = (function () {
             if (r && r.noKontrak) tersimpanMap[String(r.noKontrak).trim()] = r;
         });
 
-        // Cari semua SPJ LS yang sudah disetujui (termasuk data lama berstatus SUDAH DIPINDAHBUKUKAN bila ada)
-        const spjDisetujui = semuaSpj.filter(x =>
+        const spjLolos = semuaSpj.filter(x =>
             String(x.jenisSurat || '').trim() === 'LS' &&
-            (x.status === 'DISETUJUI' || x.status === 'SUDAH DIPINDAHBUKUKAN')
+            ['DISETUJUI', 'PROSES_SPM', 'CAIR_SP2D', 'SUDAH DIPINDAHBUKUKAN'].includes(String(x.status || ''))
         );
 
         const grup = {};
         const urutan = [];
 
-        spjDisetujui.forEach(s => {
-            // Cocokkan dengan baris BAP di DB_KONTRAK_LS
+        spjLolos.forEach(s => {
             const k = semuaKontrak.find(b =>
                 (s.kodeBap && String(b.kodeSpj) === String(s.kodeBap)) ||
-                (String(b.noKontrak).trim() === String(s.npd).trim() && String(b.tahapBayar).trim() === String(s.tahap).trim())
+                (s.kodeBap && String(b.noKontrak).trim() === String(s.npd).trim() && String(b.tahapBayar).trim() === String(s.tahap).trim())
             );
             const noK = String((k && k.noKontrak) || s.npd || '').trim();
             if (!noK) return;
@@ -2369,41 +2377,47 @@ const REKAP_LS = (function () {
                     pelaksana: (k && k.pelaksana) || s.namaCv || '-',
                     uraian: (k && k.uraian) || s.uraian || '-',
                     pptk: (k && k.pptk) || s.pptk || '-',
+                    jalurLs: String(s.jalurLs || 'PIHAK_KETIGA'),
+                    tanpaBap: !k && !s.kodeBap,
                     nilaiKontrak: 0,
-                    nilaiUm: 0,
-                    autoPpnUm: 0,
-                    autoPphUm: 0,
-                    nilaiTermin: 0,
-                    autoPpnTermin: 0,
-                    autoPphTermin: 0,
+                    nilaiUm: 0, autoPpnUm: 0, autoPphUm: 0,
+                    nilaiTermin: 0, autoPpnTermin: 0, autoPphTermin: 0,
+                    spjSpmUm: '', spjTglSpmUm: '', spjSp2dUm: '', spjTglSp2dUm: '',
+                    spjSpmT: '', spjTglSpmT: '', spjSp2dT: '', spjTglSp2dT: '',
                     jenisPph: '',
-                    tahapList: []
+                    tahapList: [],
+                    statusList: []
                 };
                 urutan.push(noK);
             }
 
             const g = grup[noK];
-            const tahap = String((k && k.tahapBayar) || s.tahap || '').trim();
+            const tahap = String((k && k.tahapBayar) || s.tahap || '100%').trim();
+            if (String(s.jalurLs || '') === 'BENDAHARA') g.jalurLs = 'BENDAHARA';
+            if (k || s.kodeBap) g.tanpaBap = false;
+
             const nilaiAktif = k ? (Number(k.nilaiKontrakAktif) || Number(k.nilaiKontrak) || 0) : (Number(s.nominal) || 0);
             if (nilaiAktif > g.nilaiKontrak) g.nilaiKontrak = Math.round(nilaiAktif);
             if (k && k.kodeBerkas && !g.kodeBerkas) g.kodeBerkas = String(k.kodeBerkas).trim();
             if (tahap && g.tahapList.indexOf(tahap) === -1) g.tahapList.push(tahap);
+            if (s.status && g.statusList.indexOf(s.status) === -1) g.statusList.push(s.status);
 
             const bayar = Math.round(Number(k ? k.pembayaranBapIni : s.nominal) || 0);
-            const ppn = Math.round(Number(k ? k.ppn : Math.round(bayar - bayar / 1.11)) || 0);
-            const pph = Math.round(Number(k ? k.nilaiPph : 0) || 0);
+            const ppn = k ? Math.round(Number(k.ppn) || 0) : 0;
+            const pph = k ? Math.round(Number(k.nilaiPph) || 0) : 0;
 
             if (isUm(tahap)) {
-                g.nilaiUm += bayar;
-                g.autoPpnUm += ppn;
-                g.autoPphUm += pph;
+                g.nilaiUm += bayar; g.autoPpnUm += ppn; g.autoPphUm += pph;
+                if (s.noSpm && !g.spjSpmUm) { g.spjSpmUm = s.noSpm; g.spjTglSpmUm = s.tglSpm || ''; }
+                if (s.noSp2d && !g.spjSp2dUm) { g.spjSp2dUm = s.noSp2d; g.spjTglSp2dUm = s.tglSp2d || ''; }
             } else {
-                g.nilaiTermin += bayar;
-                g.autoPpnTermin += ppn;
-                g.autoPphTermin += pph;
+                g.nilaiTermin += bayar; g.autoPpnTermin += ppn; g.autoPphTermin += pph;
+                if (s.noSpm && !g.spjSpmT) { g.spjSpmT = s.noSpm; g.spjTglSpmT = s.tglSpm || ''; }
+                if (s.noSp2d && !g.spjSp2dT) { g.spjSp2dT = s.noSp2d; g.spjTglSp2dT = s.tglSp2d || ''; }
             }
             if (!g.jenisPph) {
-                g.jenisPph = isJasa(tahap) || String((k && k.jenisPph) || '').includes('23') ? '23' : '4(2)';
+                if (g.tanpaBap) g.jenisPph = 'Manual';
+                else g.jenisPph = isJasa(tahap) || String((k && k.jenisPph) || '').includes('23') ? '23' : '4(2)';
             }
         });
 
@@ -2427,26 +2441,27 @@ const REKAP_LS = (function () {
                 pelaksana: g.pelaksana,
                 uraian: g.uraian,
                 pptk: g.pptk,
+                jalurLs: g.jalurLs,
+                tanpaBap: g.tanpaBap,
                 tahapList: g.tahapList,
+                statusList: g.statusList,
                 nilaiKontrak: g.nilaiKontrak,
-                spmUm: saved.spmUm || '',
+                spmUm: saved.spmUm || g.spjSpmUm || '',
+                tglSpmUm: saved.tglSpmUm || g.spjTglSpmUm || '',
+                sp2dUm: saved.sp2dUm || g.spjSp2dUm || '',
+                tglSp2dUm: saved.tglSp2dUm || g.spjTglSp2dUm || '',
                 nilaiUm: g.nilaiUm,
-                spmTermin: saved.spmTermin || '',
+                spmTermin: saved.spmTermin || g.spjSpmT || '',
+                tglSpmTermin: saved.tglSpmTermin || g.spjTglSpmT || '',
+                sp2dTermin: saved.sp2dTermin || g.spjSp2dT || '',
+                tglSp2dTermin: saved.tglSp2dTermin || g.spjTglSp2dT || '',
                 nilaiTermin: g.nilaiTermin,
                 selisih: selisih,
-                autoPpnUm: g.autoPpnUm,
-                autoPphUm: g.autoPphUm,
-                ppnUm: ppnUm,
-                pphUm: pphUm,
-                bersihUm: bersihUm,
-                autoPpnTermin: g.autoPpnTermin,
-                autoPphTermin: g.autoPphTermin,
-                ppnTermin: ppnTermin,
-                pphTermin: pphTermin,
-                bersihTermin: bersihTermin,
+                autoPpnUm: g.autoPpnUm, autoPphUm: g.autoPphUm,
+                ppnUm: ppnUm, pphUm: pphUm, bersihUm: bersihUm,
+                autoPpnTermin: g.autoPpnTermin, autoPphTermin: g.autoPphTermin,
+                ppnTermin: ppnTermin, pphTermin: pphTermin, bersihTermin: bersihTermin,
                 jenisPph: g.jenisPph || '4(2)',
-                overrideUm: (saved.ppnUm !== null && saved.ppnUm !== undefined) || (saved.pphUm !== null && saved.pphUm !== undefined),
-                overrideTermin: (saved.ppnTermin !== null && saved.ppnTermin !== undefined) || (saved.pphTermin !== null && saved.pphTermin !== undefined),
                 catatan: saved.catatan || '',
                 diubah: saved.diubah || '',
                 oleh: saved.oleh || ''
@@ -2463,33 +2478,41 @@ const REKAP_LS = (function () {
         const semua = susunData();
         cacheBaris = semua;
 
-        // Ringkasan kartu
         let totKontrak = 0, totUm = 0, totTermin = 0, totSelisih = 0;
-        let totPpn = 0, totPph = 0, totBersih = 0, belumSpm = 0;
+        let totPpn = 0, totPph = 0, totBersih = 0, belumSpm = 0, belumSp2d = 0;
         semua.forEach(r => {
-            totKontrak += r.nilaiKontrak;
-            totUm += r.nilaiUm;
-            totTermin += r.nilaiTermin;
-            totSelisih += r.selisih;
-            totPpn += r.ppnUm + r.ppnTermin;
-            totPph += r.pphUm + r.pphTermin;
-            totBersih += r.bersihUm + r.bersihTermin;
+            totKontrak += r.nilaiKontrak; totUm += r.nilaiUm; totTermin += r.nilaiTermin; totSelisih += r.selisih;
+            totPpn += r.ppnUm + r.ppnTermin; totPph += r.pphUm + r.pphTermin; totBersih += r.bersihUm + r.bersihTermin;
             const butuhSpmUm = r.nilaiUm > 0 && !r.spmUm;
-            const butuhSpmTermin = r.nilaiTermin > 0 && !r.spmTermin;
-            if (butuhSpmUm || butuhSpmTermin) belumSpm++;
+            const butuhSpmT  = r.nilaiTermin > 0 && !r.spmTermin;
+            const butuhSp2dUm = r.nilaiUm > 0 && !r.sp2dUm;
+            const butuhSp2dT  = r.nilaiTermin > 0 && !r.sp2dTermin;
+            if (butuhSpmUm || butuhSpmT) belumSpm++;
+            if (butuhSp2dUm || butuhSp2dT) belumSp2d++;
         });
+
         const bolehEditRls = bisaKelolaRekapLs();
+        const role = sesiAktif.role;
         const badgeRls = $('rlsBadgeRole');
-        if (badgeRls) badgeRls.textContent = bolehEditRls ? 'Bendahara & Admin' : 'Mode Lihat & Ekspor (Verifikator)';
+        if (badgeRls) {
+            badgeRls.textContent = role === 'VERIFIKATOR' ? 'Mode Lihat & Ekspor (Verifikator)'
+                : (role === 'STAFF_PPK' ? 'Staf PPK · Input SPM & SP2D'
+                : (role === 'STAFF_KEUANGAN' ? 'Staf Keuangan · Input SP2D' : 'Bendahara & Admin'));
+        }
         const descRls = $('rlsDescHeader');
         if (descRls) {
-            descRls.innerHTML = bolehEditRls
-                ? 'Hanya menampilkan kontrak SPJ LS berstatus <b>DISETUJUI</b>. Klik <b>Input / Edit</b> untuk mengisi No. SPM UM, No. SPM Termin, atau koreksi pajak.'
-                : 'Mode <b>Lihat &amp; Ekspor Saja</b> untuk kontrol PPK-SKPD (Verifikator). Pengisian No. SPM dan koreksi pajak dilakukan oleh Bendahara.';
+            descRls.innerHTML = role === 'VERIFIKATOR'
+                ? 'Mode <b>Lihat &amp; Ekspor Saja</b> untuk kontrol PPK-SKPD. Input SPM dilakukan Staf PPK/Bendahara dan SP2D oleh Bendahara/Staf Keuangan/Staf PPK.'
+                : (role === 'STAFF_KEUANGAN'
+                    ? 'Lengkapi <b>No. &amp; Tgl SP2D</b> agar status SPJ LS menjadi <b>CAIR_SP2D</b> (sah masuk Realisasi Pagu &amp; Arsip SPJ Clear).'
+                    : (role === 'STAFF_PPK'
+                        ? 'Lengkapi <b>No. &amp; Tgl SPM</b> (PROSES_SPM) maupun <b>No. &amp; Tgl SP2D</b> (CAIR_SP2D). Koreksi pajak tetap dikunci untuk Bendahara.'
+                        : 'Menampilkan SPJ LS yang sudah <b>DISETUJUI</b> (termasuk Non-BAP &le;50 Jt). Isi No. &amp; Tgl SPM/SP2D untuk memperbarui status pencairan.'));
         }
+
         const setT = (id, t) => { const el = $(id); if (el) el.innerText = t; };
         setT('rlsStatKontrak', String(semua.length));
-        setT('rlsStatBelumSpm', `Belum input SPM: ${belumSpm}`);
+        setT('rlsStatBelumSpm', `Belum SPM: ${belumSpm} · Belum SP2D: ${belumSp2d}`);
         setT('rlsStatNilaiKontrak', rp(totKontrak));
         setT('rlsStatSelisih', `Sisa / Selisih: ${rp(totSelisih)}`);
         setT('rlsStatBruto', rp(totUm + totTermin));
@@ -2508,10 +2531,13 @@ const REKAP_LS = (function () {
         const tampilData = semua.filter(r => {
             const adaSpm = !!(r.spmUm || r.spmTermin);
             const lengkapSpm = (r.nilaiUm === 0 || !!r.spmUm) && (r.nilaiTermin === 0 || !!r.spmTermin);
+            const lengkapSp2d = (r.nilaiUm === 0 || !!r.sp2dUm) && (r.nilaiTermin === 0 || !!r.sp2dTermin);
             if (fSpm === 'BELUM_SPM' && lengkapSpm) return false;
             if (fSpm === 'SUDAH_SPM' && !adaSpm) return false;
+            if (fSpm === 'PROSES_SPM' && !(adaSpm && !lengkapSp2d)) return false;
+            if (fSpm === 'CAIR_SP2D' && !lengkapSp2d) return false;
             if (q) {
-                const hay = `${r.kodeBerkas} ${r.noKontrak} ${r.pelaksana} ${r.uraian} ${r.spmUm} ${r.spmTermin} ${r.pptk}`.toLowerCase();
+                const hay = `${r.kodeBerkas} ${r.noKontrak} ${r.pelaksana} ${r.uraian} ${r.spmUm} ${r.spmTermin} ${r.sp2dUm} ${r.sp2dTermin} ${r.pptk}`.toLowerCase();
                 if (!hay.includes(q)) return false;
             }
             return true;
@@ -2519,7 +2545,7 @@ const REKAP_LS = (function () {
 
         if (tampilData.length === 0) {
             tbody.innerHTML = `<tr><td colspan="10" class="text-center py-10 text-slate-400 font-medium">
-                <div>${adaFilter ? 'Tidak ada kontrak yang cocok dengan pencarian/filter saat ini.' : 'Belum ada kontrak SPJ LS berstatus DISETUJUI.'}</div>
+                <div>${adaFilter ? 'Tidak ada data LS yang cocok dengan pencarian/filter saat ini.' : 'Belum ada pengajuan SPJ LS berstatus DISETUJUI.'}</div>
                 ${adaFilter ? '<button type="button" onclick="REKAP_LS.resetFilter()" class="mt-2.5 px-3 py-1.5 bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 rounded text-xs font-bold"><i class="fa-solid fa-rotate-left me-1"></i>Reset Filter</button>' : ''}
             </td></tr>`;
             if (tfoot) tfoot.innerHTML = '';
@@ -2527,6 +2553,23 @@ const REKAP_LS = (function () {
         }
 
         let sKontrak = 0, sUm = 0, sTermin = 0, sSelisih = 0, sPpnUm = 0, sPphUm = 0, sBersihUm = 0, sPpnT = 0, sPphT = 0, sBersihT = 0;
+        const labelBtnEdit = role === 'STAFF_KEUANGAN' ? 'Input SP2D' : (role === 'STAFF_PPK' ? 'SPM / SP2D' : 'Input / Edit');
+
+        const infoDokHtml = (nilai, spm, tspm, sp2d, tsp2d) => {
+            if (!nilai) return '';
+            let out = '';
+            if (spm) {
+                out += `<div class="font-mono text-[10px] text-teal-800 break-all mt-0.5"><span class="font-bold">SPM:</span> ${escapeHtml(spm)}${tspm ? ` <span class="text-slate-400">(${formatTanggalIndo(tspm)})</span>` : ''}</div>`;
+            } else {
+                out += `<div class="text-[10px] text-amber-600 italic mt-0.5">SPM belum diisi</div>`;
+            }
+            if (sp2d) {
+                out += `<div class="font-mono text-[10px] text-emerald-700 break-all mt-0.5"><span class="px-1 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[9px] me-1">SP2D</span>${escapeHtml(sp2d)}${tsp2d ? ` <span class="text-emerald-600">(${formatTanggalIndo(tsp2d)})</span>` : ''}</div>`;
+            } else {
+                out += `<div class="text-[10px] text-slate-400 italic mt-0.5">SP2D belum terbit</div>`;
+            }
+            return out;
+        };
 
         tbody.innerHTML = tampilData.map((r, i) => {
             sKontrak += r.nilaiKontrak; sUm += r.nilaiUm; sTermin += r.nilaiTermin; sSelisih += r.selisih;
@@ -2536,12 +2579,8 @@ const REKAP_LS = (function () {
             const kodeBadge = r.kodeBerkas
                 ? `<span class="px-1.5 py-0.5 bg-teal-50 text-teal-800 border border-teal-200 rounded font-mono font-bold text-[10px]">${escapeHtml(r.kodeBerkas)}</span>`
                 : `<span class="text-[10px] text-amber-600 italic">Tanpa kode</span>`;
-            const spmUmHtml = r.spmUm
-                ? `<div class="font-mono text-[10px] text-slate-500 break-all mt-0.5">${escapeHtml(r.spmUm)}</div>`
-                : (r.nilaiUm > 0 ? `<div class="text-[10px] text-amber-600 italic mt-0.5">SPM UM belum diisi</div>` : '');
-            const spmTerminHtml = r.spmTermin
-                ? `<div class="font-mono text-[10px] text-slate-500 break-all mt-0.5">${escapeHtml(r.spmTermin)}</div>`
-                : (r.nilaiTermin > 0 ? `<div class="text-[10px] text-amber-600 italic mt-0.5">SPM Termin belum diisi</div>` : '');
+            const nonBapBadge = r.tanpaBap ? `<span class="px-1.5 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded font-bold text-[9px]">Tanpa BAP &le;50jt</span>` : '';
+            const jalurBadge = r.jalurLs === 'BENDAHARA' ? `<span class="px-1.5 py-0.5 bg-cyan-50 text-cyan-700 border border-cyan-200 rounded font-bold text-[9px]">LS Bendahara</span>` : '';
 
             const pajakUmHtml = r.nilaiUm
                 ? `<div class="font-mono text-[10px] text-slate-600">PPN: ${rp(r.ppnUm)}</div><div class="font-mono text-[10px] text-slate-500">PPh: ${rp(r.pphUm)}</div>`
@@ -2554,7 +2593,7 @@ const REKAP_LS = (function () {
             return `<tr class="hover:bg-teal-50/30 transition-colors">
                 <td class="py-3 px-2.5 text-center text-slate-500 font-medium align-top">${i + 1}</td>
                 <td class="py-3 px-3 align-top max-w-[230px] whitespace-normal">
-                    <div class="flex items-center gap-1.5 flex-wrap mb-0.5">${kodeBadge}<span class="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded font-bold text-[9px] text-slate-600">PPh ${escapeHtml(r.jenisPph)}</span></div>
+                    <div class="flex items-center gap-1 flex-wrap mb-0.5">${kodeBadge}<span class="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded font-bold text-[9px] text-slate-600">PPh ${escapeHtml(r.jenisPph)}</span>${nonBapBadge}${jalurBadge}</div>
                     <div class="font-bold text-slate-800 text-[11px] break-words">${escapeHtml(r.noKontrak)}</div>
                     <div class="text-[10px] text-purple-700 font-semibold">${escapeHtml(r.pelaksana)}</div>
                     <div class="text-[10px] text-slate-400 truncate max-w-[210px]" title="${escapeHtml(r.uraian)}">${escapeHtml(r.uraian)}</div>
@@ -2563,21 +2602,21 @@ const REKAP_LS = (function () {
                     <div class="font-mono font-bold text-slate-800">${rp(r.nilaiKontrak)}</div>
                     <div class="text-[10px] font-mono mt-0.5 ${selCls}">Sisa: ${rp(r.selisih)}</div>
                 </td>
-                <td class="py-3 px-3 align-top max-w-[180px] whitespace-normal">
+                <td class="py-3 px-3 align-top max-w-[200px] whitespace-normal">
                     <div class="font-mono font-bold text-slate-800">${r.nilaiUm ? rp(r.nilaiUm) : '<span class="text-slate-300 font-normal">-</span>'}</div>
-                    ${spmUmHtml}
+                    ${infoDokHtml(r.nilaiUm, r.spmUm, r.tglSpmUm, r.sp2dUm, r.tglSp2dUm)}
                 </td>
                 <td class="py-3 px-3 text-right align-top whitespace-nowrap">${pajakUmHtml}</td>
                 <td class="py-3 px-3 text-right font-mono font-bold text-emerald-700 bg-emerald-50/40 align-top whitespace-nowrap">${r.nilaiUm ? rp(r.bersihUm) : '<span class="text-slate-300 font-normal">-</span>'}</td>
-                <td class="py-3 px-3 align-top max-w-[180px] whitespace-normal">
+                <td class="py-3 px-3 align-top max-w-[200px] whitespace-normal">
                     <div class="font-mono font-bold text-slate-800">${r.nilaiTermin ? rp(r.nilaiTermin) : '<span class="text-slate-300 font-normal">-</span>'}</div>
-                    ${spmTerminHtml}
+                    ${infoDokHtml(r.nilaiTermin, r.spmTermin, r.tglSpmTermin, r.sp2dTermin, r.tglSp2dTermin)}
                 </td>
                 <td class="py-3 px-3 text-right align-top whitespace-nowrap">${pajakTerminHtml}</td>
                 <td class="py-3 px-3 text-right font-mono font-bold text-emerald-700 bg-emerald-50/40 align-top whitespace-nowrap">${r.nilaiTermin ? rp(r.bersihTermin) : '<span class="text-slate-300 font-normal">-</span>'}</td>
                 <td class="py-3 px-3 text-center align-top whitespace-nowrap sticky right-0 bg-white/95 border-l border-slate-100 z-10">
                     ${bolehEditRls
-                        ? `<button type="button" data-rls-kontrak="${escapeHtml(r.noKontrak)}" onclick="REKAP_LS.bukaModal(this.getAttribute('data-rls-kontrak'))" class="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded text-[10px] font-bold shadow-sm transition-colors"><i class="fa-solid fa-pen-to-square me-1"></i>Input / Edit</button>`
+                        ? `<button type="button" data-rls-kontrak="${escapeHtml(r.noKontrak)}" onclick="REKAP_LS.bukaModal(this.getAttribute('data-rls-kontrak'))" class="px-3 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded text-[10px] font-bold shadow-sm transition-colors"><i class="fa-solid fa-pen-to-square me-1"></i>${labelBtnEdit}</button>`
                         : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-semibold" title="Akses lihat & ekspor saja"><i class="fa-regular fa-eye"></i>Lihat Saja</span>`}
                 </td>
             </tr>`;
@@ -2585,7 +2624,7 @@ const REKAP_LS = (function () {
 
         if (tfoot) {
             tfoot.innerHTML = `<tr>
-                <td colspan="2" class="py-3 px-3 text-right uppercase tracking-wider text-[10px]">Total (${tampilData.length} Kontrak)</td>
+                <td colspan="2" class="py-3 px-3 text-right uppercase tracking-wider text-[10px]">Total (${tampilData.length} Paket LS)</td>
                 <td class="py-3 px-3 text-right font-mono whitespace-nowrap"><div>${rp(sKontrak)}</div><div class="text-[9px] text-slate-500">Sisa: ${rp(sSelisih)}</div></td>
                 <td class="py-3 px-3 font-mono whitespace-nowrap">${rp(sUm)}</td>
                 <td class="py-3 px-3 text-right font-mono whitespace-nowrap text-[10px]"><div>PPN: ${rp(sPpnUm)}</div><div>PPh: ${rp(sPphUm)}</div></td>
@@ -2605,33 +2644,65 @@ const REKAP_LS = (function () {
     }
 
     function bukaModal(noKontrak) {
-        if (!bisaRekapPencairanLs()) { showToast('Hanya BENDAHARA atau SUPER_ADMIN yang dapat mengubah data ini.', 'warning'); return; }
+        if (!bisaKelolaRekapLs()) { showToast('Peran Anda hanya dapat melihat & mengekspor Rekap Pencairan LS.', 'warning'); return; }
         const r = cacheBaris.find(x => x.noKontrak === noKontrak);
-        if (!r) { showToast('Data kontrak tidak ditemukan. Muat ulang data.', 'error'); return; }
+        if (!r) { showToast('Data LS tidak ditemukan. Muat ulang data.', 'error'); return; }
         aktifRow = r;
         $('rlsNoKontrak').value = r.noKontrak;
-        $('rlsModalSub').textContent = `${r.noKontrak} · Tahap disetujui: ${r.tahapList.join(', ')}`;
+        $('rlsModalSub').textContent = `${r.noKontrak} · Tahap: ${r.tahapList.join(', ')}${r.tanpaBap ? ' (Tanpa BAP <= 50 Jt)' : ''}`;
         $('rlsInfoCv').textContent = r.pelaksana;
         $('rlsInfoNilai').textContent = rp(r.nilaiKontrak);
-        $('rlsInfoPph').textContent = 'PPh ' + r.jenisPph;
+        $('rlsInfoPph').textContent = `PPh ${r.jenisPph} · ${r.jalurLs === 'BENDAHARA' ? 'LS Bendahara' : 'LS Pihak Ketiga'}`;
         $('rlsValUm').textContent = rp(r.nilaiUm);
         $('rlsValTermin').textContent = rp(r.nilaiTermin);
 
         $('rlsKodeBerkas').value = r.kodeBerkas || '';
         $('rlsSpmUm').value = r.spmUm || '';
+        if ($('rlsTglSpmUm')) $('rlsTglSpmUm').value = r.tglSpmUm || '';
+        if ($('rlsSp2dUm')) $('rlsSp2dUm').value = r.sp2dUm || '';
+        if ($('rlsTglSp2dUm')) $('rlsTglSp2dUm').value = r.tglSp2dUm || '';
+
         $('rlsSpmTermin').value = r.spmTermin || '';
+        if ($('rlsTglSpmTermin')) $('rlsTglSpmTermin').value = r.tglSpmTermin || '';
+        if ($('rlsSp2dTermin')) $('rlsSp2dTermin').value = r.sp2dTermin || '';
+        if ($('rlsTglSp2dTermin')) $('rlsTglSp2dTermin').value = r.tglSp2dTermin || '';
+
         $('rlsPpnUm').value = r.nilaiUm > 0 ? String(r.ppnUm) : '';
         $('rlsPphUm').value = r.nilaiUm > 0 ? String(r.pphUm) : '';
         $('rlsPpnTermin').value = r.nilaiTermin > 0 ? String(r.ppnTermin) : '';
         $('rlsPphTermin').value = r.nilaiTermin > 0 ? String(r.pphTermin) : '';
         $('rlsCatatan').value = r.catatan || '';
 
+        // Kunci kolom sesuai hak role (server juga memvalidasi ulang aturan identik)
+        const canSpm = bisaInputSpm();
+        const canSp2d = bisaInputSp2d();
+        const canPjk = bisaKoreksiPajakLs();
+        const setDis = (id, dis) => { const el = $(id); if (el) el.disabled = !!dis; };
+        ['rlsKodeBerkas', 'rlsSpmUm', 'rlsTglSpmUm', 'rlsSpmTermin', 'rlsTglSpmTermin'].forEach(id => setDis(id, !canSpm));
+        ['rlsSp2dUm', 'rlsTglSp2dUm', 'rlsSp2dTermin', 'rlsTglSp2dTermin'].forEach(id => setDis(id, !canSp2d));
+        ['rlsPpnUm', 'rlsPphUm', 'rlsPpnTermin', 'rlsPphTermin'].forEach(id => setDis(id, !canPjk));
+        const btnRstPjk = $('btnResetPajakRls');
+        if (btnRstPjk) btnRstPjk.classList.toggle('hidden', !canPjk);
+
+        const hint = $('rlsRoleHint');
+        if (hint) {
+            if (!canSpm && canSp2d) {
+                hint.innerHTML = '<i class="fa-solid fa-circle-info me-1"></i><b>Mode Staf Keuangan:</b> Anda dapat mengisi/memperbarui <b>No. &amp; Tgl SP2D</b> serta Catatan. Kolom SPM &amp; Pajak dikunci sesuai pemisahan fungsi.';
+                hint.classList.remove('hidden');
+            } else if (canSpm && canSp2d && !canPjk) {
+                hint.innerHTML = '<i class="fa-solid fa-circle-info me-1"></i><b>Mode Staf PPK:</b> Anda dapat mengisi <b>Kode Berkas, No. &amp; Tgl SPM, serta No. &amp; Tgl SP2D</b>. Koreksi pajak dikunci khusus Bendahara.';
+                hint.classList.remove('hidden');
+            } else {
+                hint.classList.add('hidden');
+            }
+        }
+
         hitungModal();
         openModal('modalRekapLs');
     }
 
     function resetPajakOtomatis() {
-        if (!aktifRow) return;
+        if (!aktifRow || !bisaKoreksiPajakLs()) return;
         $('rlsPpnUm').value = aktifRow.nilaiUm > 0 ? String(aktifRow.autoPpnUm) : '';
         $('rlsPphUm').value = aktifRow.nilaiUm > 0 ? String(aktifRow.autoPphUm) : '';
         $('rlsPpnTermin').value = aktifRow.nilaiTermin > 0 ? String(aktifRow.autoPpnTermin) : '';
@@ -2658,14 +2729,25 @@ const REKAP_LS = (function () {
 
     function simpan(ev) {
         ev.preventDefault();
-        if (!aktifRow || !bisaRekapPencairanLs()) return;
+        if (!aktifRow || !bisaKelolaRekapLs()) return;
+
+        const gv = (id) => ($(id) ? $(id).value : '').trim();
+        const spmUm = gv('rlsSpmUm'), tglSpmUm = gv('rlsTglSpmUm');
+        const sp2dUm = gv('rlsSp2dUm'), tglSp2dUm = gv('rlsTglSp2dUm');
+        const spmT = gv('rlsSpmTermin'), tglSpmT = gv('rlsTglSpmTermin');
+        const sp2dT = gv('rlsSp2dTermin'), tglSp2dT = gv('rlsTglSp2dTermin');
+
+        if ((spmUm && !tglSpmUm) || (!spmUm && tglSpmUm)) { showToast('No. SPM UM dan Tanggal SPM UM wajib diisi berpasangan.', 'warning'); return; }
+        if ((sp2dUm && !tglSp2dUm) || (!sp2dUm && tglSp2dUm)) { showToast('No. SP2D UM dan Tanggal SP2D UM wajib diisi berpasangan.', 'warning'); return; }
+        if ((spmT && !tglSpmT) || (!spmT && tglSpmT)) { showToast('No. SPM Termin dan Tanggal SPM Termin wajib diisi berpasangan.', 'warning'); return; }
+        if ((sp2dT && !tglSp2dT) || (!sp2dT && tglSp2dT)) { showToast('No. SP2D Termin dan Tanggal SP2D Termin wajib diisi berpasangan.', 'warning'); return; }
+
         const btn = $('btnSimpanRekapLs');
         const asli = btn.innerHTML;
         btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Menyimpan...';
 
-        // Kirim "" bila sama dengan otomatis BAP (agar tetap otomatis bila BAP diperbarui), kirim angka bila dikoreksi manual
         const pajakKirim = (id, autoVal, adaNilai) => {
-            if (!adaNilai) return '';
+            if (!adaNilai || !bisaKoreksiPajakLs()) return '';
             const raw = ($(id).value || '').trim();
             if (raw === '') return '';
             const n = Math.round(Number(raw) || 0);
@@ -2675,21 +2757,21 @@ const REKAP_LS = (function () {
         const payload = {
             action: 'rekap_ls_simpan',
             noKontrak: aktifRow.noKontrak,
-            kodeBerkas: $('rlsKodeBerkas').value.trim(),
-            spmUm: $('rlsSpmUm').value.trim(),
+            kodeBerkas: gv('rlsKodeBerkas'),
+            spmUm, tglSpmUm, sp2dUm, tglSp2dUm,
             ppnUm: pajakKirim('rlsPpnUm', aktifRow.autoPpnUm, aktifRow.nilaiUm > 0),
             pphUm: pajakKirim('rlsPphUm', aktifRow.autoPphUm, aktifRow.nilaiUm > 0),
-            spmTermin: $('rlsSpmTermin').value.trim(),
+            spmTermin: spmT, tglSpmTermin: tglSpmT, sp2dTermin: sp2dT, tglSp2dTermin: tglSp2dT,
             ppnTermin: pajakKirim('rlsPpnTermin', aktifRow.autoPpnTermin, aktifRow.nilaiTermin > 0),
             pphTermin: pajakKirim('rlsPphTermin', aktifRow.autoPphTermin, aktifRow.nilaiTermin > 0),
-            catatan: $('rlsCatatan').value.trim()
+            catatan: gv('rlsCatatan')
         };
 
         apiPost(payload)
             .then(res => {
                 if (res.status !== 'success') { showToast('Gagal menyimpan: ' + res.message, 'error'); return; }
                 closeModal('modalRekapLs');
-                showToast('Data Rekap Pencairan LS tersimpan.');
+                showToast('Data Rekap Pencairan LS tersimpan & status SPJ LS tersinkronisasi.');
                 tarikDataDariServer(true);
             })
             .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); })
@@ -2698,24 +2780,28 @@ const REKAP_LS = (function () {
 
     function exportExcel() {
         const data = susunData();
-        if (!data.length) { showToast('Belum ada data kontrak LS yang disetujui untuk diekspor.', 'warning'); return; }
+        if (!data.length) { showToast('Belum ada data LS yang disetujui untuk diekspor.', 'warning'); return; }
         const ta = String(CONFIG.TAHUN_ANGGARAN || '2027');
         const head = [
-            'NO', 'KODE', 'NO KONTRAK', 'PENYEDIA', 'URAIAN PEKERJAAN',
-            'NILAI', 'SPM UM', 'NILAI UM', 'SPM TERMIN', 'NILAI TERMIN', 'SELISIH',
+            'NO', 'KODE', 'NO KONTRAK / NPD', 'JALUR LS', 'PENYEDIA', 'URAIAN PEKERJAAN',
+            'NILAI', 'SPM UM', 'TGL SPM UM', 'SP2D UM', 'TGL SP2D UM', 'NILAI UM',
+            'SPM TERMIN', 'TGL SPM TERMIN', 'SP2D TERMIN', 'TGL SP2D TERMIN', 'NILAI TERMIN', 'SELISIH',
             'Nilai PPN UM', 'Nilai PPh UM', 'NILAI BERSIH UM',
             'Nilai PPN Termin', 'Nilai PPh Termin', 'NILAI BERSIH TERMIN', 'PPh', 'CATATAN'
         ];
         const rows = data.map((r, i) => [
-            i + 1, r.kodeBerkas || '-', r.noKontrak, r.pelaksana, r.uraian,
-            r.nilaiKontrak, r.spmUm, r.nilaiUm, r.spmTermin, r.nilaiTermin, r.selisih,
+            i + 1, r.kodeBerkas || '-', r.noKontrak, r.jalurLs === 'BENDAHARA' ? 'LS Bendahara' : 'LS Pihak Ketiga',
+            r.pelaksana, r.uraian,
+            r.nilaiKontrak, r.spmUm, r.tglSpmUm ? formatTanggalIndo(r.tglSpmUm) : '', r.sp2dUm, r.tglSp2dUm ? formatTanggalIndo(r.tglSp2dUm) : '', r.nilaiUm,
+            r.spmTermin, r.tglSpmTermin ? formatTanggalIndo(r.tglSpmTermin) : '', r.sp2dTermin, r.tglSp2dTermin ? formatTanggalIndo(r.tglSp2dTermin) : '', r.nilaiTermin, r.selisih,
             r.ppnUm, r.pphUm, r.bersihUm,
             r.ppnTermin, r.pphTermin, r.bersihTermin, r.jenisPph, r.catatan
         ]);
         const sum = (fn) => data.reduce((a, r) => a + fn(r), 0);
         rows.push([
-            '', 'TOTAL', '', '', '',
-            sum(r => r.nilaiKontrak), '', sum(r => r.nilaiUm), '', sum(r => r.nilaiTermin), sum(r => r.selisih),
+            '', 'TOTAL', '', '', '', '',
+            sum(r => r.nilaiKontrak), '', '', '', '', sum(r => r.nilaiUm),
+            '', '', '', '', sum(r => r.nilaiTermin), sum(r => r.selisih),
             sum(r => r.ppnUm), sum(r => r.pphUm), sum(r => r.bersihUm),
             sum(r => r.ppnTermin), sum(r => r.pphTermin), sum(r => r.bersihTermin), '', ''
         ]);
@@ -2724,12 +2810,6 @@ const REKAP_LS = (function () {
         const namaFile = `REKAP_PENCAIRAN_LS_${ta}`;
         if (typeof XLSX !== 'undefined') {
             const ws = XLSX.utils.aoa_to_sheet([head, ...rows]);
-            ws['!cols'] = [
-                { wch: 5 }, { wch: 16 }, { wch: 30 }, { wch: 28 }, { wch: 38 },
-                { wch: 16 }, { wch: 34 }, { wch: 16 }, { wch: 34 }, { wch: 16 }, { wch: 16 },
-                { wch: 15 }, { wch: 15 }, { wch: 17 },
-                { wch: 15 }, { wch: 15 }, { wch: 17 }, { wch: 8 }, { wch: 24 }
-            ];
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, namaSheet);
             XLSX.writeFile(wb, namaFile + '.xlsx');
@@ -2760,7 +2840,9 @@ const ARSIP_SPJ = (function () {
     const isClear = (x) => {
         if (!x) return false;
         const isLs = String(x.jenisSurat || 'GU').trim() === 'LS';
-        return x.status === 'SUDAH DIPINDAHBUKUKAN' || (isLs && x.status === 'DISETUJUI');
+        if (!isLs) return x.status === 'SUDAH DIPINDAHBUKUKAN';
+        if (String(x.jalurLs || 'PIHAK_KETIGA') === 'BENDAHARA') return x.status === 'SUDAH DIPINDAHBUKUKAN';
+        return x.status === 'CAIR_SP2D';
     };
 
     // Deteksi apakah Slot 3 berisi revisi gaya lama / Form 1-kolom (yang tidak ditandai [ARSIP LAMA - ...])
@@ -2852,7 +2934,7 @@ const ARSIP_SPJ = (function () {
 
         if (tampil.length === 0) {
             tbody.innerHTML = `<tr><td colspan="7" class="text-center py-10 text-slate-400 font-medium">
-                <div>${adaFilter ? 'Tidak ada data arsip yang cocok dengan filter saat ini.' : 'Belum ada SPJ yang berstatus Clear (GU Selesai PB / LS Disetujui).'}</div>
+                <div>${adaFilter ? 'Tidak ada data arsip yang cocok dengan filter saat ini.' : 'Belum ada SPJ yang berstatus Clear (GU/LS Bendahara Selesai PB atau LS Pihak Ketiga Cair SP2D).'}</div>
                 ${adaFilter ? '<button type="button" onclick="ARSIP_SPJ.resetFilter()" class="mt-2.5 px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded text-xs font-bold"><i class="fa-solid fa-rotate-left me-1"></i>Reset Filter</button>' : ''}
             </td></tr>`;
             return;
@@ -2868,7 +2950,7 @@ const ARSIP_SPJ = (function () {
 
             const btnKeu = tombolFileSlotHtml(x.linkKeuangan, isLs ? 'Kwitansi' : 'Dokumen Keuangan', 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200');
             const btnSpj = tombolFileSlotHtml(x.linkSpj, isLs ? 'Berkas LS' : 'Dokumen SPJ GU', 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200');
-            const btnPb = (!isLs && x.buktiPb && String(x.buktiPb).startsWith('http'))
+            const btnPb = (x.buktiPb && String(x.buktiPb).startsWith('http'))
                 ? `<button type="button" onclick="unduhBuktiPbAman({ idSpj: '${escapeHtml(String(x.id))}' }, this)" class="inline-flex items-center gap-1 px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-[10px] font-bold whitespace-nowrap cursor-pointer"><i class="fa-solid fa-receipt text-[9px]"></i>Bukti PB</button>` : '';
             const kodeBap = cariKodeBapUntukSpj(x);
             const btnBap = kodeBap
@@ -2898,11 +2980,12 @@ const ARSIP_SPJ = (function () {
             return `<tr class="hover:bg-sky-50/30 transition-colors">
                 <td class="py-3 px-3 align-top whitespace-nowrap text-slate-500">
                     <div>${formatTanggalIndo(x.createdAt)}</div>
-                    ${!isLs && x.tglPb ? `<div class="text-[9px] font-bold text-blue-600 mt-0.5">PB: ${formatTanggalIndo(x.tglPb)}</div>` : ''}
+                    ${isLs && x.tglSp2d ? `<div class="text-[9px] font-bold text-emerald-600 mt-0.5">SP2D: ${formatTanggalIndo(x.tglSp2d)}</div>` : ''}
+                    ${x.tglPb ? `<div class="text-[9px] font-bold text-blue-600 mt-0.5">PB: ${formatTanggalIndo(x.tglPb)}</div>` : ''}
                 </td>
                 <td class="py-3 px-3 align-top max-w-[190px] whitespace-normal break-words">
                     <div class="font-bold text-slate-800">${escapeHtml(x.npd || '-')}</div>
-                    <div class="flex flex-wrap gap-1 mt-1">${jnsBadge}${isLs && x.tahap ? `<span class="px-1.5 py-0.5 bg-purple-50 text-purple-700 border border-purple-200 rounded font-bold text-[9px]">${escapeHtml(x.tahap)}</span>` : ''}${!isLs && x.noPb ? `<span class="px-1.5 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded font-mono font-bold text-[9px]">PB: ${escapeHtml(x.noPb)}</span>` : ''}</div>
+                    <div class="flex flex-wrap gap-1 mt-1">${jnsBadge}${isLs && x.tahap ? `<span class="px-1.5 py-0.5 bg-purple-50 text-purple-700 border border-purple-200 rounded font-bold text-[9px]">${escapeHtml(x.tahap)}</span>` : ''}${isLs && x.noSp2d ? `<span class="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded font-mono font-bold text-[9px]">SP2D: ${escapeHtml(x.noSp2d)}</span>` : ''}${x.noPb ? `<span class="px-1.5 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded font-mono font-bold text-[9px]">PB: ${escapeHtml(x.noPb)}</span>` : ''}</div>
                 </td>
                 <td class="py-3 px-3 align-top max-w-[240px] whitespace-normal break-words">
                     <div class="font-bold text-slate-700">${escapeHtml(x.pptk || '-')} <span class="text-[10px] font-normal text-slate-400">(${escapeHtml(x.unitKerja || '-')})</span></div>
@@ -3208,16 +3291,22 @@ const NOTIF = (() => {
             });
         }
 
-        // 3. BENDAHARA: Antrean Siap PB, Draft PB Menunggu Scan Bank, Rekap LS tanpa SPM (terpisah dari verifikasi)
+        // 3. BENDAHARA: Antrean Siap PB (GU & LS Bendahara), Draft PB, LS Belum SPM / SP2D
         if (role === 'BENDAHARA' || role === 'SUPER_ADMIN') {
             const idSpjSudahPb = new Set(pbHdr.filter(h => h.idSpj).map(h => String(h.idSpj)));
-            spj.filter(x => String(x.jenisSurat) === 'GU' && x.status === 'DISETUJUI' && !idSpjSudahPb.has(String(x.id))).forEach(x => {
+            spj.filter(x => {
+                const jns = String(x.jenisSurat || 'GU').trim();
+                const siapGu = jns === 'GU' && x.status === 'DISETUJUI';
+                const siapLsBen = jns === 'LS' && String(x.jalurLs || '') === 'BENDAHARA' && x.status === 'CAIR_SP2D';
+                return (siapGu || siapLsBen) && !idSpjSudahPb.has(String(x.id));
+            }).forEach(x => {
+                const isLsB = String(x.jenisSurat) === 'LS';
                 addItem({
                     key: `ben_pb_${x.id}`,
                     prio: 1,
-                    warna: 'cyan',
+                    warna: isLsB ? 'purple' : 'cyan',
                     ikon: 'fa-solid fa-money-bill-transfer',
-                    judul: 'SPJ GU Siap Dibuatkan Surat PB',
+                    judul: isLsB ? 'LS Bendahara (SP2D Cair) Siap PB' : 'SPJ GU Siap Dibuatkan Surat PB',
                     sub: `${x.npd || x.id} (${x.pptk || '-'}) — ${singkat(x.uraian, 45)}`,
                     meta: `${formatRupiah(x.nominal || 0)} • Klik buka Antrean PB`,
                     aksi: { tipe: 'pb', subTab: 'antrean' }
@@ -3235,41 +3324,39 @@ const NOTIF = (() => {
                     aksi: { tipe: 'pb', subTab: 'daftar' }
                 });
             });
-            // Kontrak LS Disetujui belum diisi No. SPM
-            const mapRekap = {};
-            rekapLs.forEach(r => { mapRekap[String(r.noKontrak || '').trim()] = r; });
-            const lsSetuju = spj.filter(x => String(x.jenisSurat) === 'LS' && x.status === 'DISETUJUI');
-            const cekKontrakSpm = new Set();
-            lsSetuju.forEach(x => {
-                const nk = String(x.npd || '').trim();
-                if (!nk || cekKontrakSpm.has(nk)) return;
-                const rk = mapRekap[nk];
-                const tahap = String(x.tahap || '');
-                const perluUm = (tahap === 'UM' || tahap === 'UM JASA') && (!rk || !rk.spmUm);
-                const perluTm = (tahap !== 'UM' && tahap !== 'UM JASA') && (!rk || !rk.spmTermin);
-                if (perluUm || perluTm) {
-                    cekKontrakSpm.add(nk);
-                    addItem({
-                        key: `ben_spm_${nk}_${tahap}`,
-                        prio: 3,
-                        warna: 'teal',
-                        ikon: 'fa-solid fa-table-list',
-                        judul: 'SPJ LS Disetujui — Belum Diisi No. SPM',
-                        sub: `${nk} (${tahap || 'LS'}) — ${x.namaCv || x.pptk || '-'}`,
-                        meta: `${formatRupiah(x.nominal || 0)} • Klik buka Rekap LS`,
-                        aksi: { tipe: 'menu', menu: 'REKAP_LS' }
-                    });
-                }
+            spj.filter(x => String(x.jenisSurat) === 'LS' && (x.status === 'DISETUJUI' || x.status === 'PROSES_SPM')).forEach(x => {
+                const belumSpm = x.status === 'DISETUJUI';
+                addItem({
+                    key: `ben_ls_${x.status}_${x.id}`,
+                    prio: 3,
+                    warna: belumSpm ? 'teal' : 'emerald',
+                    ikon: belumSpm ? 'fa-solid fa-file-contract' : 'fa-solid fa-money-check-dollar',
+                    judul: belumSpm ? 'SPJ LS Disetujui — Belum Diisi No. SPM' : 'SPJ LS Proses SPM — Menunggu SP2D',
+                    sub: `${x.npd || x.id} (${x.tahap || 'LS'}) — ${x.namaCv || x.pptk || '-'}`,
+                    meta: `${formatRupiah(x.nominal || 0)} • Klik buka Rekap LS`,
+                    aksi: { tipe: 'menu', menu: 'REKAP_LS' }
+                });
             });
-            // Antrean verifikasi tidak lagi ditampilkan di lonceng BENDAHARA (wewenang terpisah di VERIFIKATOR)
         }
 
-        // 4. STAFF_PPK: BAP belum diajukan SPJ, SPJ LS REVISI, Kontrak UM siap pelunasan
+        // 4. STAFF_PPK: SPJ LS REVISI, LS Siap Input SPM/SP2D, BAP belum diajukan, Kontrak UM siap pelunasan
         if (role === 'STAFF_PPK') {
+            spj.filter(x => String(x.jenisSurat) === 'LS' && (x.status === 'DISETUJUI' || x.status === 'PROSES_SPM')).forEach(x => {
+                addItem({
+                    key: `ppk_ls_${x.status}_${x.id}`,
+                    prio: 1,
+                    warna: x.status === 'DISETUJUI' ? 'teal' : 'emerald',
+                    ikon: 'fa-solid fa-table-list',
+                    judul: x.status === 'DISETUJUI' ? 'SPJ LS Disetujui — Siap Input SPM' : 'SPJ LS Proses SPM — Siap Input SP2D',
+                    sub: `${x.npd || x.id} (${x.tahap || 'LS'}) — ${x.namaCv || x.pptk || '-'}`,
+                    meta: `${formatRupiah(x.nominal || 0)} • Klik buka Rekap LS`,
+                    aksi: { tipe: 'menu', menu: 'REKAP_LS' }
+                });
+            });
             spj.filter(x => String(x.jenisSurat) === 'LS' && x.status === 'REVISI').forEach(x => {
                 addItem({
                     key: `ppk_rev_${x.id}_${String(x.catatanRevisi || '').slice(0, 20)}`,
-                    prio: 1,
+                    prio: 2,
                     warna: 'amber',
                     ikon: 'fa-solid fa-triangle-exclamation',
                     judul: 'SPJ LS Memerlukan Revisi',
@@ -3281,7 +3368,7 @@ const NOTIF = (() => {
             kontrak.filter(k => !kontrakHasBap(k)).forEach(k => {
                 addItem({
                     key: `ppk_bap_${k.kodeSpj}`,
-                    prio: 2,
+                    prio: 3,
                     warna: 'blue',
                     ikon: 'fa-solid fa-print',
                     judul: 'BAP LS Belum Diajukan SPJ oleh PPTK',
@@ -3294,7 +3381,7 @@ const NOTIF = (() => {
             kontrak.filter(k => (k.tahapBayar === 'UM' || k.tahapBayar === 'UM JASA') && !adaPelunasan.has(String(k.noKontrak || '').trim())).forEach(k => {
                 addItem({
                     key: `ppk_um_${k.noKontrak}`,
-                    prio: 3,
+                    prio: 4,
                     warna: 'purple',
                     ikon: 'fa-solid fa-layer-group',
                     judul: 'Kontrak Baru Tahap UM (Belum Pelunasan 100%)',
@@ -3305,11 +3392,27 @@ const NOTIF = (() => {
             });
         }
 
-        // 5. STAFF_KEUANGAN: SPJ Clear belum diarsipkan (belum ada Ordner)
+        // 5. STAFF_KEUANGAN: LS Proses SPM siap input SP2D + SPJ Clear belum diarsipkan
         if (role === 'STAFF_KEUANGAN' || role === 'SUPER_ADMIN') {
+            if (role === 'STAFF_KEUANGAN') {
+                spj.filter(x => String(x.jenisSurat) === 'LS' && x.status === 'PROSES_SPM').forEach(x => {
+                    addItem({
+                        key: `keu_sp2d_${x.id}`,
+                        prio: 1,
+                        warna: 'emerald',
+                        ikon: 'fa-solid fa-money-check-dollar',
+                        judul: 'SPJ LS Proses SPM — Siap Catat SP2D',
+                        sub: `${x.npd || x.id} (${x.tahap || 'LS'}) — ${x.namaCv || x.pptk || '-'}`,
+                        meta: `${formatRupiah(x.nominal || 0)} • Klik buka Rekap LS`,
+                        aksi: { tipe: 'menu', menu: 'REKAP_LS' }
+                    });
+                });
+            }
             const belumArsip = spj.filter(x => {
-                const isClear = (String(x.jenisSurat) === 'GU' && x.status === 'SUDAH DIPINDAHBUKUKAN')
-                    || (String(x.jenisSurat) === 'LS' && x.status === 'DISETUJUI');
+                const jns = String(x.jenisSurat || 'GU').trim();
+                const isClear = (jns === 'GU' && x.status === 'SUDAH DIPINDAHBUKUKAN')
+                    || (jns === 'LS' && String(x.jalurLs || 'PIHAK_KETIGA') === 'PIHAK_KETIGA' && x.status === 'CAIR_SP2D')
+                    || (jns === 'LS' && String(x.jalurLs || '') === 'BENDAHARA' && x.status === 'SUDAH DIPINDAHBUKUKAN');
                 return isClear && x.statusArsip !== 'SUDAH_DIARSIPKAN';
             });
             belumArsip.slice(0, role === 'SUPER_ADMIN' ? 6 : 25).forEach(x => {
