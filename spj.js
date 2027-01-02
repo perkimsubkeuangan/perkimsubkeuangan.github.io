@@ -78,6 +78,51 @@ function updateSubkegiatanDropdown() {
     const prog = document.getElementById('inputProgram').value; const keg = document.getElementById('inputKegiatan').value; const subSelect = document.getElementById('inputSubkegiatan');
     subSelect.innerHTML = '<option value="" disabled selected>-- Pilih Subkegiatan --</option>';
     if(prog && keg && referensiData[prog][keg]) referensiData[prog][keg].forEach(sub => subSelect.innerHTML += `<option value="${escapeHtml(sub)}">${escapeHtml(sub)}</option>`);
+    perbaruiInfoPaguSubkegForm();
+}
+
+function getBatasLsTanpaBap() {
+    const sd = window.DATABASE_SISDUR || {};
+    const v = Math.round(Number(sd.sisdur_batas_ls_bap) || 50000000);
+    return v > 0 ? v : 50000000;
+}
+function getModeOverpagu() {
+    const sd = window.DATABASE_SISDUR || {};
+    return String(sd.sisdur_mode_overpagu || 'LUNAK').toUpperCase() === 'KERAS' ? 'KERAS' : 'LUNAK';
+}
+
+function perbaruiInfoPaguSubkegForm() {
+    const box = document.getElementById('boxInfoPaguSubkegSpj');
+    if (!box) return;
+    const subVal = document.getElementById('inputSubkegiatan') ? document.getElementById('inputSubkegiatan').value : '';
+    if (!subVal || subVal === '-' || typeof DPA_SIPD === 'undefined') {
+        box.classList.add('hidden');
+        return;
+    }
+    const info = DPA_SIPD.getInfoPaguSubkeg(subVal, isEditMode ? editIdTarget : '');
+    if (!info.found || info.pagu <= 0) {
+        box.classList.add('hidden');
+        return;
+    }
+    const nomBaru = Math.max(0, Math.round(Number(document.getElementById('inputNominal')?.value) || 0));
+    const sisaSetelah = info.sisa - nomBaru;
+    const over = sisaSetelah < 0;
+    const modeKeras = getModeOverpagu() === 'KERAS';
+
+    box.className = 'mt-2 rounded-lg border px-3 py-2 text-[11px] leading-relaxed ' + (over
+        ? (modeKeras ? 'bg-red-50 border-red-300 text-red-900' : 'bg-amber-50 border-amber-300 text-amber-950')
+        : 'bg-blue-50/80 border-blue-200 text-slate-700');
+    box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2">
+            <span><i class="fa-solid ${over ? 'fa-triangle-exclamation text-red-600' : 'fa-vault text-sipd-blue'} me-1"></i><b>Pagu Sub Kegiatan:</b> <span class="font-mono font-bold">${formatRupiah(info.pagu)}</span></span>
+            <span>Terpakai (Cair+Proses): <b class="font-mono">${formatRupiah(info.totalTerpakai)}</b> &middot; Sisa: <b class="font-mono ${info.sisa < 0 ? 'text-red-600' : 'text-emerald-700'}">${formatRupiah(info.sisa)}</b></span>
+        </div>`
+        + (nomBaru > 0
+            ? `<div class="mt-1 pt-1 border-t border-current/15 flex flex-wrap items-center justify-between gap-1">
+                <span>Proyeksi Sisa Setelah Pengajuan Ini: <b class="font-mono ${over ? 'text-red-700' : 'text-emerald-700'}">${formatRupiah(sisaSetelah)}</b></span>
+                ${over ? `<span class="font-extrabold ${modeKeras ? 'text-red-700' : 'text-amber-800'}">${modeKeras ? '⛔ Diblokir (Mode Kunci Keras Over-Pagu)' : '⚠ Peringatan Lunak: Melebihi Pagu Sub Keg'}</span>` : '<span class="text-emerald-700 font-bold">✓ Dalam batas pagu</span>'}
+               </div>`
+            : '');
+    box.classList.remove('hidden');
 }
 
 // Satu BAP hanya boleh diajukan SPJ-nya satu kali (server menegakkan aturan yang sama di aksiSimpanSpjBaru_).
@@ -227,6 +272,7 @@ function autoFillDariBap() {
     satuOpsi('inputProgram', program || '-');
     satuOpsi('inputKegiatan', dataBap.kegiatan || '-');
     satuOpsi('inputSubkegiatan', dataBap.subKegiatan || '-');
+    perbaruiInfoPaguSubkegForm();
 }
 
 function npdPunyaBulanTahun(npd) {
@@ -247,9 +293,10 @@ async function kirimPengajuanSpjBaru(e) {
     const jalurLsVal = document.getElementById('inputJalurLs') ? document.getElementById('inputJalurLs').value : 'PIHAK_KETIGA';
     const npdVal = (document.getElementById('inputNpd').value || '').trim();
     const nomNum = Math.round(Number(document.getElementById('inputNominal').value) || 0);
+    const batasLsBap = getBatasLsTanpaBap();
     if (jenisSubmit === 'LS' && sumberLsVal === 'NON_BAP') {
-        if (nomNum <= 0 || nomNum > 50000000) {
-            showToast('Nominal pengajuan LS Tanpa BAP harus antara Rp 1 sampai Rp 50.000.000. Untuk di atas Rp 50 juta wajib menggunakan BAP LS.', 'warning');
+        if (nomNum <= 0 || nomNum > batasLsBap) {
+            showToast(`Nominal pengajuan LS Tanpa BAP harus antara Rp 1 sampai ${formatRupiah(batasLsBap)}. Untuk di atas batas tersebut wajib menggunakan BAP LS.`, 'warning');
             return;
         }
         if (!(document.getElementById('inputCv').value || '').trim()) {
@@ -271,6 +318,33 @@ async function kirimPengajuanSpjBaru(e) {
             const elNpd = document.getElementById('inputNpd');
             if (elNpd) elNpd.focus();
             return;
+        }
+    }
+
+    // Cek Sisa Pagu Sub Kegiatan (Mode KERAS vs LUNAK sesuai Pengaturan Sisdur)
+    const subCekVal = document.getElementById('inputSubkegiatan') ? document.getElementById('inputSubkegiatan').value : '';
+    if (subCekVal && typeof DPA_SIPD !== 'undefined') {
+        const infoP = DPA_SIPD.getInfoPaguSubkeg(subCekVal, isEditMode ? editIdTarget : '');
+        if (infoP.found && infoP.pagu > 0 && (infoP.sisa - nomNum) < 0) {
+            const sisaSetelah = infoP.sisa - nomNum;
+            if (getModeOverpagu() === 'KERAS') {
+                showToast(`Pengajuan diblokir (Mode Kunci Keras): nominal ${formatRupiah(nomNum)} melebihi sisa pagu Sub Kegiatan (${formatRupiah(infoP.sisa)}).`, 'error', 5500);
+                return;
+            }
+            const okOver = await tanyaKonfirmasi({
+                judul: 'Peringatan Over-Pagu Sub Kegiatan',
+                pesan: `Pengajuan ini menyebabkan sisa Pagu Sub Kegiatan menjadi negatif (${formatRupiah(sisaSetelah)}).`,
+                detailList: [
+                    ['Sub Kegiatan', infoP.subKegiatan],
+                    ['Pagu Sub Kegiatan', formatRupiah(infoP.pagu)],
+                    ['Terpakai Sebelumnya', formatRupiah(infoP.totalTerpakai)],
+                    ['Nominal Pengajuan Ini', formatRupiah(nomNum)]
+                ],
+                catatan: 'Mode saat ini adalah Peringatan Lunak (Sisdur TA 2027). Pengajuan tetap dapat dilanjutkan dan tanda Over-Pagu akan tampil di layar Verifikator.',
+                labelYa: 'Ya, Tetap Simpan',
+                tipe: 'warning'
+            });
+            if (!okOver) return;
         }
     }
 
@@ -998,6 +1072,33 @@ function bukaModalVerifikasi(id) {
     let elEmail = document.getElementById('detailEmailPptk'); if (elEmail) elEmail.innerText = String(item.emailPptk || "-");
     document.getElementById('detailNominal').innerText = formatRupiah(item.nominal || 0);
 
+    // Info Sisa Pagu Sub Kegiatan (Level 2 DPA — tampil jelas bagi Verifikator & PPTK)
+    const pBox = document.getElementById('detailPaguSubkegBox');
+    if (pBox) {
+        if (item.subKegiatan && typeof DPA_SIPD !== 'undefined') {
+            const ip = DPA_SIPD.getInfoPaguSubkeg(item.subKegiatan, '');
+            if (ip.found && ip.pagu > 0) {
+                const over = ip.sisa < 0;
+                pBox.className = 'rounded-lg border p-3 text-[11px] leading-relaxed ' + (over ? 'bg-red-50 border-red-300 text-red-900' : 'bg-blue-50/70 border-blue-200 text-slate-700');
+                pBox.innerHTML = `<div class="flex items-center justify-between gap-2 mb-1">
+                        <span class="font-extrabold ${over ? 'text-red-700' : 'text-sipd-blueDark'}"><i class="fa-solid ${over ? 'fa-triangle-exclamation' : 'fa-sitemap'} me-1"></i>Kontrol Pagu Sub Kegiatan</span>
+                        ${over ? '<span class="px-1.5 py-0.5 bg-red-600 text-white rounded text-[9px] font-extrabold">OVER-PAGU</span>' : '<span class="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded text-[9px] font-bold">Pagu Aman</span>'}
+                    </div>
+                    <div class="text-[10.5px] text-slate-600 truncate mb-1.5" title="${escapeHtml(ip.subKegiatan)}">${escapeHtml(ip.subKegiatan)}</div>
+                    <div class="grid grid-cols-3 gap-2 font-mono text-[10.5px] pt-1.5 border-t border-current/15">
+                        <div><span class="block font-sans text-[9px] text-slate-400 font-bold">PAGU 2027</span><b>${formatRupiah(ip.pagu)}</b></div>
+                        <div><span class="block font-sans text-[9px] text-slate-400 font-bold">CAIR + PROSES</span><b>${formatRupiah(ip.totalTerpakai)}</b></div>
+                        <div><span class="block font-sans text-[9px] text-slate-400 font-bold">SISA PAGU</span><b class="${over ? 'text-red-600' : 'text-emerald-700'}">${formatRupiah(ip.sisa)}</b></div>
+                    </div>`;
+                pBox.classList.remove('hidden');
+            } else {
+                pBox.classList.add('hidden');
+            }
+        } else {
+            pBox.classList.add('hidden');
+        }
+    }
+
     let btnCetakEksis = document.getElementById('btnPrintAntrean'); if(btnCetakEksis) btnCetakEksis.remove();
 
     if (String(item.jenisSurat) === 'LS') {
@@ -1182,16 +1283,27 @@ function bukaModalVerifikasi(id) {
     const showPbBtn = (typeof bisaKelolaPb === 'function' && bisaKelolaPb()) && ((!isLs && item.status === 'DISETUJUI') || (isLsBendahara && item.status === 'CAIR_SP2D'));
     const showRekapLsBtn = isLs && (typeof bisaLihatRekapLs === 'function' && bisaLihatRekapLs()) && ['DISETUJUI', 'PROSES_SPM', 'CAIR_SP2D', 'SUDAH DIPINDAHBUKUKAN'].includes(item.status);
 
+    const antiSelfAktif = String((window.DATABASE_SISDUR && window.DATABASE_SISDUR.sisdur_anti_self_approval) || 'true').toLowerCase() !== 'false';
+    const isSelfApproval = isVerif && antiSelfAktif && String(item.pptk || '').trim().toLowerCase() === String(sesiAktif.namaLengkap || '').trim().toLowerCase();
     const bapTungguJam = cekBapMenungguJaminan(item);
+    const kunciVerif = !!bapTungguJam || isSelfApproval;
     if (btnSetuju) {
         btnSetuju.style.display = showVerifBtns ? 'flex' : 'none';
-        btnSetuju.disabled = !!bapTungguJam;
-        btnSetuju.classList.toggle('opacity-50', !!bapTungguJam);
-        btnSetuju.classList.toggle('cursor-not-allowed', !!bapTungguJam);
-        btnSetuju.title = bapTungguJam ? 'Terkunci: Jaminan Pemeliharaan & Nomor/Tanggal BAP belum dilengkapi di Modul BAP LS' : '';
+        btnSetuju.disabled = kunciVerif;
+        btnSetuju.classList.toggle('opacity-50', kunciVerif);
+        btnSetuju.classList.toggle('cursor-not-allowed', kunciVerif);
+        btnSetuju.title = isSelfApproval ? 'Kunci Anti Self-Approval SPIP: Anda adalah PPTK pengaju SPJ ini' : (bapTungguJam ? 'Terkunci: Jaminan Pemeliharaan & Nomor/Tanggal BAP belum dilengkapi di Modul BAP LS' : '');
     }
-    if (btnRevisi) btnRevisi.style.display = showVerifBtns ? 'flex' : 'none';
-    if (btnTolak)  btnTolak.style.display  = showVerifBtns ? 'flex' : 'none';
+    if (btnRevisi) {
+        btnRevisi.style.display = showVerifBtns ? 'flex' : 'none';
+        btnRevisi.disabled = isSelfApproval;
+        btnRevisi.classList.toggle('opacity-50', isSelfApproval);
+    }
+    if (btnTolak) {
+        btnTolak.style.display = showVerifBtns ? 'flex' : 'none';
+        btnTolak.disabled = isSelfApproval;
+        btnTolak.classList.toggle('opacity-50', isSelfApproval);
+    }
     if (btnCatatSpm) btnCatatSpm.style.display = showSpmBtn ? 'flex' : 'none';
     if (btnCatatSp2d) btnCatatSp2d.style.display = showSp2dBtn ? 'flex' : 'none';
     if (btnPb)     btnPb.style.display     = showPbBtn ? 'flex' : 'none';
@@ -1208,6 +1320,9 @@ function bukaModalVerifikasi(id) {
         if (item.status === 'DIBATALKAN') {
             infoPisah.classList.remove('hidden');
             infoPisah.innerHTML = `<i class="fa-solid fa-ban text-slate-600 mt-0.5 shrink-0"></i><span><b>Status DIBATALKAN (Void):</b> ${escapeHtml(item.alasanBatal || '-')} <span class="text-slate-500">(${escapeHtml(item.dibatalkanOleh || '-')}${item.tglBatal ? ' · ' + escapeHtml(item.tglBatal) : ''})</span></span>`;
+        } else if (isSelfApproval && showVerifBtns) {
+            infoPisah.classList.remove('hidden');
+            infoPisah.innerHTML = `<i class="fa-solid fa-shield-halved text-red-600 mt-0.5 shrink-0"></i><span><b>Kunci Anti Self-Approval SPIP Aktif (PP 60/2008):</b> SPJ ini diajukan atas nama Anda sendiri (<b>${escapeHtml(item.pptk)}</b>). Mintalah rekan Tim Verifikasi PPK-SKPD lainnya untuk melakukan verifikasi.</span>`;
         } else if (bapTungguJam && ['BELUM_DIPROSES', 'REVISI', 'SUDAH_REVISI'].includes(item.status)) {
             infoPisah.classList.remove('hidden');
             infoPisah.innerHTML = `<i class="fa-solid fa-lock text-amber-700 mt-0.5 shrink-0"></i><span><b>Kunci Jaminan Pemeliharaan Aktif:</b> BAP masih berstatus Draf Akhir Tahun (Nomor &amp; Tanggal BAP belum terbit). Verifikator dapat memeriksa berkas/minta <b>REVISI</b>, namun tombol <b>SETUJUI</b> terkunci hingga Staf PPK melengkapi Jaminan Pemeliharaan di Modul BAP LS.</span>`;
@@ -1310,6 +1425,7 @@ function bukaFormEdit() {
         if(inputCv) inputCv.value = item.namaCv || ""; if(inputTahap) setSelectValue(inputTahap, item.tahap || (item.kodeBap ? "UM" : "100%"));
     }
     
+    perbaruiInfoPaguSubkegForm();
     document.getElementById('btnSubmitNew').innerText = "Simpan Perubahan (Edit)";
     closeModal('modalVerify'); openModal('modalNewSpj');
 }

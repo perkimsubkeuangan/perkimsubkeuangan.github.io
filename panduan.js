@@ -3,7 +3,7 @@
 // Diselaraskan penuh dengan Arsitektur Supabase + Drive Bridge + Lonceng 7 Role
 // ============================================================================
 const PANDUAN = (() => {
-    const VERSI_PANDUAN = 'v9.7 • TA 2027 (Supabase + Drive Bridge)';
+    const VERSI_PANDUAN = 'v10.3 FINAL • TA 2027 (SIPD Biru Cerah · Pohon DPA · Paket 3B)';
     let modalDibuat = false;
     let tabAktif = 'modul';
     let roleFilter = 'ALL';
@@ -304,7 +304,7 @@ const PANDUAN = (() => {
     };
 
     const PETA_AKSES = [
-        { modul: 'Dashboard & Realisasi Pagu', PPTK: 'Ringkas', STAFF_PPK: 'Ringkas', VERIFIKATOR: 'Penuh', BENDAHARA: 'Penuh', STAFF_KEUANGAN: 'Ringkas', PIMPINAN: 'Penuh', SUPER_ADMIN: 'Penuh + Edit' },
+        { modul: 'Dashboard & Pohon Anggaran / DPA SIPD', PPTK: 'Lihat + Ekspor', STAFF_PPK: 'Lihat + Ekspor', VERIFIKATOR: 'Penuh', BENDAHARA: 'Penuh', STAFF_KEUANGAN: 'Lihat + Ekspor', PIMPINAN: 'Penuh', SUPER_ADMIN: 'Penuh + Upload RKA' },
         { modul: 'Lonceng Notifikasi Akun (Web)', PPTK: 'Aktif', STAFF_PPK: 'Aktif', VERIFIKATOR: 'Aktif', BENDAHARA: 'Aktif', STAFF_KEUANGAN: 'Aktif', PIMPINAN: 'Aktif', SUPER_ADMIN: 'Aktif' },
         { modul: 'Buat SPJ Baru, Upload & Revisi', PPTK: 'Milik Sendiri', STAFF_PPK: '-', VERIFIKATOR: '-', BENDAHARA: '-', STAFF_KEUANGAN: '-', PIMPINAN: '-', SUPER_ADMIN: 'Semua' },
         { modul: 'Verifikasi (Setujui / Revisi / Tolak)', PPTK: '-', STAFF_PPK: '-', VERIFIKATOR: 'Penuh', BENDAHARA: 'Lihat', STAFF_KEUANGAN: '-', PIMPINAN: 'Lihat', SUPER_ADMIN: 'Lihat' },
@@ -315,7 +315,7 @@ const PANDUAN = (() => {
         { modul: 'Rekap Pencairan LS (SPM & SP2D)', PPTK: '-', STAFF_PPK: 'SPM & SP2D', VERIFIKATOR: 'Lihat/Ekspor', BENDAHARA: 'Penuh', STAFF_KEUANGAN: 'Input SP2D', PIMPINAN: '-', SUPER_ADMIN: 'Penuh' },
         { modul: 'Kelengkapan SPP/SPM Luar SIPD (A4)', PPTK: '-', STAFF_PPK: 'Penuh (Semua)', VERIFIKATOR: 'Kelola GD / Lihat Lainnya', BENDAHARA: 'Lihat/Cetak', STAFF_KEUANGAN: 'Lihat/Cetak', PIMPINAN: 'Lihat/Cetak', SUPER_ADMIN: 'Penuh (Semua)' },
         { modul: 'Arsip SPJ Clear & Catat Ordner', PPTK: '-', STAFF_PPK: '-', VERIFIKATOR: 'Lihat', BENDAHARA: 'Lihat', STAFF_KEUANGAN: 'Penuh', PIMPINAN: 'Lihat', SUPER_ADMIN: 'Penuh' },
-        { modul: 'Pengaturan Master, Buka Kunci & Backup', PPTK: '-', STAFF_PPK: '-', VERIFIKATOR: '-', BENDAHARA: '-', STAFF_KEUANGAN: '-', PIMPINAN: '-', SUPER_ADMIN: 'Penuh' }
+        { modul: 'Pengaturan Master 8 Sub-Menu (Paket 3B)', PPTK: '-', STAFF_PPK: 'CV & DPA BAP', VERIFIKATOR: 'CV', BENDAHARA: 'CV, Kop & Rek PB', STAFF_KEUANGAN: '-', PIMPINAN: '-', SUPER_ADMIN: 'Penuh (8 Sub-Menu)' }
     ];
 
     const FAQ_DATA = [

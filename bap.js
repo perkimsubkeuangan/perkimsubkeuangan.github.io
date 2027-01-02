@@ -1697,8 +1697,47 @@ const BAP = (function () {
             .finally(() => { if (btn) { btn.disabled = false; btn.innerHTML = asli; } });
     }
 
+    function exportExcel() {
+        const list = daftar();
+        if (!list.length) { showToast('Belum ada data BAP LS untuk diekspor.', 'warning'); return; }
+        const ta = String(CONFIG.TAHUN_ANGGARAN || '2027');
+        const head = [
+            'NO', 'KODE BERKAS', 'NO. BAP', 'TGL BAP', 'NO. KONTRAK', 'TGL KONTRAK', 'TAHAP', 'STATUS BAP',
+            'PPTK', 'PENYEDIA / CV', 'PROGRAM', 'KEGIATAN', 'SUB KEGIATAN', 'URAIAN PEKERJAAN',
+            'NILAI KONTRAK', 'NILAI ADDENDUM', 'KONTRAK AKTIF', 'PERSEN (%)', 'BRUTO', 'POT. RETENSI',
+            'PEMBAYARAN BAP INI', 'DAK', 'DAU', 'DPP', 'PPN', 'JENIS PPH', 'TARIF PPH (%)', 'NILAI PPH', 'NILAI BERSIH', 'STATUS SPJ'
+        ];
+        const rows = list.map((k, i) => {
+            const sudahSpj = typeof bapSudahDiajukan === 'function' ? bapSudahDiajukan(k) : false;
+            return [
+                i + 1, k.kodeBerkas || '-', k.noBap || '(Draf Jaminan Menyusul)', formatTgl(k.tglBap),
+                k.noKontrak || '-', formatTgl(k.tglKontrak), k.tahapBayar || '-', String(k.statusBap || 'AKTIF'),
+                k.pptk || '-', k.pelaksana || '-', k.program || '-', k.kegiatan || '-', k.subKegiatan || '-', k.uraian || '-',
+                Math.round(Number(k.nilaiKontrak) || 0), Math.round(Number(k.addNilai) || 0), Math.round(Number(k.nilaiKontrakAktif) || Number(k.nilaiKontrak) || 0),
+                Number(k.persenBayar) || 0, Math.round(Number(k.nilaiBayar) || 0), Math.round(Number(k.potRetensi) || 0),
+                Math.round(Number(k.pembayaranBapIni) || 0), Math.round(Number(k.dak) || 0), Math.round(Number(k.dau) || 0),
+                Math.round(Number(k.dpp) || 0), Math.round(Number(k.ppn) || 0), k.jenisPph || '-',
+                Math.round((Number(k.tarifPph) || 0) * 10000) / 100, Math.round(Number(k.nilaiPph) || 0), Math.round(Number(k.nilaiBersih) || 0),
+                sudahSpj ? 'SUDAH DIAJUKAN SPJ' : 'BELUM SPJ'
+            ];
+        });
+        const fname = `REGISTER_BAP_LS_TA${ta}`;
+        if (typeof XLSX !== 'undefined') {
+            const ws = XLSX.utils.aoa_to_sheet([head, ...rows]);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'REGISTER_BAP_' + ta);
+            XLSX.writeFile(wb, fname + '.xlsx');
+            showToast('Register BAP LS berhasil diekspor: ' + fname + '.xlsx');
+        } else {
+            const csv = [head, ...rows].map(r => r.map(x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"').join(',')).join('\n');
+            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname + '.csv';
+            document.body.appendChild(a); a.click(); a.remove();
+        }
+    }
+
     return {
-        init, setelahLoad, tampilkanTab, renderTabel, resetFilter,
+        init, setelahLoad, tampilkanTab, renderTabel, resetFilter, exportExcel,
         bukaForm, tutupForm, aturBagianForm, pilihUmBerubah, buatLanjutanDariUm, updateKegiatan, updateSubkegiatan, pilihCvBerubah, generateNomor, simpan,
         preview, ulangiPreview, tutupPreview, editDariPreview, unduhPdf, cetakLangsung, mulaiEdit, hapus,
         isiFormMasterBap, bukaMasterBap, simpanMasterBap,

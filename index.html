@@ -18,6 +18,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
     <script>
@@ -263,6 +264,13 @@
                         <a href="#" onclick="setJenisTampilan('ALL'); return false;" id="menu-all" title="Dashboard Utama" class="menu-item active-menu flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all">
                             <i class="fa-solid fa-gauge-high w-5 text-center text-sm menu-icon shrink-0"></i>
                             <span class="sb-hide-collapsed truncate flex-1">Dashboard Utama</span>
+                        </a>
+                    </li>
+                    <li id="li-menu-dpa">
+                        <a href="#" onclick="setJenisTampilan('DPA'); return false;" id="menu-dpa" title="Pohon Anggaran / DPA SIPD" class="menu-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all">
+                            <i class="fa-solid fa-sitemap w-5 text-center text-sm menu-icon shrink-0"></i>
+                            <span class="sb-hide-collapsed truncate flex-1">Pohon Anggaran / DPA</span>
+                            <span id="sb-badge-dpa" class="sb-badge sb-hide-collapsed hidden px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-white/25 text-white">0</span>
                         </a>
                     </li>
                 </ul>
@@ -779,6 +787,7 @@
                         <input type="text" id="cariBap" placeholder="Cari kontrak, CV, uraian..." class="w-full pl-8 pr-3 py-1.5 border border-slate-200 rounded text-xs focus:ring-1 focus:ring-sipd-emerald outline-none bg-white">
                     </div>
                     <button id="btnResetFilterBap" type="button" onclick="BAP.resetFilter()" class="hidden px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded text-xs font-bold transition-colors items-center gap-1 whitespace-nowrap"><i class="fa-solid fa-rotate-left text-[10px]"></i> Reset</button>
+                    <button id="btnExportBapExcel" type="button" onclick="BAP.exportExcel()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded shadow-sm transition-colors text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap" title="Export Register BAP LS ke Excel (.xlsx)"><i class="fa-solid fa-file-excel"></i> Export Register</button>
                     <button id="btnBukaMasterBap" type="button" onclick="BAP.bukaMasterBap()" class="hidden px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-bold rounded shadow-sm transition-colors text-xs items-center justify-center gap-1.5 whitespace-nowrap"><i class="fa-solid fa-id-card"></i> Master PPK / DPA / SPD</button>
                     <button id="btnBukaFormBap" type="button" onclick="BAP.bukaForm()" class="hidden px-4 py-2 bg-sipd-emerald hover:bg-emerald-700 text-white font-bold rounded shadow-sm transition-colors text-xs items-center justify-center gap-2 whitespace-nowrap"><i class="fa-solid fa-plus"></i> Buat BAP Baru</button>
                 </div>
@@ -1363,6 +1372,83 @@
                                 <tbody id="tabelRekapSpmBody" class="divide-y divide-slate-100 bg-white text-slate-700"></tbody>
                             </table>
                         </div>
+                    </section>
+                </div>
+
+
+                <!-- ================= PANEL POHON ANGGARAN / DPA SIPD (LEVEL 2 — TAHAP 4) ================= -->
+                <div id="viewDpa" class="hidden w-full space-y-5">
+                    <!-- Banner Header Biru Cerah SIPD -->
+                    <div class="bg-sipd-banner text-white rounded-xl p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center text-xl shrink-0"><i class="fa-solid fa-sitemap"></i></div>
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 bg-white/20 rounded">DPA SIPD-RI Level 2</span>
+                                    <span class="text-[11px] text-blue-100">Hirarki Program &rarr; Kegiatan &rarr; Sub Kegiatan &middot; TA <span id="dpaBannerTahun">2027</span></span>
+                                </div>
+                                <p class="text-xs text-blue-50 mt-1">Pantau serapan riil (Cair &amp; Sedang Proses) serta sisa Pagu pada setiap Sub Kegiatan secara <i>real-time</i>.</p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <button type="button" id="btnDpaUploadRka" onclick="IMPORT_RKA.buka()" class="hidden px-3.5 py-2 bg-white/15 hover:bg-white/25 text-white border border-white/30 font-bold rounded-lg text-xs inline-flex items-center gap-1.5 whitespace-nowrap"><i class="fa-solid fa-file-zipper"></i> Upload RKA / Perubahan</button>
+                            <button type="button" onclick="DPA_SIPD.exportExcel()" class="px-3.5 py-2 bg-white hover:bg-blue-50 text-sipd-blueDark font-extrabold rounded-lg shadow-sm text-xs inline-flex items-center gap-1.5 whitespace-nowrap"><i class="fa-solid fa-file-excel text-emerald-600"></i> Export Pohon DPA (.xlsx)</button>
+                        </div>
+                    </div>
+
+                    <!-- 4 KPI Anggaran DPA -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                        <div class="bg-white rounded-xl border border-blue-200 border-t-4 border-t-sipd-blue p-3.5 shadow-sm">
+                            <div class="text-[10px] font-extrabold uppercase text-sipd-blueMid">Total Pagu DPA Aktif</div>
+                            <div id="dpaKpiPagu" class="text-base sm:text-lg font-black font-mono text-sipd-slate mt-1">Rp 0</div>
+                            <div id="dpaKpiSubCount" class="text-[10px] text-slate-400 mt-0.5">0 Program &middot; 0 Kegiatan &middot; 0 Sub Keg Aktif</div>
+                        </div>
+                        <div class="bg-white rounded-xl border border-emerald-200 border-t-4 border-t-emerald-600 p-3.5 shadow-sm">
+                            <div class="text-[10px] font-extrabold uppercase text-emerald-700">Realisasi Cair (GU + LS)</div>
+                            <div id="dpaKpiCair" class="text-base sm:text-lg font-black font-mono text-emerald-800 mt-1">Rp 0</div>
+                            <div id="dpaKpiPersenCair" class="text-[10px] text-emerald-700 font-semibold mt-0.5">0% dari Pagu DPA</div>
+                        </div>
+                        <div class="bg-white rounded-xl border border-amber-200 border-t-4 border-t-amber-500 p-3.5 shadow-sm">
+                            <div class="text-[10px] font-extrabold uppercase text-amber-700">Sedang Proses / Verifikasi</div>
+                            <div id="dpaKpiProses" class="text-base sm:text-lg font-black font-mono text-amber-800 mt-1">Rp 0</div>
+                            <div id="dpaKpiKomitmen" class="text-[10px] text-slate-500 mt-0.5">Total Komitmen: Rp 0</div>
+                        </div>
+                        <div class="bg-white rounded-xl border border-slate-200 border-t-4 border-t-slate-700 p-3.5 shadow-sm">
+                            <div class="flex items-center justify-between">
+                                <div class="text-[10px] font-extrabold uppercase text-slate-500">Sisa Pagu DPA</div>
+                                <span id="dpaKpiOverBadge" class="hidden px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[9px] font-extrabold">0 Over-Pagu</span>
+                            </div>
+                            <div id="dpaKpiSisa" class="text-base sm:text-lg font-black font-mono text-sipd-slate mt-1">Rp 0</div>
+                            <div class="mt-2 h-1.5 bg-slate-100 rounded-full overflow-hidden"><div id="dpaKpiBar" class="h-full bg-sipd-blue transition-all duration-300" style="width:0%"></div></div>
+                        </div>
+                    </div>
+
+                    <!-- Filter Toolbar & Pohon 3 Tingkat -->
+                    <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3.5">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+                            <div class="flex flex-wrap items-center gap-2 flex-1">
+                                <div class="relative flex-1 min-w-[200px] max-w-sm">
+                                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                                    <input type="text" id="cariDpaTree" oninput="DPA_SIPD.render()" placeholder="Cari kode SIPD, program, sub kegiatan, sumber dana..." class="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs outline-none focus:border-sipd-blue bg-white">
+                                </div>
+                                <select id="filterDpaProgram" onchange="DPA_SIPD.render()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white outline-none focus:border-sipd-blue max-w-[260px]">
+                                    <option value="ALL">Semua Program</option>
+                                </select>
+                                <select id="filterDpaStatus" onchange="DPA_SIPD.render()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold bg-white outline-none focus:border-sipd-blue">
+                                    <option value="AKTIF" selected>Hanya Sub Keg Aktif (Berpagu)</option>
+                                    <option value="ALL">Semua Sub Keg (Termasuk Rp 0)</option>
+                                    <option value="TERPAKAI">Hanya yang Ada Realisasi SPJ</option>
+                                    <option value="OVERPAGU">&#9888; Hanya Over-Pagu</option>
+                                    <option value="NONAKTIF">Nonaktif / Pagu Rp 0</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="DPA_SIPD.toggleSemua(true)" class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-sipd-blueMid border border-blue-200 rounded-lg text-[11px] font-bold"><i class="fa-solid fa-angles-down me-1"></i>Buka Semua</button>
+                                <button type="button" onclick="DPA_SIPD.toggleSemua(false)" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 rounded-lg text-[11px] font-bold"><i class="fa-solid fa-angles-up me-1"></i>Lipat</button>
+                            </div>
+                        </div>
+
+                        <div id="dpaTreeContainer" class="space-y-3"></div>
                     </section>
                 </div>
 
@@ -2130,10 +2216,12 @@
                     </div>
                     <div class="md:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">Program <span class="text-red-500">*</span></label><select id="inputProgram" required onchange="updateKegiatanDropdown()" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm bg-white text-slate-700"></select></div>
                     <div class="md:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">Kegiatan <span class="text-red-500">*</span></label><select id="inputKegiatan" required onchange="updateSubkegiatanDropdown()" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm bg-white text-slate-700"></select></div>
-                    <div class="md:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">Sub Kegiatan <span class="text-red-500">*</span></label><select id="inputSubkegiatan" required class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm bg-white text-slate-700"></select></div>
+                    <div class="md:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">Sub Kegiatan <span class="text-red-500">*</span></label><select id="inputSubkegiatan" required onchange="perbaruiInfoPaguSubkegForm()" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm bg-white text-slate-700"></select>
+                        <div id="boxInfoPaguSubkegSpj" class="hidden mt-2 rounded-lg border px-3 py-2 text-[11px] leading-relaxed"></div>
+                    </div>
                     <div class="md:col-span-2"><label id="label-uraian" class="block text-xs font-bold text-slate-700 mb-1">Uraian / Deskripsi SPJ <span class="text-red-500">*</span></label><textarea id="inputUraian" required rows="3" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700"></textarea></div>
                     
-                    <div><label class="block text-xs font-bold text-slate-700 mb-1"><span id="label-nominal">Nominal Bruto (Rp)</span> <span class="text-red-500">*</span></label><input type="number" id="inputNominal" required placeholder="Cth: 15000000" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm font-mono text-slate-700"></div>
+                    <div><label class="block text-xs font-bold text-slate-700 mb-1"><span id="label-nominal">Nominal Bruto (Rp)</span> <span class="text-red-500">*</span></label><input type="number" id="inputNominal" required oninput="perbaruiInfoPaguSubkegForm()" placeholder="Cth: 15000000" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm font-mono text-slate-700"></div>
                     <div><label class="block text-xs font-bold text-slate-700 mb-1">Email PPTK / Penerima Notifikasi <span class="font-normal text-slate-400">(Opsional, bisa &gt;1)</span></label><input type="text" id="inputEmail" maxlength="300" placeholder="email1@gmail.com, email2@gmail.com" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700"><p class="text-[10px] text-slate-400 mt-1">Otomatis dari profil. Bisa diganti atau ditambah email lain (pisahkan dengan koma).</p></div>
                     <div class="md:col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">No WhatsApp (Opsional)</label><input type="text" id="inputWa" placeholder="0812..." class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700"></div>
                 </div>
@@ -2294,6 +2382,7 @@
                         </div>
                         <div><h4 class="text-[10px] font-bold text-slate-400 uppercase mb-1">Nominal SPJ</h4><p id="detailNominal" class="text-base font-bold text-sipd-slate"></p></div>
                     </div>
+                    <div id="detailPaguSubkegBox" class="hidden rounded-lg border p-3 text-[11px] leading-relaxed"></div>
                     <div class="bg-slate-50 border border-slate-200 rounded p-4 space-y-4">
                         <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
                             <h4 class="text-xs font-bold text-sipd-slate flex items-center gap-2"><i class="fa-solid fa-folder-open text-slate-400"></i> Lampiran Berkas Final</h4>
@@ -3310,6 +3399,96 @@
         </div>
     </div>
 
+    <!-- MODAL UPLOAD ZIP/EXCEL RKA SIPD DENGAN PRATINJAU DIFF (KHUSUS SUPER_ADMIN — TAHAP 4) -->
+    <div id="modalImportRka" class="fixed inset-0 bg-sipd-navy/70 backdrop-blur-sm z-[420] hidden flex items-start justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-xl shadow-2xl max-w-5xl w-full my-6 relative border border-slate-200 overflow-hidden">
+            <div class="bg-sipd-banner px-5 py-3.5 text-white flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-9 h-9 rounded-lg bg-white/20 flex items-center justify-center text-base shrink-0"><i class="fa-solid fa-file-zipper"></i></div>
+                    <div class="min-w-0">
+                        <h2 class="text-sm sm:text-base font-extrabold leading-tight">Upload ZIP / Excel RKA SIPD-RI (Pratinjau Perbandingan)</h2>
+                        <p class="text-[11px] text-blue-100 mt-0.5">Mendukung arsip <b>.zip</b> RKA Rincian Belanja SIPD maupun file <b>.xlsx</b> satuan/banyak sekaligus untuk TA <span id="impRkaTahunLbl">2027</span>.</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeModal('modalImportRka')" class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 text-white flex items-center justify-center shrink-0"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <!-- Dropzone / Pilih File -->
+                <div class="bg-blue-50/70 border-2 border-dashed border-blue-300 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="text-xs text-slate-700 space-y-1">
+                        <div class="font-extrabold text-sipd-blueDark"><i class="fa-solid fa-cloud-arrow-up text-sipd-blue me-1.5"></i>Pilih File Arsip RKA SIPD (.zip) atau File Excel (.xlsx / .xls)</div>
+                        <p class="text-[11px] text-slate-500">Sistem membaca Program, Kegiatan, Sub Kegiatan, Sumber Dana, dan <b>Alokasi TA <span id="impRkaTahunLbl2">2027</span></b> langsung di browser sebelum Anda menyetujui perubahan.</p>
+                    </div>
+                    <div class="shrink-0">
+                        <input type="file" id="inpFileImportRka" accept=".zip,.xlsx,.xls" multiple onchange="IMPORT_RKA.bacaFile(this.files)" class="hidden">
+                        <button type="button" id="btnPilihFileRka" onclick="document.getElementById('inpFileImportRka').click()" class="px-4 py-2 bg-sipd-blue hover:bg-sipd-blueMid text-white font-bold rounded-lg text-xs shadow-sm inline-flex items-center gap-1.5"><i class="fa-solid fa-folder-open"></i> Pilih File ZIP / Excel</button>
+                    </div>
+                </div>
+
+                <!-- Status Baca -->
+                <div id="impRkaStatus" class="hidden text-xs font-semibold px-3.5 py-2.5 rounded-lg border"></div>
+
+                <!-- Ringkasan Diff -->
+                <div id="impRkaPreviewWrap" class="hidden space-y-3">
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+                            <div class="text-[9.5px] font-bold uppercase text-emerald-700">Sub Keg Baru</div>
+                            <div id="impCntBaru" class="text-lg font-black font-mono text-emerald-800 mt-0.5">0</div>
+                        </div>
+                        <div class="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                            <div class="text-[9.5px] font-bold uppercase text-amber-800">Pagu / Info Berubah</div>
+                            <div id="impCntUbah" class="text-lg font-black font-mono text-amber-900 mt-0.5">0</div>
+                        </div>
+                        <div class="bg-slate-50 border border-slate-200 rounded-lg p-3">
+                            <div class="text-[9.5px] font-bold uppercase text-slate-500">Tetap Sama</div>
+                            <div id="impCntSama" class="text-lg font-black font-mono text-slate-700 mt-0.5">0</div>
+                        </div>
+                        <div class="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                            <div class="text-[9.5px] font-bold uppercase text-sipd-blueMid">Total Pagu Aktif RKA</div>
+                            <div id="impTotPaguBaru" class="text-sm font-black font-mono text-sipd-blueDark mt-1">Rp 0</div>
+                            <div id="impSelisihPagu" class="text-[10px] font-mono text-slate-500 mt-0.5"></div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs">
+                        <label class="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+                            <input type="checkbox" id="chkImpSinkronPagu" checked class="rounded accent-sipd-blue">
+                            <span>Selaraskan otomatis Pagu Tahunan TA aktif sesuai total Pagu Aktif hasil impor</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                            <input type="checkbox" id="chkImpHanyaBeda" onchange="IMPORT_RKA.renderTabel()" class="rounded accent-sipd-blue">
+                            <span>Tampilkan hanya yang Baru / Berubah</span>
+                        </label>
+                    </div>
+
+                    <div class="overflow-auto max-h-[45vh] border border-slate-200 rounded-xl table-scroll">
+                        <table class="w-full border-collapse text-xs min-w-[780px]">
+                            <thead class="bg-blue-50 text-sipd-blueMid uppercase text-[9.5px] font-extrabold sticky top-0 z-10 border-b border-blue-200">
+                                <tr>
+                                    <th class="p-2.5 text-center w-24">Status Diff</th>
+                                    <th class="p-2.5 text-left w-32">Kode SIPD</th>
+                                    <th class="p-2.5 text-left">Sub Kegiatan &amp; Sumber Dana</th>
+                                    <th class="p-2.5 text-right w-32">Pagu Lama</th>
+                                    <th class="p-2.5 text-right w-36">Pagu Baru (RKA)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="impRkaTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+                <span class="text-[10.5px] text-slate-500"><i class="fa-solid fa-shield-halved text-sipd-blue me-1"></i>Sub Kegiatan berpagu Rp 0 otomatis disetel <b>Nonaktif</b> agar dropdown SPJ tetap ringkas.</span>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" onclick="closeModal('modalImportRka')" class="px-4 py-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 font-bold rounded-lg text-xs">Batal</button>
+                    <button type="button" id="btnTerapkanImportRka" onclick="IMPORT_RKA.terapkan()" disabled class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white font-bold rounded-lg shadow-sm text-xs inline-flex items-center gap-1.5"><i class="fa-solid fa-database"></i> Terapkan ke Database</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL ALASAN PEMBATALAN / VOID TERCATAT (KHUSUS SUPER_ADMIN — SPIP) -->
     <div id="modalVoidAlasan" class="fixed inset-0 bg-sipd-navy/70 backdrop-blur-sm z-[9600] hidden flex items-center justify-center p-4">
         <div class="bg-white rounded-xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden">
@@ -3342,13 +3521,13 @@
         <button type="button" onclick="sembunyiToast()" class="text-white/60 hover:text-white text-xs ml-1 shrink-0"><i class="fa-solid fa-xmark"></i></button>
     </div>
 
-    <script src="config.js?v=103"></script>
-    <script src="app.js?v=103"></script>
-    <script src="spj.js?v=103"></script>
-    <script src="bap.js?v=103"></script>
-    <script src="pindahbuku.js?v=103"></script>
-    <script src="dokspm.js?v=103"></script>
-    <script src="panduan.js?v=103"></script>
+    <script src="config.js?v=103f"></script>
+    <script src="app.js?v=103f"></script>
+    <script src="spj.js?v=103f"></script>
+    <script src="bap.js?v=103f"></script>
+    <script src="pindahbuku.js?v=103f"></script>
+    <script src="dokspm.js?v=103f"></script>
+    <script src="panduan.js?v=103f"></script>
     
     <script>
         const catatanRevisiArea = document.getElementById('catatanRevisiInput');

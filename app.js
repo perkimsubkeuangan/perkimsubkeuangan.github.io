@@ -533,15 +533,15 @@ function masukSistem() {
     BAP.init();   // form (modal) & riwayat BAP (tab sidebar "Modul BAP LS")
     let savedMenu = '';
     try { savedMenu = sessionStorage.getItem('sesi_menu_aktif') || ''; } catch (e) {}
-    const menuDiizinkan = ['ALL', 'GU', 'LS', 'BAP', 'PB', 'REKAP_LS', 'DOK_SPM', 'ARSIP', 'MASTER'].includes(savedMenu)
+    const menuDiizinkan = ['ALL', 'DPA', 'GU', 'LS', 'BAP', 'PB', 'REKAP_LS', 'DOK_SPM', 'ARSIP', 'MASTER'].includes(savedMenu)
         && !(savedMenu === 'PB' && !bisaLihatPb())
         && !(savedMenu === 'REKAP_LS' && !bisaLihatRekapLs())
         && !(savedMenu === 'DOK_SPM' && !bisaLihatDokSpm())
         && !(savedMenu === 'ARSIP' && !bisaLihatArsip())
         && !(savedMenu === 'MASTER' && !bisaBukaMaster());
     const tampilanAwal = isStafPpk
-        ? (['REKAP_LS', 'DOK_SPM', 'MASTER'].includes(savedMenu) ? savedMenu : 'BAP')
-        : (isStafKeu ? (['REKAP_LS', 'DOK_SPM'].includes(savedMenu) ? savedMenu : 'ARSIP') : (menuDiizinkan ? savedMenu : (filterJenis || 'ALL')));
+        ? (['DPA', 'REKAP_LS', 'DOK_SPM', 'MASTER'].includes(savedMenu) ? savedMenu : 'BAP')
+        : (isStafKeu ? (['DPA', 'REKAP_LS', 'DOK_SPM'].includes(savedMenu) ? savedMenu : 'ARSIP') : (menuDiizinkan ? savedMenu : (filterJenis || 'ALL')));
     setJenisTampilan(tampilanAwal);
     try {
         if (window.innerWidth >= 768 && localStorage.getItem('erp_sidebar_collapsed') === '1') setSidebarCollapsed(true, false);
@@ -630,6 +630,7 @@ function terapkanDataServer_(data, modeRingan, opts) {
     if (typeof REKAP_LS !== 'undefined') REKAP_LS.render();
     if (typeof ARSIP_SPJ !== 'undefined') ARSIP_SPJ.render();
     if (typeof PB !== 'undefined' && window._pbDataLoaded) PB.render();
+    if (typeof DPA_SIPD !== 'undefined') DPA_SIPD.render();
     perbaruiBadgeSidebar();
     if (typeof NOTIF !== 'undefined') NOTIF.perbarui(false);
     if (!modeRingan) {
@@ -919,8 +920,8 @@ function bisaEditItem(item) {
     return sesiAktif.role === 'PPTK' && String(item.pptk).trim() === String(sesiAktif.namaLengkap).trim() && (item.status === 'BELUM_DIPROSES' || item.status === 'REVISI' || item.status === 'SUDAH_REVISI');
 }
 function setJenisTampilan(jenis, subTabMaster) {
-    if (sesiAktif.role === 'STAFF_PPK' && !['BAP', 'REKAP_LS', 'DOK_SPM', 'MASTER'].includes(jenis)) jenis = 'BAP';
-    if (sesiAktif.role === 'STAFF_KEUANGAN' && !['ARSIP', 'REKAP_LS', 'DOK_SPM'].includes(jenis)) jenis = 'ARSIP';
+    if (sesiAktif.role === 'STAFF_PPK' && !['DPA', 'BAP', 'REKAP_LS', 'DOK_SPM', 'MASTER'].includes(jenis)) jenis = 'BAP';
+    if (sesiAktif.role === 'STAFF_KEUANGAN' && !['DPA', 'ARSIP', 'REKAP_LS', 'DOK_SPM'].includes(jenis)) jenis = 'ARSIP';
     if (jenis === 'REKAP_LS' && !bisaLihatRekapLs()) {
         showToast('Menu Rekap Pencairan LS tidak tersedia untuk peran Anda.', 'warning');
         return;
@@ -948,6 +949,7 @@ function setJenisTampilan(jenis, subTabMaster) {
     const modeDokSpm = (jenis === 'DOK_SPM');
     const modeArsip = (jenis === 'ARSIP');
     const modePb = (jenis === 'PB');
+    const modeDpa = (jenis === 'DPA');
     const modeMaster = (jenis === 'MASTER');
 
     // Auto-Lipat Sidebar Biru Cerah SIPD (68px) saat membuka Pengaturan Master Halaman Penuh
@@ -961,7 +963,7 @@ function setJenisTampilan(jenis, subTabMaster) {
         }
     }
 
-    if (!modeBap && !modeRekapLs && !modeDokSpm && !modeArsip && !modePb && !modeMaster) {
+    if (!modeBap && !modeRekapLs && !modeDokSpm && !modeArsip && !modePb && !modeDpa && !modeMaster) {
         filterJenis = jenis;
         filterStatus = 'ALL';
         const selSt = document.getElementById('selectStatusSpj'); if (selSt) selSt.value = 'ALL';
@@ -976,6 +978,7 @@ function setJenisTampilan(jenis, subTabMaster) {
 
     const crumbMap = {
         ALL: 'Monitoring › Dashboard Utama',
+        DPA: 'Monitoring & DPA › Pohon Anggaran / DPA SIPD',
         GU: 'Penatausahaan SPJ › Data SPJ Ganti Uang (GU)',
         LS: 'Penatausahaan SPJ › Data SPJ Langsung (LS)',
         BAP: 'Penatausahaan SPJ › Modul BAP LS',
@@ -1000,8 +1003,20 @@ function setJenisTampilan(jenis, subTabMaster) {
     if (vPb) vPb.classList.toggle('hidden', !modePb);
     const vDokSpm = document.getElementById('viewDokSpm');
     if (vDokSpm) vDokSpm.classList.toggle('hidden', !modeDokSpm);
+    const vDpa = document.getElementById('viewDpa');
+    if (vDpa) vDpa.classList.toggle('hidden', !modeDpa);
     const vMaster = document.getElementById('viewMaster');
     if (vMaster) vMaster.classList.toggle('hidden', !modeMaster);
+
+    if (modeDpa) {
+        const vSpj = document.getElementById('viewSpj'); if (vSpj) vSpj.classList.add('hidden');
+        const vBap = document.getElementById('viewBap'); if (vBap) vBap.classList.add('hidden');
+        const hAksi = document.getElementById('headerAksiSpj'); if (hAksi) hAksi.classList.add('hidden');
+        if (title) title.innerText = 'Pohon Anggaran / DPA SIPD';
+        if (sub) sub.innerText = 'Hirarki 3 Tingkat (Program → Kegiatan → Sub Kegiatan), serapan riil, dan kendali Sisa Pagu TA ' + String(CONFIG.TAHUN_ANGGARAN || '2027');
+        if (typeof DPA_SIPD !== 'undefined') DPA_SIPD.render();
+        return;
+    }
 
     if (modeMaster) {
         const vSpj = document.getElementById('viewSpj'); if (vSpj) vSpj.classList.add('hidden');
@@ -1812,9 +1827,9 @@ function setFilterRefMaster(f) {
 }
 
 function bukaImportRkaInfo() {
-    if (typeof bukaModalImportRka === 'function') { bukaModalImportRka(); return; }
-    tampilPeringatan('Upload ZIP/Excel RKA SIPD', 'Fitur baca langsung file ZIP/Excel RKA SIPD (dengan pratinjau perbandingan diff) akan diaktifkan penuh pada Tahap 4. Saat ini 59 Sub Kegiatan RKA TA 2027 sudah tersimpan di database melalui Patch 12.', 'info');
+    if (typeof IMPORT_RKA !== 'undefined') { IMPORT_RKA.buka(); return; }
 }
+window.bukaModalImportRka = bukaImportRkaInfo;
 
 function daftarReferensiFlat() {
     if (Array.isArray(window.DATABASE_REFERENSI_DETAIL) && window.DATABASE_REFERENSI_DETAIL.length) {
@@ -2597,6 +2612,12 @@ function perbaruiBadgeSidebar() {
     setB('sb-badge-ls', 'sb-dot-ls', lsCnt);
     setB('sb-badge-pb', 'sb-dot-pb', pbCnt);
     setB('sb-badge-arsip', 'sb-dot-arsip', arsipCnt);
+    const dpaBadge = document.getElementById('sb-badge-dpa');
+    if (dpaBadge) {
+        const refAktifCnt = (window.DATABASE_REFERENSI_DETAIL || []).filter(r => r.aktif !== false && (Number(r.pagu) || 0) > 0).length;
+        dpaBadge.textContent = String(refAktifCnt);
+        dpaBadge.classList.toggle('hidden', refAktifCnt <= 0);
+    }
 }
 
 const _DESKRIPSI_SPIP_ROLE = {
@@ -4456,3 +4477,662 @@ function konfirmasiModalVoidAlasan() {
     tutupModalVoidAlasan(alasan);
 }
 
+
+
+// ============================================================================
+// MODUL POHON ANGGARAN / DPA SIPD LEVEL 2 (TAHAP 4 — v103 FINAL)
+// Program -> Kegiatan -> Sub Kegiatan + Realisasi Cair, Proses, Sisa & Over-Pagu
+// ============================================================================
+const DPA_SIPD = (function () {
+    'use strict';
+
+    const $ = (id) => document.getElementById(id);
+    const rp = (n) => formatRupiah(Math.round(Number(n) || 0));
+    const norm = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const ambilKode = (s) => {
+        const m = String(s || '').trim().match(/^([0-9]+(?:\.[0-9A-Za-z]+){2,})/);
+        return m ? m[1] : '';
+    };
+
+    let stateBuka = {}; // { 'P:<prog>': true/false, 'K:<prog>||<keg>': true/false }
+
+    function statusSpjCair(item) {
+        const jns = String(item.jenisSurat || 'GU').trim();
+        const st = String(item.status || '');
+        if (jns === 'LS') {
+            return st === 'CAIR_SP2D' || st === 'SUDAH DIPINDAHBUKUKAN';
+        }
+        return st === 'SUDAH DIPINDAHBUKUKAN';
+    }
+
+    function hitungPetaRealisasiSubkeg(excludeSpjId) {
+        const bySub = {};
+        const byKode = {};
+        const exId = excludeSpjId ? String(excludeSpjId) : '';
+        (spjData || []).forEach(item => {
+            if (exId && String(item.id) === exId) return;
+            const st = String(item.status || '');
+            if (st === 'DITOLAK' || st === 'DIBATALKAN') return;
+            const subRaw = String(item.subKegiatan || '').trim();
+            if (!subRaw) return;
+            const nom = Math.round(Number(item.nominal) || 0);
+            const cair = statusSpjCair(item);
+
+            const addTo = (map, key) => {
+                if (!key) return;
+                if (!map[key]) map[key] = { cair: 0, proses: 0, jmlCair: 0, jmlProses: 0, jmlTotal: 0 };
+                if (cair) { map[key].cair += nom; map[key].jmlCair++; }
+                else { map[key].proses += nom; map[key].jmlProses++; }
+                map[key].jmlTotal++;
+            };
+            addTo(bySub, norm(subRaw));
+            const kd = ambilKode(subRaw);
+            if (kd) addTo(byKode, kd.toLowerCase());
+        });
+        return { bySub, byKode };
+    }
+
+    function getDaftarSubkegMaster() {
+        if (Array.isArray(window.DATABASE_REFERENSI_DETAIL) && window.DATABASE_REFERENSI_DETAIL.length) {
+            return window.DATABASE_REFERENSI_DETAIL.map(r => ({
+                id: r.id || 0,
+                kodeSubkeg: r.kodeSubkeg || ambilKode(r.subKegiatan) || '',
+                program: r.program || '',
+                kegiatan: r.kegiatan || '',
+                subKegiatan: r.subKegiatan || '',
+                sumberDana: r.sumberDana || '',
+                pagu: Math.round(Number(r.pagu) || 0),
+                aktif: r.aktif !== false
+            }));
+        }
+        return typeof daftarReferensiFlat === 'function' ? daftarReferensiFlat() : [];
+    }
+
+    function getInfoPaguSubkeg(subKegiatan, excludeSpjId) {
+        const subRaw = String(subKegiatan || '').trim();
+        if (!subRaw) return { found: false, pagu: 0, cair: 0, proses: 0, totalTerpakai: 0, sisa: 0 };
+        const subNorm = norm(subRaw);
+        const kd = ambilKode(subRaw).toLowerCase();
+
+        const list = getDaftarSubkegMaster();
+        const match = list.find(r =>
+            norm(r.subKegiatan) === subNorm ||
+            (kd && String(r.kodeSubkeg || '').trim().toLowerCase() === kd)
+        );
+        const peta = hitungPetaRealisasiSubkeg(excludeSpjId);
+        const real = (kd && peta.byKode[kd]) ? peta.byKode[kd] : (peta.bySub[subNorm] || { cair: 0, proses: 0, jmlCair: 0, jmlProses: 0, jmlTotal: 0 });
+        const pagu = match ? (Number(match.pagu) || 0) : 0;
+        const totalTerpakai = real.cair + real.proses;
+        return {
+            found: !!match,
+            kodeSubkeg: (match && match.kodeSubkeg) || kd || '',
+            subKegiatan: (match && match.subKegiatan) || subRaw,
+            sumberDana: (match && match.sumberDana) || '',
+            aktif: match ? match.aktif : true,
+            pagu,
+            cair: real.cair,
+            proses: real.proses,
+            jmlTotal: real.jmlTotal,
+            totalTerpakai,
+            sisa: pagu - totalTerpakai
+        };
+    }
+
+    function susunPohon() {
+        const list = getDaftarSubkegMaster();
+        const peta = hitungPetaRealisasiSubkeg('');
+        const progMap = {};
+        const progOrder = [];
+
+        let totPaguAktif = 0, totCair = 0, totProses = 0, jmlSubAktif = 0, jmlOver = 0;
+        const kegSetAll = new Set();
+
+        list.forEach(r => {
+            const kd = String(r.kodeSubkeg || ambilKode(r.subKegiatan) || '').toLowerCase();
+            const sn = norm(r.subKegiatan);
+            const real = (kd && peta.byKode[kd]) ? peta.byKode[kd] : (peta.bySub[sn] || { cair: 0, proses: 0, jmlCair: 0, jmlProses: 0, jmlTotal: 0 });
+            const pagu = Number(r.pagu) || 0;
+            const totalTerpakai = real.cair + real.proses;
+            const sisa = pagu - totalTerpakai;
+            const over = (totalTerpakai > 0 && sisa < 0);
+
+            if (r.aktif) {
+                totPaguAktif += pagu;
+                jmlSubAktif++;
+                kegSetAll.add(r.program + '||' + r.kegiatan);
+            }
+            totCair += real.cair;
+            totProses += real.proses;
+            if (over) jmlOver++;
+
+            const pKey = r.program || '(Tanpa Program)';
+            if (!progMap[pKey]) {
+                progMap[pKey] = { program: pKey, pagu: 0, cair: 0, proses: 0, jmlSub: 0, jmlAktif: 0, kegMap: {}, kegOrder: [] };
+                progOrder.push(pKey);
+            }
+            const pObj = progMap[pKey];
+            const kKey = r.kegiatan || '(Tanpa Kegiatan)';
+            if (!pObj.kegMap[kKey]) {
+                pObj.kegMap[kKey] = { kegiatan: kKey, pagu: 0, cair: 0, proses: 0, subs: [] };
+                pObj.kegOrder.push(kKey);
+            }
+            const kObj = pObj.kegMap[kKey];
+            kObj.subs.push({
+                ...r,
+                cair: real.cair,
+                proses: real.proses,
+                jmlTotal: real.jmlTotal,
+                totalTerpakai,
+                sisa,
+                over
+            });
+            if (r.aktif) { pObj.pagu += pagu; kObj.pagu += pagu; pObj.jmlAktif++; }
+            pObj.cair += real.cair; pObj.proses += real.proses; pObj.jmlSub++;
+            kObj.cair += real.cair; kObj.proses += real.proses;
+        });
+
+        const programs = progOrder.sort((a, b) => a.localeCompare(b, 'id')).map(pk => {
+            const p = progMap[pk];
+            p.kegiatans = p.kegOrder.sort((a, b) => a.localeCompare(b, 'id')).map(kk => {
+                const k = p.kegMap[kk];
+                k.subs.sort((a, b) => String(a.kodeSubkeg || a.subKegiatan).localeCompare(String(b.kodeSubkeg || b.subKegiatan), 'id'));
+                k.sisa = k.pagu - k.cair - k.proses;
+                return k;
+            });
+            p.sisa = p.pagu - p.cair - p.proses;
+            return p;
+        });
+
+        return {
+            programs,
+            kpi: {
+                totPaguAktif, totCair, totProses,
+                totKomitmen: totCair + totProses,
+                totSisa: totPaguAktif - totCair - totProses,
+                jmlProgram: programs.filter(p => p.jmlAktif > 0).length,
+                jmlKegiatan: kegSetAll.size,
+                jmlSubAktif,
+                jmlSubTotal: list.length,
+                jmlOver
+            }
+        };
+    }
+
+    function toggleNode(key) {
+        stateBuka[key] = stateBuka[key] === false ? true : false;
+        render();
+    }
+
+    function toggleSemua(buka) {
+        const { programs } = susunPohon();
+        programs.forEach(p => {
+            stateBuka['P:' + p.program] = !!buka;
+            p.kegiatans.forEach(k => {
+                stateBuka['K:' + p.program + '||' + k.kegiatan] = !!buka;
+            });
+        });
+        render();
+    }
+
+    function lihatSpjSubkeg(subKegiatan) {
+        const sub = String(subKegiatan || '').trim();
+        if (!sub) return;
+        const kode = ambilKode(sub) || sub.slice(0, 35);
+        setJenisTampilan('ALL');
+        const inp = document.getElementById('inputSearchSpj');
+        if (inp) {
+            inp.value = kode;
+            if (typeof terapkanFilterDanSort === 'function') terapkanFilterDanSort();
+            const sec = document.getElementById('sectionTabelSpj');
+            if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }
+
+    function render() {
+        const wadah = $('dpaTreeContainer');
+        if (!wadah) return;
+
+        const isAdmin = sesiAktif.role === 'SUPER_ADMIN';
+        const btnUp = $('btnDpaUploadRka');
+        if (btnUp) btnUp.classList.toggle('hidden', !isAdmin);
+
+        const setT = (id, t) => { const el = $(id); if (el) el.textContent = t; };
+        setT('dpaBannerTahun', String(CONFIG.TAHUN_ANGGARAN || '2027'));
+
+        const { programs, kpi } = susunPohon();
+
+        // Update 4 KPI Cards
+        setT('dpaKpiPagu', rp(kpi.totPaguAktif));
+        setT('dpaKpiSubCount', `${kpi.jmlProgram} Program · ${kpi.jmlKegiatan} Kegiatan · ${kpi.jmlSubAktif} Aktif (${kpi.jmlSubTotal} Total)`);
+        setT('dpaKpiCair', rp(kpi.totCair));
+        const pctCair = kpi.totPaguAktif > 0 ? ((kpi.totCair / kpi.totPaguAktif) * 100) : 0;
+        const pctKom = kpi.totPaguAktif > 0 ? ((kpi.totKomitmen / kpi.totPaguAktif) * 100) : 0;
+        setT('dpaKpiPersenCair', `${pctCair.toFixed(1)}% dari Pagu DPA`);
+        setT('dpaKpiProses', rp(kpi.totProses));
+        setT('dpaKpiKomitmen', `Total Komitmen: ${rp(kpi.totKomitmen)} (${pctKom.toFixed(1)}%)`);
+        setT('dpaKpiSisa', rp(kpi.totSisa));
+        const bar = $('dpaKpiBar');
+        if (bar) {
+            bar.style.width = Math.min(100, Math.max(0, pctKom)).toFixed(1) + '%';
+            bar.className = 'h-full transition-all duration-300 ' + (kpi.totSisa < 0 ? 'bg-red-500' : (pctKom >= 85 ? 'bg-amber-500' : 'bg-sipd-blue'));
+        }
+        const ovB = $('dpaKpiOverBadge');
+        if (ovB) {
+            ovB.classList.toggle('hidden', kpi.jmlOver === 0);
+            ovB.textContent = `${kpi.jmlOver} Over-Pagu`;
+        }
+
+        // Populate filter Program dropdown
+        const selP = $('filterDpaProgram');
+        if (selP) {
+            const cur = selP.value || 'ALL';
+            selP.innerHTML = '<option value="ALL">Semua Program (' + programs.length + ')</option>' +
+                programs.map(p => `<option value="${escapeHtml(p.program)}">${escapeHtml(p.program)}</option>`).join('');
+            if (Array.from(selP.options).some(o => o.value === cur)) selP.value = cur;
+        }
+
+        const q = ($('cariDpaTree') ? $('cariDpaTree').value : '').trim().toLowerCase();
+        const fProg = $('filterDpaProgram') ? $('filterDpaProgram').value : 'ALL';
+        const fSt = $('filterDpaStatus') ? $('filterDpaStatus').value : 'AKTIF';
+
+        const htmlBlocks = [];
+        programs.forEach(p => {
+            if (fProg !== 'ALL' && p.program !== fProg) return;
+            const kegFiltered = [];
+            p.kegiatans.forEach(k => {
+                const subFiltered = k.subs.filter(s => {
+                    if (fSt === 'AKTIF' && !s.aktif) return false;
+                    if (fSt === 'NONAKTIF' && s.aktif) return false;
+                    if (fSt === 'TERPAKAI' && s.totalTerpakai <= 0) return false;
+                    if (fSt === 'OVERPAGU' && !s.over) return false;
+                    if (q) {
+                        const hay = `${s.kodeSubkeg} ${s.program} ${s.kegiatan} ${s.subKegiatan} ${s.sumberDana}`.toLowerCase();
+                        if (!hay.includes(q)) return false;
+                    }
+                    return true;
+                });
+                if (subFiltered.length) kegFiltered.push({ ...k, subs: subFiltered });
+            });
+            if (!kegFiltered.length) return;
+
+            const pKey = 'P:' + p.program;
+            const pOpen = stateBuka[pKey] !== false; // default terbuka
+            const pctP = p.pagu > 0 ? Math.min(100, ((p.cair + p.proses) / p.pagu) * 100) : 0;
+            const pSisaCls = p.sisa < 0 ? 'text-red-600' : 'text-sipd-blueDark';
+
+            let kegHtml = '';
+            if (pOpen) {
+                kegHtml = kegFiltered.map(k => {
+                    const kKey = 'K:' + p.program + '||' + k.kegiatan;
+                    const kOpen = stateBuka[kKey] !== false;
+                    const subRows = kOpen ? k.subs.map(s => {
+                        const pctS = s.pagu > 0 ? ((s.totalTerpakai / s.pagu) * 100) : (s.totalTerpakai > 0 ? 100 : 0);
+                        const barW = Math.min(100, Math.max(0, pctS));
+                        const barCol = s.over ? 'bg-red-500' : (pctS >= 85 ? 'bg-amber-500' : 'bg-emerald-500');
+                        const statusPill = s.over
+                            ? `<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 border border-red-200 text-[9px] font-extrabold">OVER-PAGU</span>`
+                            : (!s.aktif
+                                ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[9px] font-bold">Nonaktif</span>`
+                                : (pctS >= 85
+                                    ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 text-[9px] font-bold">${pctS.toFixed(0)}%</span>`
+                                    : `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold">${pctS.toFixed(0)}%</span>`));
+                        const namaBersih = (s.kodeSubkeg && s.subKegiatan.startsWith(s.kodeSubkeg))
+                            ? s.subKegiatan.slice(s.kodeSubkeg.length).trim() : s.subKegiatan;
+                        return `<tr class="${s.over ? 'bg-red-50/60' : (!s.aktif ? 'bg-slate-50/70 opacity-70' : 'hover:bg-blue-50/30')} transition-colors border-t border-slate-100">
+                            <td class="py-2.5 pl-9 pr-3 align-top">
+                                <div class="flex items-start gap-2">
+                                    <span class="font-mono text-[10.5px] font-bold text-teal-700 bg-teal-50 border border-teal-200 px-1.5 py-0.5 rounded shrink-0">${escapeHtml(s.kodeSubkeg || '-')}</span>
+                                    <div class="min-w-0">
+                                        <div class="text-xs font-bold text-slate-800 leading-snug">${escapeHtml(namaBersih || s.subKegiatan)}</div>
+                                        <div class="flex flex-wrap items-center gap-2 mt-0.5 text-[10px] text-slate-400">
+                                            ${s.sumberDana ? `<span><i class="fa-solid fa-coins text-sipd-blue/70 me-1"></i>${escapeHtml(s.sumberDana)}</span>` : ''}
+                                            ${s.jmlTotal > 0 ? `<span class="text-sipd-blueMid font-bold">${s.jmlTotal} SPJ</span>` : ''}
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="py-2.5 px-2.5 text-right font-mono font-bold text-slate-700 whitespace-nowrap align-top">${rp(s.pagu)}</td>
+                            <td class="py-2.5 px-2.5 text-right font-mono text-emerald-700 font-semibold whitespace-nowrap align-top">${s.cair ? rp(s.cair) : '<span class="text-slate-300">-</span>'}</td>
+                            <td class="py-2.5 px-2.5 text-right font-mono text-amber-700 font-semibold whitespace-nowrap align-top">${s.proses ? rp(s.proses) : '<span class="text-slate-300">-</span>'}</td>
+                            <td class="py-2.5 px-2.5 text-right font-mono font-extrabold whitespace-nowrap align-top ${s.over ? 'text-red-600' : 'text-slate-800'}">
+                                <div>${rp(s.sisa)}</div>
+                                <div class="mt-1 h-1.5 w-24 ml-auto bg-slate-200 rounded-full overflow-hidden"><div class="h-full ${barCol}" style="width:${barW.toFixed(0)}%"></div></div>
+                            </td>
+                            <td class="py-2.5 px-2.5 text-center whitespace-nowrap align-top">
+                                <div>${statusPill}</div>
+                                ${s.jmlTotal > 0 ? `<button type="button" data-sub="${escapeHtml(s.subKegiatan)}" onclick="DPA_SIPD.lihatSpjSubkeg(this.getAttribute('data-sub'))" class="mt-1 px-2 py-0.5 bg-blue-50 hover:bg-blue-100 text-sipd-blueMid border border-blue-200 rounded text-[9.5px] font-bold">Lihat SPJ</button>` : ''}
+                            </td>
+                        </tr>`;
+                    }).join('') : '';
+
+                    return `<div class="border-t border-slate-200">
+                        <button type="button" data-nkey="${escapeHtml(kKey)}" onclick="DPA_SIPD.toggleNode(this.getAttribute('data-nkey'))" class="w-full text-left px-4 py-2.5 bg-slate-50/90 hover:bg-blue-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition-colors">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <i class="fa-solid ${kOpen ? 'fa-chevron-down' : 'fa-chevron-right'} text-[10px] text-sipd-blue w-3.5 shrink-0"></i>
+                                <span class="px-1.5 py-0.5 rounded bg-blue-100 text-sipd-blueDark text-[9px] font-extrabold uppercase shrink-0">Kegiatan</span>
+                                <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(k.kegiatan)}</span>
+                                <span class="text-[10px] text-slate-400 shrink-0">(${k.subs.length} Sub)</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono shrink-0 pl-5 sm:pl-0">
+                                <span class="text-slate-600">Pagu: <b>${rp(k.pagu)}</b></span>
+                                <span class="text-emerald-700">Cair: <b>${rp(k.cair)}</b></span>
+                                <span class="${k.sisa < 0 ? 'text-red-600' : 'text-sipd-blueDark'}">Sisa: <b>${rp(k.sisa)}</b></span>
+                            </div>
+                        </button>
+                        ${kOpen ? `<div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs min-w-[780px]">
+                            <thead class="bg-white text-slate-400 uppercase text-[9px] font-extrabold border-t border-slate-100">
+                                <tr>
+                                    <th class="py-1.5 pl-9 pr-3">Sub Kegiatan &amp; Sumber Dana</th>
+                                    <th class="py-1.5 px-2.5 text-right w-32">Pagu 2027</th>
+                                    <th class="py-1.5 px-2.5 text-right w-28">Cair</th>
+                                    <th class="py-1.5 px-2.5 text-right w-28">Proses</th>
+                                    <th class="py-1.5 px-2.5 text-right w-32">Sisa Pagu</th>
+                                    <th class="py-1.5 px-2.5 text-center w-24">Serapan</th>
+                                </tr>
+                            </thead>
+                            <tbody>${subRows}</tbody>
+                        </table></div>` : ''}
+                    </div>`;
+                }).join('');
+            }
+
+            htmlBlocks.push(`<div class="border border-blue-200 rounded-xl overflow-hidden shadow-sm">
+                <button type="button" data-nkey="${escapeHtml(pKey)}" onclick="DPA_SIPD.toggleNode(this.getAttribute('data-nkey'))" class="w-full text-left px-4 py-3 bg-blue-50/90 hover:bg-blue-100/70 flex flex-col lg:flex-row lg:items-center justify-between gap-2 transition-colors">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <i class="fa-solid ${pOpen ? 'fa-folder-open' : 'fa-folder'} text-sipd-blue text-sm shrink-0"></i>
+                        <div class="min-w-0">
+                            <div class="text-xs sm:text-sm font-extrabold text-sipd-blueDark leading-snug">${escapeHtml(p.program)}</div>
+                            <div class="text-[10px] text-slate-500 mt-0.5">${kegFiltered.length} Kegiatan &middot; ${kegFiltered.reduce((a, x) => a + x.subs.length, 0)} Sub Kegiatan tampil</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 text-xs font-mono shrink-0 pl-6 lg:pl-0">
+                        <div class="text-right"><div class="text-[9px] font-sans uppercase text-slate-400 font-bold">Pagu Program</div><div class="font-extrabold text-slate-800">${rp(p.pagu)}</div></div>
+                        <div class="text-right"><div class="text-[9px] font-sans uppercase text-emerald-600 font-bold">Cair</div><div class="font-bold text-emerald-700">${rp(p.cair)}</div></div>
+                        <div class="text-right"><div class="text-[9px] font-sans uppercase text-amber-600 font-bold">Proses</div><div class="font-bold text-amber-700">${rp(p.proses)}</div></div>
+                        <div class="text-right"><div class="text-[9px] font-sans uppercase text-slate-400 font-bold">Sisa (${(100 - pctP).toFixed(0)}%)</div><div class="font-black ${pSisaCls}">${rp(p.sisa)}</div></div>
+                    </div>
+                </button>
+                ${kegHtml}
+            </div>`);
+        });
+
+        wadah.innerHTML = htmlBlocks.length
+            ? htmlBlocks.join('')
+            : '<div class="text-center py-12 text-slate-400 text-xs font-medium">Tidak ada Program / Sub Kegiatan yang cocok dengan filter saat ini.</div>';
+    }
+
+    function exportExcel() {
+        const { programs } = susunPohon();
+        const rows = [];
+        let no = 0;
+        programs.forEach(p => {
+            p.kegiatans.forEach(k => {
+                k.subs.forEach(s => {
+                    no++;
+                    const pct = s.pagu > 0 ? Math.round(((s.cair + s.proses) / s.pagu) * 1000) / 10 : 0;
+                    rows.push([
+                        no, s.kodeSubkeg || '', p.program, k.kegiatan, s.subKegiatan, s.sumberDana || '',
+                        s.aktif ? 'AKTIF' : 'NONAKTIF', s.pagu, s.cair, s.proses, s.cair + s.proses, s.sisa, pct + '%', s.jmlTotal
+                    ]);
+                });
+            });
+        });
+        if (!rows.length) { showToast('Belum ada data Pohon Anggaran untuk diekspor.', 'warning'); return; }
+        const ta = String(CONFIG.TAHUN_ANGGARAN || '2027');
+        const head = ['NO', 'KODE SIPD', 'PROGRAM', 'KEGIATAN', 'SUB KEGIATAN', 'SUMBER DANA', 'STATUS', 'PAGU ' + ta, 'REALISASI CAIR', 'DALAM PROSES', 'TOTAL KOMITMEN', 'SISA PAGU', 'SERAPAN (%)', 'JML SPJ'];
+        const fname = `POHON_ANGGARAN_DPA_TA${ta}`;
+        if (typeof XLSX !== 'undefined') {
+            const ws = XLSX.utils.aoa_to_sheet([head, ...rows]);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'DPA_' + ta);
+            XLSX.writeFile(wb, fname + '.xlsx');
+            showToast('File Excel ' + fname + '.xlsx berhasil diunduh.');
+        } else {
+            const csv = [head, ...rows].map(r => r.map(x => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"').join(',')).join('\n');
+            const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fname + '.csv';
+            document.body.appendChild(a); a.click(); a.remove();
+        }
+    }
+
+    return { render, toggleNode, toggleSemua, lihatSpjSubkeg, getInfoPaguSubkeg, exportExcel };
+})();
+
+// ============================================================================
+// MODUL IMPORT ZIP / EXCEL RKA SIPD DENGAN PRATINJAU DIFF (KHUSUS SUPER_ADMIN)
+// ============================================================================
+const IMPORT_RKA = (function () {
+    'use strict';
+
+    const $ = (id) => document.getElementById(id);
+    const rp = (n) => formatRupiah(Math.round(Number(n) || 0));
+    let hasilDiff = [];
+
+    function parseNominalRka(val) {
+        if (typeof val === 'number' && !isNaN(val)) return Math.max(0, Math.round(val));
+        let s = String(val || '').trim();
+        if (!s) return 0;
+        s = s.replace(/Rp\.?|\s+/gi, '').replace(/,\d+$/, '').replace(/[^0-9-]/g, '');
+        return Math.max(0, parseInt(s, 10) || 0);
+    }
+
+    function ekstrakSatuWorkbook(wb, taAktif) {
+        const sheetName = wb.SheetNames && wb.SheetNames[0];
+        if (!sheetName) return null;
+        const ws = wb.Sheets[sheetName];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+        let program = '', kegiatan = '', subKegiatan = '', sumberDana = '';
+        let paguTa = null, paguMasukan = null;
+        const targetAlokasi = ('alokasi ' + String(taAktif || 2027)).toLowerCase();
+
+        for (let i = 0; i < Math.min(rows.length, 60); i++) {
+            const row = rows[i] || [];
+            const c0 = String(row[0] || '').trim().replace(/\s+/g, ' ');
+            const c0l = c0.toLowerCase();
+            // Ambil nilai dari kolom 3 (index 2), fallback kolom 2 (index 1) bila tanpa ':'
+            const valRaw = (String(row[1] || '').trim() === ':' ? row[2] : (row[2] || row[1]));
+            const valStr = String(valRaw || '').trim().replace(/\s+/g, ' ');
+
+            if (c0l === 'program' && !program && valStr) program = valStr;
+            else if (c0l === 'kegiatan' && !kegiatan && valStr) kegiatan = valStr;
+            else if (c0l === 'sub kegiatan' && !subKegiatan && valStr) subKegiatan = valStr;
+            else if (c0l === 'sumber pendanaan' && !sumberDana && valStr) sumberDana = valStr;
+            else if (c0l === targetAlokasi) paguTa = parseNominalRka(valRaw);
+            else if (c0l === 'masukan' && String(row[1] || '').toLowerCase().includes('dana')) paguMasukan = parseNominalRka(row[2]);
+        }
+
+        if (!program || !kegiatan || !subKegiatan) return null;
+        const pagu = paguTa !== null ? paguTa : (paguMasukan !== null ? paguMasukan : 0);
+        const mKode = subKegiatan.match(/^([0-9]+(?:\.[0-9A-Za-z]+){2,})/);
+        const kodeSubkeg = mKode ? mKode[1] : subKegiatan.split(' ')[0];
+        return {
+            kodeSubkeg, program, kegiatan, subKegiatan, sumberDana,
+            pagu, aktif: pagu > 0
+        };
+    }
+
+    function setStatus(teks, tipe) {
+        const el = $('impRkaStatus');
+        if (!el) return;
+        if (!teks) { el.classList.add('hidden'); return; }
+        const cls = {
+            info: 'bg-blue-50 border-blue-200 text-sipd-blueDark',
+            ok: 'bg-emerald-50 border-emerald-200 text-emerald-900',
+            err: 'bg-red-50 border-red-200 text-red-700'
+        }[tipe] || 'bg-slate-50 border-slate-200 text-slate-700';
+        el.className = 'text-xs font-semibold px-3.5 py-2.5 rounded-lg border ' + cls;
+        el.innerHTML = teks;
+    }
+
+    function buka() {
+        if (sesiAktif.role !== 'SUPER_ADMIN') { showToast('Hanya SUPER_ADMIN yang dapat mengimpor RKA SIPD.', 'warning'); return; }
+        hasilDiff = [];
+        const ta = String(CONFIG.TAHUN_ANGGARAN || '2027');
+        if ($('impRkaTahunLbl')) $('impRkaTahunLbl').textContent = ta;
+        if ($('impRkaTahunLbl2')) $('impRkaTahunLbl2').textContent = ta;
+        if ($('inpFileImportRka')) $('inpFileImportRka').value = '';
+        if ($('impRkaPreviewWrap')) $('impRkaPreviewWrap').classList.add('hidden');
+        if ($('btnTerapkanImportRka')) $('btnTerapkanImportRka').disabled = true;
+        if ($('chkImpHanyaBeda')) $('chkImpHanyaBeda').checked = false;
+        setStatus('', 'info');
+        openModal('modalImportRka');
+    }
+
+    async function bacaFile(fileList) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+        if (typeof XLSX === 'undefined') {
+            setStatus('Library Excel (SheetJS) belum selesai dimuat. Tunggu beberapa detik lalu pilih file ulang.', 'err');
+            return;
+        }
+        const ta = Number(CONFIG.TAHUN_ANGGARAN) || 2027;
+        setStatus('<i class="fa-solid fa-spinner fa-spin me-1.5"></i>Membaca &amp; membandingkan file RKA SIPD...', 'info');
+        if ($('btnTerapkanImportRka')) $('btnTerapkanImportRka').disabled = true;
+
+        try {
+            const parsedMap = new Map();
+            let jmlSheetDibaca = 0;
+
+            for (const f of files) {
+                const nm = f.name.toLowerCase();
+                if (nm.endsWith('.zip')) {
+                    if (typeof JSZip === 'undefined') {
+                        throw new Error('Library JSZip belum termuat. Muat ulang halaman atau unggah file .xlsx langsung.');
+                    }
+                    const zip = await JSZip.loadAsync(f);
+                    const entries = Object.keys(zip.files).filter(k => !zip.files[k].dir && /\.xlsx?$/i.test(k) && !k.startsWith('__MACOSX')).sort();
+                    for (const ek of entries) {
+                        const buf = await zip.files[ek].async('arraybuffer');
+                        const wb = XLSX.read(buf, { type: 'array' });
+                        const rec = ekstrakSatuWorkbook(wb, ta);
+                        jmlSheetDibaca++;
+                        if (rec) parsedMap.set((rec.kodeSubkeg || rec.subKegiatan).toLowerCase(), rec);
+                    }
+                } else if (/\.xlsx?$/i.test(nm)) {
+                    const buf = await f.arrayBuffer();
+                    const wb = XLSX.read(buf, { type: 'array' });
+                    const rec = ekstrakSatuWorkbook(wb, ta);
+                    jmlSheetDibaca++;
+                    if (rec) parsedMap.set((rec.kodeSubkeg || rec.subKegiatan).toLowerCase(), rec);
+                }
+            }
+
+            const itemsBaru = Array.from(parsedMap.values()).sort((a, b) => String(a.kodeSubkeg).localeCompare(String(b.kodeSubkeg), 'id'));
+            if (!itemsBaru.length) {
+                setStatus(`Tidak ditemukan format RKA Rincian Belanja SIPD yang valid dari ${jmlSheetDibaca} file. Pastikan file berisi baris Program, Kegiatan, Sub Kegiatan, dan Alokasi ${ta}.`, 'err');
+                if ($('impRkaPreviewWrap')) $('impRkaPreviewWrap').classList.add('hidden');
+                return;
+            }
+
+            // Bandingkan (Diff) dengan database saat ini
+            const existing = Array.isArray(window.DATABASE_REFERENSI_DETAIL) ? window.DATABASE_REFERENSI_DETAIL : [];
+            const exByKode = {}, exBySub = {};
+            let totPaguLama = 0;
+            existing.forEach(r => {
+                if (r.aktif !== false) totPaguLama += Math.round(Number(r.pagu) || 0);
+                if (r.kodeSubkeg) exByKode[String(r.kodeSubkeg).trim().toLowerCase()] = r;
+                if (r.subKegiatan) exBySub[String(r.subKegiatan).trim().toLowerCase()] = r;
+            });
+
+            let cntBaru = 0, cntUbah = 0, cntSama = 0, totPaguBaru = 0;
+            hasilDiff = itemsBaru.map(it => {
+                const ex = exByKode[String(it.kodeSubkeg || '').toLowerCase()] || exBySub[String(it.subKegiatan || '').toLowerCase()] || null;
+                if (it.aktif) totPaguBaru += it.pagu;
+                let statusDiff = 'SAMA', paguLama = 0;
+                if (!ex) {
+                    statusDiff = 'BARU';
+                    cntBaru++;
+                } else {
+                    paguLama = Math.round(Number(ex.pagu) || 0);
+                    const bedaPagu = paguLama !== it.pagu;
+                    const bedaInfo = String(ex.subKegiatan || '').trim() !== it.subKegiatan
+                        || String(ex.sumberDana || '').trim() !== it.sumberDana
+                        || (ex.aktif !== false) !== it.aktif;
+                    if (bedaPagu) { statusDiff = 'UBAH_PAGU'; cntUbah++; }
+                    else if (bedaInfo) { statusDiff = 'UBAH_INFO'; cntUbah++; }
+                    else { statusDiff = 'SAMA'; cntSama++; }
+                }
+                return { ...it, statusDiff, paguLama, selisih: it.pagu - paguLama };
+            });
+
+            const setT = (id, t) => { const el = $(id); if (el) el.textContent = t; };
+            setT('impCntBaru', String(cntBaru));
+            setT('impCntUbah', String(cntUbah));
+            setT('impCntSama', String(cntSama));
+            setT('impTotPaguBaru', rp(totPaguBaru));
+            const selTot = totPaguBaru - totPaguLama;
+            setT('impSelisihPagu', selTot === 0 ? 'Sama dengan total Pagu aktif DB' : `Selisih vs DB: ${selTot > 0 ? '+' : ''}${rp(selTot)}`);
+
+            setStatus(`<i class="fa-solid fa-circle-check text-emerald-600 me-1.5"></i>Berhasil membaca <b>${itemsBaru.length} Sub Kegiatan</b> (${itemsBaru.filter(x => x.aktif).length} Aktif, ${itemsBaru.filter(x => !x.aktif).length} Nonaktif Rp 0) dari ${jmlSheetDibaca} berkas RKA.`, 'ok');
+            if ($('impRkaPreviewWrap')) $('impRkaPreviewWrap').classList.remove('hidden');
+            if ($('btnTerapkanImportRka')) $('btnTerapkanImportRka').disabled = false;
+            renderTabel();
+        } catch (err) {
+            setStatus('Gagal membaca berkas RKA: ' + (err.message || err), 'err');
+        }
+    }
+
+    function renderTabel() {
+        const tbody = $('impRkaTableBody');
+        if (!tbody) return;
+        const hanyaBeda = !!($('chkImpHanyaBeda') && $('chkImpHanyaBeda').checked);
+        const list = hasilDiff.filter(r => !hanyaBeda || r.statusDiff !== 'SAMA');
+        if (!list.length) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-8 text-slate-400">Semua Sub Kegiatan sama persis dengan database saat ini.</td></tr>';
+            return;
+        }
+        const badgeDiff = (st) => {
+            if (st === 'BARU') return '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 text-[9px] font-extrabold">BARU</span>';
+            if (st === 'UBAH_PAGU') return '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-extrabold">UBAH PAGU</span>';
+            if (st === 'UBAH_INFO') return '<span class="px-1.5 py-0.5 rounded bg-blue-100 text-sipd-blueDark border border-blue-200 text-[9px] font-extrabold">UBAH INFO</span>';
+            return '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[9px] font-bold">SAMA</span>';
+        };
+        tbody.innerHTML = list.map(r => {
+            const trCls = r.statusDiff === 'BARU' ? 'bg-emerald-50/40' : (r.statusDiff === 'UBAH_PAGU' ? 'bg-amber-50/40' : '');
+            const deltaHtml = (r.statusDiff === 'UBAH_PAGU' || r.statusDiff === 'BARU') && r.selisih !== 0
+                ? `<div class="text-[9.5px] font-mono ${r.selisih > 0 ? 'text-emerald-700' : 'text-red-600'}">${r.selisih > 0 ? '+' : ''}${rp(r.selisih)}</div>` : '';
+            return `<tr class="${trCls}">
+                <td class="p-2.5 text-center align-top whitespace-nowrap">${badgeDiff(r.statusDiff)}</td>
+                <td class="p-2.5 align-top font-mono font-bold text-[10.5px] text-teal-700 whitespace-nowrap">${escapeHtml(r.kodeSubkeg)}</td>
+                <td class="p-2.5 align-top">
+                    <div class="font-bold text-slate-800">${escapeHtml(r.subKegiatan)}</div>
+                    <div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(r.kegiatan)} ${r.sumberDana ? '· ' + escapeHtml(r.sumberDana) : ''}</div>
+                </td>
+                <td class="p-2.5 text-right font-mono text-slate-500 align-top whitespace-nowrap">${r.statusDiff === 'BARU' ? '-' : rp(r.paguLama)}</td>
+                <td class="p-2.5 text-right font-mono font-bold text-slate-800 align-top whitespace-nowrap">${rp(r.pagu)}${deltaHtml}</td>
+            </tr>`;
+        }).join('');
+    }
+
+    async function terapkan() {
+        if (!hasilDiff.length || sesiAktif.role !== 'SUPER_ADMIN') return;
+        const sinkronPagu = !!($('chkImpSinkronPagu') && $('chkImpSinkronPagu').checked);
+        const btn = $('btnTerapkanImportRka'), asli = btn.innerHTML;
+        btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Menyimpan ke Supabase...';
+        try {
+            const payloadItems = hasilDiff.map(r => ({
+                kodeSubkeg: r.kodeSubkeg,
+                program: r.program,
+                kegiatan: r.kegiatan,
+                subKegiatan: r.subKegiatan,
+                sumberDana: r.sumberDana,
+                pagu: r.pagu,
+                aktif: r.aktif
+            }));
+            const res = await apiPost({ action: 'referensi_import_bulk', items: payloadItems, sinkronPagu });
+            if (res.status !== 'success') {
+                showToast('Gagal mengimpor RKA: ' + (res.message || ''), 'error');
+                return;
+            }
+            closeModal('modalImportRka');
+            await tarikDataDariServer(false);
+            showToast(`Impor RKA SIPD selesai! Baru: ${res.baru || 0}, Diperbarui: ${res.diperbarui || 0}, Total Pagu Aktif: ${rp(res.totalPaguAktif || 0)}.`, 'success', 5500);
+        } catch (err) {
+            if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error');
+        } finally {
+            btn.disabled = false; btn.innerHTML = asli;
+        }
+    }
+
+    return { buka, bacaFile, renderTabel, terapkan };
+})();
