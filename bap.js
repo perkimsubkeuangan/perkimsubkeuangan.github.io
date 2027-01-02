@@ -1648,8 +1648,7 @@ const BAP = (function () {
     // ========================================================================
     // MODAL MASTER BAP (PPK, DPA, SPD TW I-IV) — DISIMPAN DI SUPABASE
     // ========================================================================
-    function bukaMasterBap() {
-        if (!bolehInput()) { showToast('Hanya STAFF_PPK atau SUPER_ADMIN yang dapat mengubah Master BAP.', 'warning'); return; }
+    function isiFormMasterBap() {
         const m = masterBap();
         const setV = (id, val) => { const el = $(id); if (el) el.value = val || ''; };
         setV('mbapPpkNama', m.ppkNama);
@@ -1663,7 +1662,14 @@ const BAP = (function () {
         setV('mbapSpd3No', m.spd3No); setV('mbapSpd3Tgl', m.spd3Tgl);
         setV('mbapSpd4No', m.spd4No); setV('mbapSpd4Tgl', m.spd4Tgl);
         const thEl = $('mbapJudulTahun'); if (thEl) thEl.textContent = String(CONFIG.TAHUN_ANGGARAN || 2027);
-        openModal('modalMasterBap');
+    }
+
+    function bukaMasterBap() {
+        if (!bolehInput()) { showToast('Hanya STAFF_PPK atau SUPER_ADMIN yang dapat mengubah Master BAP.', 'warning'); return; }
+        isiFormMasterBap();
+        if (typeof bukaModalSuperAdmin === 'function') {
+            bukaModalSuperAdmin('pejabat');
+        }
     }
 
     function simpanMasterBap(ev) {
@@ -1684,7 +1690,7 @@ const BAP = (function () {
             .then(res => {
                 if (res.status !== 'success') { showToast('Gagal menyimpan Master BAP: ' + res.message, 'error'); return; }
                 if (res.masterBap) window.DATABASE_MASTER_BAP = res.masterBap;
-                closeModal('modalMasterBap');
+                if ($('modalMasterBap')) closeModal('modalMasterBap');
                 showToast('Master BAP (PPK, DPA & SPD) berhasil disimpan.');
             })
             .catch(err => { if (String(err.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + err.message, 'error'); })
@@ -1695,7 +1701,7 @@ const BAP = (function () {
         init, setelahLoad, tampilkanTab, renderTabel, resetFilter,
         bukaForm, tutupForm, aturBagianForm, pilihUmBerubah, buatLanjutanDariUm, updateKegiatan, updateSubkegiatan, pilihCvBerubah, generateNomor, simpan,
         preview, ulangiPreview, tutupPreview, editDariPreview, unduhPdf, cetakLangsung, mulaiEdit, hapus,
-        bukaMasterBap, simpanMasterBap,
+        isiFormMasterBap, bukaMasterBap, simpanMasterBap,
         _uji: { hitungInti }
     };
 })();

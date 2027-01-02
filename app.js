@@ -502,21 +502,16 @@ function masukSistem() {
     setVis('li-menu-arsip', bisaLihatArsip());
     setVis('sec-penatausahaan', bisaBuatSpj());
 
-    const sidebarSuperAdmin = document.getElementById('sidebarSuperAdmin');
-    const sidebarMasterPenyedia = document.getElementById('sidebarMasterPenyedia');
-    if (isAdmin) {
-        if (sidebarSuperAdmin) { sidebarSuperAdmin.classList.remove('hidden'); sidebarSuperAdmin.classList.add('flex'); }
-        if (sidebarMasterPenyedia) { sidebarMasterPenyedia.classList.add('hidden'); sidebarMasterPenyedia.classList.remove('flex'); }
-    } else {
-        if (sidebarSuperAdmin) { sidebarSuperAdmin.classList.add('hidden'); sidebarSuperAdmin.classList.remove('flex'); }
-        const bolehKelolaCv = bisaKelolaMasterPenyedia();
-        if (sidebarMasterPenyedia) {
-            sidebarMasterPenyedia.classList.toggle('hidden', !bolehKelolaCv);
-            sidebarMasterPenyedia.classList.toggle('flex', bolehKelolaCv);
-        }
-        const btnSbPb = document.getElementById('liSidebarMasterPb');
-        if (btnSbPb) btnSbPb.classList.toggle('hidden', !bisaKelolaPb());
+    const secMaster = document.getElementById('sec-sidebar-master');
+    const lblSecMst = document.getElementById('lbl-sec-sidebar-master');
+    const lblMenuMst = document.getElementById('lbl-menu-master');
+    const bolehMst = bisaBukaMaster();
+    if (secMaster) {
+        secMaster.classList.toggle('hidden', !bolehMst);
+        secMaster.classList.toggle('flex', bolehMst);
     }
+    if (lblSecMst) lblSecMst.textContent = isAdmin ? 'Administrasi' : 'Data Master';
+    if (lblMenuMst) lblMenuMst.textContent = isAdmin ? 'Pengaturan Master' : (bisaKelolaPb() ? 'Master Penyedia & PB' : (isStafPpk ? 'Master CV & DPA' : 'Master Penyedia'));
 
     const fSpjP = document.getElementById('filterPemilikSpj');
     if (fSpjP) { fSpjP.classList.toggle('hidden', !isPptk); if (!isPptk) { fSpjP.value = 'ALL'; filterPemilikSpj = 'ALL'; } }
@@ -538,13 +533,14 @@ function masukSistem() {
     BAP.init();   // form (modal) & riwayat BAP (tab sidebar "Modul BAP LS")
     let savedMenu = '';
     try { savedMenu = sessionStorage.getItem('sesi_menu_aktif') || ''; } catch (e) {}
-    const menuDiizinkan = ['ALL', 'GU', 'LS', 'BAP', 'PB', 'REKAP_LS', 'DOK_SPM', 'ARSIP'].includes(savedMenu)
+    const menuDiizinkan = ['ALL', 'GU', 'LS', 'BAP', 'PB', 'REKAP_LS', 'DOK_SPM', 'ARSIP', 'MASTER'].includes(savedMenu)
         && !(savedMenu === 'PB' && !bisaLihatPb())
         && !(savedMenu === 'REKAP_LS' && !bisaLihatRekapLs())
         && !(savedMenu === 'DOK_SPM' && !bisaLihatDokSpm())
-        && !(savedMenu === 'ARSIP' && !bisaLihatArsip());
+        && !(savedMenu === 'ARSIP' && !bisaLihatArsip())
+        && !(savedMenu === 'MASTER' && !bisaBukaMaster());
     const tampilanAwal = isStafPpk
-        ? (['REKAP_LS', 'DOK_SPM'].includes(savedMenu) ? savedMenu : 'BAP')
+        ? (['REKAP_LS', 'DOK_SPM', 'MASTER'].includes(savedMenu) ? savedMenu : 'BAP')
         : (isStafKeu ? (['REKAP_LS', 'DOK_SPM'].includes(savedMenu) ? savedMenu : 'ARSIP') : (menuDiizinkan ? savedMenu : (filterJenis || 'ALL')));
     setJenisTampilan(tampilanAwal);
     try {
@@ -637,9 +633,12 @@ function terapkanDataServer_(data, modeRingan, opts) {
     perbaruiBadgeSidebar();
     if (typeof NOTIF !== 'undefined') NOTIF.perbarui(false);
     if (!modeRingan) {
-        const tbAkun = document.getElementById('tabelAkunBody'); if (tbAkun && tbAkun.innerHTML !== '') renderTabelAkunAdmin();
-        const tbPen = document.getElementById('tabelPenyediaBody'); if (tbPen && tbPen.innerHTML !== '') renderTabelPenyediaAdmin();
-        const tbRef = document.getElementById('tabelReferensiBody'); if (tbRef && tbRef.innerHTML !== '') renderTabelReferensiAdmin();
+        perbaruiBadgeMaster3B();
+        const vMst = document.getElementById('viewMaster');
+        if (vMst && !vMst.classList.contains('hidden')) {
+            if (sesiAktif.role === 'SUPER_ADMIN') { renderTabelAkunAdmin(); renderTabelReferensiAdmin(); isiFormSisdur(); }
+            renderTabelPenyediaAdmin();
+        }
     }
 }
 
@@ -914,12 +913,13 @@ function bisaKelolaPb() { return sesiAktif.role === 'BENDAHARA' || sesiAktif.rol
 function bisaKelolaArsip() { return sesiAktif.role === 'STAFF_KEUANGAN' || sesiAktif.role === 'SUPER_ADMIN'; }
 function bisaLihatArsip() { return ['STAFF_KEUANGAN', 'VERIFIKATOR', 'BENDAHARA', 'PIMPINAN', 'SUPER_ADMIN'].includes(sesiAktif.role); }
 function bisaLihatDokSpm() { return ['STAFF_PPK', 'VERIFIKATOR', 'BENDAHARA', 'STAFF_KEUANGAN', 'PIMPINAN', 'SUPER_ADMIN'].includes(sesiAktif.role); }
+function bisaBukaMaster() { return ['SUPER_ADMIN', 'STAFF_PPK', 'VERIFIKATOR', 'BENDAHARA'].includes(sesiAktif.role); }
 function bisaEditItem(item) {
     if (sesiAktif.role === 'SUPER_ADMIN') return true;
     return sesiAktif.role === 'PPTK' && String(item.pptk).trim() === String(sesiAktif.namaLengkap).trim() && (item.status === 'BELUM_DIPROSES' || item.status === 'REVISI' || item.status === 'SUDAH_REVISI');
 }
-function setJenisTampilan(jenis) {
-    if (sesiAktif.role === 'STAFF_PPK' && !['BAP', 'REKAP_LS', 'DOK_SPM'].includes(jenis)) jenis = 'BAP';
+function setJenisTampilan(jenis, subTabMaster) {
+    if (sesiAktif.role === 'STAFF_PPK' && !['BAP', 'REKAP_LS', 'DOK_SPM', 'MASTER'].includes(jenis)) jenis = 'BAP';
     if (sesiAktif.role === 'STAFF_KEUANGAN' && !['ARSIP', 'REKAP_LS', 'DOK_SPM'].includes(jenis)) jenis = 'ARSIP';
     if (jenis === 'REKAP_LS' && !bisaLihatRekapLs()) {
         showToast('Menu Rekap Pencairan LS tidak tersedia untuk peran Anda.', 'warning');
@@ -937,6 +937,10 @@ function setJenisTampilan(jenis) {
         showToast('Menu Kelengkapan SPP/SPM tidak tersedia untuk peran Anda.', 'warning');
         return;
     }
+    if (jenis === 'MASTER' && !bisaBukaMaster()) {
+        showToast('Menu Pengaturan Master tidak tersedia untuk peran Anda.', 'warning');
+        return;
+    }
     tutupMobileSidebar();
     try { sessionStorage.setItem('sesi_menu_aktif', jenis); } catch (e) {}
     const modeBap = (jenis === 'BAP');
@@ -944,7 +948,20 @@ function setJenisTampilan(jenis) {
     const modeDokSpm = (jenis === 'DOK_SPM');
     const modeArsip = (jenis === 'ARSIP');
     const modePb = (jenis === 'PB');
-    if (!modeBap && !modeRekapLs && !modeDokSpm && !modeArsip && !modePb) {
+    const modeMaster = (jenis === 'MASTER');
+
+    // Auto-Lipat Sidebar Biru Cerah SIPD (68px) saat membuka Pengaturan Master Halaman Penuh
+    if (window.innerWidth >= 768) {
+        if (modeMaster) {
+            setSidebarCollapsed(true, false);
+        } else {
+            let prefLipat = false;
+            try { prefLipat = localStorage.getItem('erp_sidebar_collapsed') === '1'; } catch (e) {}
+            setSidebarCollapsed(prefLipat, false);
+        }
+    }
+
+    if (!modeBap && !modeRekapLs && !modeDokSpm && !modeArsip && !modePb && !modeMaster) {
         filterJenis = jenis;
         filterStatus = 'ALL';
         const selSt = document.getElementById('selectStatusSpj'); if (selSt) selSt.value = 'ALL';
@@ -965,7 +982,8 @@ function setJenisTampilan(jenis) {
         DOK_SPM: 'Penatausahaan SPJ › Kelengkapan SPP / SPM',
         PB: 'Pencairan & Arsip › Pindahbuku & BKU',
         REKAP_LS: 'Pencairan & Arsip › Rekap Pencairan LS',
-        ARSIP: 'Pencairan & Arsip › Arsip SPJ Clear'
+        ARSIP: 'Pencairan & Arsip › Arsip SPJ Clear',
+        MASTER: 'Administrasi › Pengaturan Master Sistem (Paket 3B)'
     };
     const bc = document.getElementById('topbar-breadcrumb');
     if (bc) bc.textContent = crumbMap[jenis] || 'Monitoring › Dashboard Utama';
@@ -982,6 +1000,21 @@ function setJenisTampilan(jenis) {
     if (vPb) vPb.classList.toggle('hidden', !modePb);
     const vDokSpm = document.getElementById('viewDokSpm');
     if (vDokSpm) vDokSpm.classList.toggle('hidden', !modeDokSpm);
+    const vMaster = document.getElementById('viewMaster');
+    if (vMaster) vMaster.classList.toggle('hidden', !modeMaster);
+
+    if (modeMaster) {
+        const vSpj = document.getElementById('viewSpj'); if (vSpj) vSpj.classList.add('hidden');
+        const vBap = document.getElementById('viewBap'); if (vBap) vBap.classList.add('hidden');
+        const hAksi = document.getElementById('headerAksiSpj'); if (hAksi) hAksi.classList.add('hidden');
+        const isAdmin = sesiAktif.role === 'SUPER_ADMIN';
+        if (title) title.innerText = isAdmin ? 'Pengaturan Master Sistem' : 'Data Master Sistem';
+        if (sub) sub.innerText = isAdmin
+            ? 'Pusat pengaturan 8 sub-menu Paket 3B: Pegawai/Akun, Sub Kegiatan SIPD, Pagu & Aturan Sisdur 2027, Pejabat/DPA/SPD, Mitra, Log & Kesehatan DB'
+            : 'Pengelolaan data master sesuai kewenangan peran Anda';
+        siapkanHalamanMaster_(subTabMaster);
+        return;
+    }
 
     if (modeRekapLs) {
         const vSpj = document.getElementById('viewSpj'); if (vSpj) vSpj.classList.add('hidden');
@@ -1179,102 +1212,241 @@ function bisaKelolaMasterPenyedia() {
     return ['SUPER_ADMIN', 'STAFF_PPK', 'VERIFIKATOR', 'BENDAHARA'].includes(sesiAktif.role);
 }
 
-function switchTabAdmin(tabName) {
+let filterAkunMaster = 'ALL_AKTIF';
+let filterRefMaster = 'ALL';
+let tabMasterAktif = '';
+
+function toggleFormMaster(idWrap, paksaBuka) {
+    const el = document.getElementById(idWrap);
+    if (!el) return;
+    if (paksaBuka === true) el.classList.remove('hidden');
+    else if (paksaBuka === false) el.classList.add('hidden');
+    else el.classList.toggle('hidden');
+    if (!el.classList.contains('hidden')) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+}
+
+function perbaruiBadgeMaster3B() {
+    const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+    const ak = Array.isArray(window.DATABASE_AKUN) ? window.DATABASE_AKUN : [];
+    const refDet = Array.isArray(window.DATABASE_REFERENSI_DETAIL) && window.DATABASE_REFERENSI_DETAIL.length
+        ? window.DATABASE_REFERENSI_DETAIL : daftarReferensiFlat();
+    const pen = Array.isArray(window.DATABASE_PENYEDIA) ? window.DATABASE_PENYEDIA : [];
+    const pbPen = Array.isArray(window.DATABASE_PB_PENERIMA) ? window.DATABASE_PB_PENERIMA.filter(p => String(p.status || 'AKTIF').toUpperCase() !== 'NONAKTIF') : [];
+    setT('m3bCntAkun', ak.length);
+    setT('m3bCntRef', refDet.length);
+    setT('m3bCntPen', pen.length);
+    if (pbPen.length > 0) setT('m3bCntPbPen', pbPen.length);
+}
+
+function siapkanHalamanMaster_(tabAwal) {
     const isAdmin = sesiAktif.role === 'SUPER_ADMIN';
     const isPbMgr = bisaKelolaPb();
-    const allowedNonAdmin = isPbMgr ? ['penyedia', 'pb_config', 'pb_penerima'] : ['penyedia'];
-    if (!isAdmin && !allowedNonAdmin.includes(tabName)) tabName = 'penyedia';
-    document.querySelectorAll('.admin-tab-content').forEach(el => { el.classList.add('hidden'); el.classList.remove('flex'); });
-    document.querySelectorAll('.admin-tab-btn').forEach(el => {
-        el.classList.remove('bg-sipd-navy', 'text-white', 'font-bold');
-        el.classList.add('text-slate-600', 'hover:bg-slate-100', 'font-medium');
+    const isBapMgr = sesiAktif.role === 'STAFF_PPK' || isAdmin;
+    const isPejabatMgr = isAdmin || isPbMgr || isBapMgr;
+
+    const dd = document.getElementById('profileDropdown'); if (dd) dd.classList.add('hidden');
+
+    document.querySelectorAll('#viewMaster .admin-only-tab').forEach(el => el.classList.toggle('hidden', !isAdmin));
+    document.querySelectorAll('#viewMaster .pb-mgr-tab').forEach(el => el.classList.toggle('hidden', !isPbMgr));
+    document.querySelectorAll('#viewMaster .pejabat-tab').forEach(el => el.classList.toggle('hidden', !isPejabatMgr));
+
+    // Atur kartu 1-Pintu di sub-menu Pejabat sesuai role
+    const cPb = document.getElementById('cardPejabatPb');
+    const cBap = document.getElementById('cardPejabatBap');
+    if (cPb) cPb.classList.toggle('hidden', !isPbMgr);
+    if (cBap) cBap.classList.toggle('hidden', !isBapMgr);
+
+    perbaruiBadgeMaster3B();
+
+    let t = tabAwal || '';
+    if (!t) {
+        try { t = sessionStorage.getItem('sesi_master_subtab') || ''; } catch (e) {}
+    }
+    if (t === 'pptk') t = 'akun';
+    if (t === 'pb_config') t = 'pejabat';
+    const defTab = isAdmin ? (t || 'akun') : (t || 'penyedia');
+    switchTabAdmin(defTab);
+}
+
+function bukaModalSuperAdmin(tabAwal) {
+    if (!bisaBukaMaster()) {
+        showToast('Anda tidak memiliki hak membuka Pengaturan Master.', 'warning');
+        return;
+    }
+    setJenisTampilan('MASTER', tabAwal);
+}
+window.bukaPanelAdmin = bukaModalSuperAdmin;
+
+function switchTabAdmin(tabName) {
+    if (tabName === 'pptk') tabName = 'akun';
+    if (tabName === 'pb_config') tabName = 'pejabat';
+
+    const isAdmin = sesiAktif.role === 'SUPER_ADMIN';
+    const isPbMgr = bisaKelolaPb();
+    const isBapMgr = sesiAktif.role === 'STAFF_PPK' || isAdmin;
+    const allowed = ['penyedia'];
+    if (isPbMgr) allowed.push('pejabat', 'pb_penerima');
+    if (isBapMgr && !allowed.includes('pejabat')) allowed.push('pejabat');
+    if (isAdmin) allowed.push('akun', 'referensi', 'sisdur', 'log', 'kesehatan');
+    if (!allowed.includes(tabName)) tabName = isAdmin ? 'akun' : 'penyedia';
+
+    tabMasterAktif = tabName;
+    try { sessionStorage.setItem('sesi_master_subtab', tabName); } catch (e) {}
+
+    document.querySelectorAll('#viewMaster .admin-tab-content').forEach(el => {
+        el.classList.add('hidden'); el.classList.remove('flex');
     });
-    const activeTab = document.getElementById(`tab-content-${tabName}`); const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+    document.querySelectorAll('#viewMaster .admin-tab-btn').forEach(el => {
+        el.classList.remove('bg-sipd-blue', 'text-white', 'font-bold', 'shadow-sm');
+        el.classList.add('text-slate-600', 'hover:bg-blue-50/70', 'font-semibold');
+        const cnt = el.querySelector('.m3b-cnt');
+        if (cnt) { cnt.classList.remove('bg-white/25', 'text-white'); }
+    });
+
+    const activeTab = document.getElementById(`tab-content-${tabName}`);
+    const activeBtn = document.getElementById(`tab-btn-${tabName}`);
     if (activeTab) { activeTab.classList.remove('hidden'); activeTab.classList.add('flex'); }
     if (activeBtn) {
-        activeBtn.classList.remove('text-slate-600', 'hover:bg-slate-100', 'font-medium');
-        activeBtn.classList.add('bg-sipd-navy', 'text-white', 'font-bold');
+        activeBtn.classList.remove('text-slate-600', 'hover:bg-blue-50/70', 'font-semibold');
+        activeBtn.classList.add('bg-sipd-blue', 'text-white', 'font-bold', 'shadow-sm');
+        const cnt = activeBtn.querySelector('.m3b-cnt');
+        if (cnt) { cnt.classList.add('bg-white/25', 'text-white'); }
     }
-    if (tabName === 'penyedia') renderTabelPenyediaAdmin();
+
+    const labelSub = {
+        akun: 'Akun & PPTK Terpadu',
+        referensi: 'Program & Sub Kegiatan SIPD',
+        sisdur: 'Pagu & Aturan Sisdur TA 2027',
+        pejabat: 'Pejabat, Kop Dinas, DPA & SPD (1 Pintu)',
+        penyedia: 'Master Penyedia / CV',
+        pb_penerima: 'Master Penerima PB',
+        log: 'Log Aktivitas Sistem',
+        kesehatan: 'Backup & Kesehatan Database'
+    };
+    const bc = document.getElementById('topbar-breadcrumb');
+    if (bc) bc.textContent = 'Administrasi › Pengaturan Master › ' + (labelSub[tabName] || tabName);
+
+    if (tabName === 'akun') renderTabelAkunAdmin();
     else if (tabName === 'referensi') renderTabelReferensiAdmin();
+    else if (tabName === 'sisdur') isiFormSisdur();
+    else if (tabName === 'penyedia') renderTabelPenyediaAdmin();
     else if (tabName === 'log') muatLogSistemAdmin();
-    else if ((tabName === 'pb_config' || tabName === 'pb_penerima') && typeof PB !== 'undefined') {
-        PB.pastikanDimuat().then(() => { PB.isiFormConfigPb(); PB.renderMasterPenerima(); });
+    else if (tabName === 'kesehatan') muatKesehatanSistem(false);
+    else if (tabName === 'pejabat') {
+        if (typeof BAP !== 'undefined' && typeof BAP.isiFormMasterBap === 'function') BAP.isiFormMasterBap();
+        if (isPbMgr && typeof PB !== 'undefined') PB.pastikanDimuat().then(() => { PB.isiFormConfigPb(); });
+    } else if (tabName === 'pb_penerima' && typeof PB !== 'undefined') {
+        PB.pastikanDimuat().then(() => { PB.renderMasterPenerima(); });
     }
+}
+
+// ============================================================================
+// SUB-MENU 1: AKUN & PPTK TERPADU
+// ============================================================================
+function setFilterAkunMaster(f) {
+    filterAkunMaster = f || 'ALL_AKTIF';
+    document.querySelectorAll('.fakun-btn').forEach(b => {
+        const on = b.getAttribute('data-fakun') === filterAkunMaster;
+        b.className = 'fakun-btn px-2.5 py-1 rounded-md text-[11px] transition-colors '
+            + (on ? 'font-bold bg-sipd-blue text-white shadow-sm' : 'font-semibold bg-white border border-slate-300 text-slate-600 hover:bg-blue-50');
+    });
+    renderTabelAkunAdmin();
 }
 
 function infoPasswordAkun(akun) {
     if (!akun.username) return '<span class="text-slate-400 text-[10px]">-</span>';
-    const peta = { HASH: ['bg-emerald-50 text-emerald-700 border-emerald-200', 'Ter-hash ✔'], TEKS_BIASA: ['bg-red-50 text-red-700 border-red-200', 'Teks biasa ⚠'], KOSONG: ['bg-slate-100 text-slate-600 border-slate-200', 'Belum ada'] };
+    const peta = { HASH: ['bg-emerald-50 text-emerald-700 border-emerald-200', 'Hash Aman ✓'], TEKS_BIASA: ['bg-red-50 text-red-700 border-red-200', 'Teks biasa ⚠'], KOSONG: ['bg-slate-100 text-slate-600 border-slate-200', 'Belum ada'] };
     const f = peta[akun.passwordFormat] || peta.KOSONG;
-    let html = `<span class="px-2 py-0.5 ${f[0]} border rounded text-[9px] font-bold">${f[1]}</span>`;
-    if (akun.passwordDefault) html += ` <span class="px-2 py-0.5 bg-red-600 text-white rounded text-[9px] font-bold">Password default</span>`;
-    html += `<div class="text-[9px] text-slate-400 mt-0.5">${akun.passwordDiubah ? 'Diubah: ' + escapeHtml(akun.passwordDiubah) + (akun.passwordDiubahOleh ? '<br>oleh ' + escapeHtml(akun.passwordDiubahOleh) : '') : 'Perubahan belum tercatat'}</div>`;
-    if (akun.roleValid === false) html += '<div class="text-[9px] text-red-600 font-bold mt-0.5">ROLE TIDAK VALID — ubah ke salah satu dari 7 role</div>';
+    let html = `<span class="px-1.5 py-0.5 ${f[0]} border rounded text-[9px] font-bold">${f[1]}</span>`;
+    if (akun.passwordDefault) html += ` <span class="px-1.5 py-0.5 bg-red-600 text-white rounded text-[9px] font-bold">Default</span>`;
     return html;
 }
 
 function badgeStatusAkun(status) {
     return String(status || 'AKTIF').toUpperCase() === 'NONAKTIF'
-        ? '<span class="px-2 py-0.5 bg-red-50 text-red-700 border border-red-200 rounded text-[9px] font-bold">NONAKTIF</span>'
-        : '<span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[9px] font-bold">AKTIF</span>';
+        ? '<span class="px-2 py-0.5 bg-red-50 text-red-700 border border-red-200 rounded-full text-[9px] font-bold">NONAKTIF</span>'
+        : '<span class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-[9px] font-bold">● AKTIF</span>';
 }
 
 function renderTabelAkunAdmin() {
-    const tbody = document.getElementById('tabelAkunBody'); const tbPptk = document.getElementById('tabelPptkBody');
-    if (!tbody || !tbPptk) return;
-    const rowsAkun = [], rowsPptk = [];
-    (window.DATABASE_AKUN || []).forEach((akun, index) => {
-        const nama = escapeHtml(akun.namaLengkap);
-        const nonaktif = String(akun.status || 'AKTIF').toUpperCase() === 'NONAKTIF';
-        const rowDim = nonaktif ? 'bg-slate-50/70 opacity-75' : '';
-        const kontakTxt = [akun.email, akun.wa].filter(Boolean).map(escapeHtml).join(' · ');
-        const unitTxt = akun.unitKerja ? `<div class="text-[10px] text-slate-400 font-normal mt-0.5">${escapeHtml(akun.unitKerja)}</div>` : '';
-        const btnToggle = nonaktif
-            ? `<button onclick="toggleStatusAkun(${index})" title="Aktifkan kembali akun" class="px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[10px] font-bold hover:bg-emerald-100 mr-1"><i class="fa-solid fa-power-off"></i></button>`
-            : `<button onclick="toggleStatusAkun(${index})" title="Nonaktifkan akun (putus akses &amp; jaga riwayat)" class="px-2 py-1 bg-slate-100 text-slate-600 border border-slate-300 rounded text-[10px] font-bold hover:bg-red-50 hover:text-red-600 hover:border-red-200 mr-1"><i class="fa-solid fa-power-off"></i></button>`;
+    const tbody = document.getElementById('tabelAkunBody');
+    if (!tbody) return;
+    perbaruiBadgeMaster3B();
+    const q = (document.getElementById('cariMasterAkun') ? document.getElementById('cariMasterAkun').value : '').trim().toLowerCase();
+    const semua = window.DATABASE_AKUN || [];
 
-        if (akun.role === 'PPTK') {
-            rowsPptk.push(`
-            <tr class="hover:bg-slate-50 transition-colors ${rowDim}">
-                <td class="p-3 px-4 border-b border-slate-200 font-bold text-slate-800 text-xs">${nama}${unitTxt}</td>
-                <td class="p-3 px-4 border-b border-slate-200 text-slate-500 text-[11px]"><div class="font-mono">${escapeHtml(akun.nip || '-')}</div>${kontakTxt ? `<div class="text-[10px] text-slate-400 mt-0.5">${kontakTxt}</div>` : ''}</td>
-                <td class="p-3 px-4 border-b border-slate-200 text-center whitespace-nowrap">${badgeStatusAkun(akun.status)}</td>
-                <td class="p-3 px-4 border-b border-slate-200 text-center whitespace-nowrap">
-                    ${btnToggle}<button onclick="editDataPptk(${index})" title="Edit PPTK" class="px-2 py-1 bg-amber-50 text-amber-600 border border-amber-200 rounded text-[10px] font-bold hover:bg-amber-100"><i class="fa-solid fa-pen"></i></button>
-                    <button onclick="hapusDataAkun(${index})" title="Hapus permanen" class="px-2 py-1 bg-red-50 text-red-600 border border-red-200 rounded text-[10px] font-bold hover:bg-red-100 ml-1"><i class="fa-solid fa-trash"></i></button>
-                </td>
-            </tr>`);
+    const rows = [];
+    semua.forEach((akun, index) => {
+        const nonaktif = String(akun.status || 'AKTIF').toUpperCase() === 'NONAKTIF';
+        if (filterAkunMaster === 'ALL_AKTIF' && nonaktif) return;
+        if (filterAkunMaster === 'NONAKTIF' && !nonaktif) return;
+        if (filterAkunMaster === 'PPTK' && (nonaktif || akun.role !== 'PPTK')) return;
+        if (filterAkunMaster === 'VERIF' && (nonaktif || akun.role !== 'VERIFIKATOR')) return;
+        if (filterAkunMaster === 'KEU' && (nonaktif || !String(akun.unitKerja || '').toLowerCase().includes('keuangan'))) return;
+
+        if (q) {
+            const hay = `${akun.namaLengkap} ${akun.username} ${akun.nip} ${akun.role} ${akun.unitKerja} ${akun.jabatan || ''} ${akun.pangkatGol || ''} ${akun.wa || ''} ${akun.email || ''}`.toLowerCase();
+            if (!hay.includes(q)) return;
         }
-        const warna = { SUPER_ADMIN: 'bg-amber-50 text-amber-700 border-amber-200', PPTK: 'bg-blue-50 text-blue-700 border-blue-200', STAFF_PPK: 'bg-purple-50 text-purple-700 border-purple-200', VERIFIKATOR: 'bg-emerald-50 text-emerald-700 border-emerald-200', BENDAHARA: 'bg-teal-50 text-teal-700 border-teal-200', STAFF_KEUANGAN: 'bg-sky-50 text-sky-700 border-sky-200' }[akun.role] || 'bg-slate-100 text-slate-700 border-slate-200';
-        const roleBadge = `<span class="px-2.5 py-1 ${warna} text-[10px] font-bold rounded-md border">${escapeHtml(akun.role)}</span>`;
-        const infoPw = infoPasswordAkun(akun);
-        const tombolUji = akun.username ? `<button onclick="bukaUjiPassword(${index})" title="Uji kecocokan password" class="px-2 py-1 bg-sky-50 text-sky-700 border border-sky-200 rounded text-[10px] font-bold hover:bg-sky-100 mr-1"><i class="fa-solid fa-key"></i></button>` : '';
-        const tombolBukaKunci = (akun.username && !nonaktif)
-            ? `<button onclick="bukaKunciLoginAkun(${index})" title="Buka kunci login (reset jeda 15 menit salah password)" class="px-2 py-1 bg-teal-50 text-teal-700 border border-teal-200 rounded text-[10px] font-bold hover:bg-teal-100 mr-1"><i class="fa-solid fa-unlock"></i></button>` : '';
-        const tombolCabut = (akun.username && !nonaktif && akun.username.toLowerCase() !== String(sesiAktif.username || '').toLowerCase())
-            ? `<button onclick="cabutSesiAkun(${index})" title="Keluarkan paksa (cabut sesi aktif)" class="px-2 py-1 bg-purple-50 text-purple-700 border border-purple-200 rounded text-[10px] font-bold hover:bg-purple-100 mr-1"><i class="fa-solid fa-right-from-bracket"></i></button>` : '';
-        const identitasLogin = akun.username
-            ? `<div class="text-blue-600 font-bold font-mono">${escapeHtml(akun.username)}</div>`
-            : `<div class="text-red-500 italic text-[10px]">Belum Punya Akun</div>`;
-        rowsAkun.push(`
-            <tr class="hover:bg-slate-50 transition-colors ${rowDim}">
-                <td class="p-3 px-4 border-b border-slate-200 font-bold text-slate-800 text-xs">${nama}${unitTxt}${kontakTxt ? `<div class="text-[10px] text-slate-400 font-normal">${kontakTxt}</div>` : ''}</td>
-                <td class="p-3 px-4 border-b border-slate-200 text-slate-500 text-[11px]">${identitasLogin}<div class="mt-1">${badgeStatusAkun(akun.status)}</div></td>
-                <td class="p-3 px-4 border-b border-slate-200 text-xs">${roleBadge}</td>
-                <td class="p-3 px-4 border-b border-slate-200 text-xs">${infoPw}</td>
-                <td class="p-3 px-4 border-b border-slate-200 text-center whitespace-nowrap">
-                    ${tombolUji}${tombolBukaKunci}${tombolCabut}${btnToggle}<button onclick="editDataAkun(${index})" title="Edit akun" class="px-2 py-1 bg-amber-50 text-amber-600 border border-amber-200 rounded text-[10px] font-bold hover:bg-amber-100"><i class="fa-solid fa-pen"></i></button>
-                    <button onclick="hapusDataAkun(${index})" title="Hapus permanen" class="px-2 py-1 bg-red-50 text-red-600 border border-red-200 rounded text-[10px] font-bold hover:bg-red-100 ml-1"><i class="fa-solid fa-trash"></i></button>
-                </td>
-            </tr>`);
+
+        const nama = escapeHtml(akun.namaLengkap);
+        const rowDim = nonaktif ? 'bg-slate-50 opacity-70' : 'hover:bg-blue-50/30';
+        const subJab = [akun.jabatan, akun.pangkatGol].filter(Boolean).map(escapeHtml).join(' · ');
+        const unitBadge = akun.unitKerja ? `<span class="text-[10px] text-slate-500">${escapeHtml(akun.unitKerja)}</span>` : '';
+        const warna = {
+            SUPER_ADMIN: 'bg-amber-50 text-amber-800 border-amber-300',
+            PPTK: 'bg-blue-50 text-blue-700 border-blue-200',
+            STAFF_PPK: 'bg-purple-50 text-purple-700 border-purple-200',
+            VERIFIKATOR: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            BENDAHARA: 'bg-teal-50 text-teal-700 border-teal-200',
+            STAFF_KEUANGAN: 'bg-sky-50 text-sky-700 border-sky-200',
+            PIMPINAN: 'bg-slate-100 text-slate-800 border-slate-300'
+        }[akun.role] || 'bg-slate-100 text-slate-700 border-slate-200';
+        const roleBadge = `<span class="px-2 py-0.5 ${warna} text-[9.5px] font-extrabold rounded border">${escapeHtml(akun.role)}</span>`;
+        const tautanBadge = akun.akunTerkait
+            ? `<div class="text-[9.5px] text-amber-700 font-bold mt-1"><i class="fa-solid fa-repeat me-1"></i>Tautan: ${escapeHtml(akun.akunTerkait)}</div>`
+            : '';
+        const kontakHtml = [akun.wa ? `<i class="fa-brands fa-whatsapp text-emerald-600 me-1"></i>${escapeHtml(akun.wa)}` : '', akun.email ? `<i class="fa-regular fa-envelope text-blue-500 me-1"></i>${escapeHtml(akun.email)}` : ''].filter(Boolean).join('<br>');
+
+        const btnToggle = nonaktif
+            ? `<button type="button" onclick="toggleStatusAkun(${index})" title="Aktifkan kembali akun" class="px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[10px] font-bold hover:bg-emerald-100"><i class="fa-solid fa-power-off"></i></button>`
+            : `<button type="button" onclick="toggleStatusAkun(${index})" title="Nonaktifkan pegawai mutasi/pensiun" class="px-2 py-1 bg-slate-100 text-slate-600 border border-slate-300 rounded text-[10px] font-bold hover:bg-red-50 hover:text-red-600 hover:border-red-200"><i class="fa-solid fa-power-off"></i></button>`;
+        const tombolUji = akun.username ? `<button type="button" onclick="bukaUjiPassword(${index})" title="Uji kecocokan password" class="px-2 py-1 bg-sky-50 text-sky-700 border border-sky-200 rounded text-[10px] font-bold hover:bg-sky-100"><i class="fa-solid fa-key"></i></button>` : '';
+        const tombolBukaKunci = (akun.username && !nonaktif) ? `<button type="button" onclick="bukaKunciLoginAkun(${index})" title="Buka kunci login (reset jeda 15 mnt)" class="px-2 py-1 bg-teal-50 text-teal-700 border border-teal-200 rounded text-[10px] font-bold hover:bg-teal-100"><i class="fa-solid fa-unlock"></i></button>` : '';
+        const tombolCabut = (akun.username && !nonaktif && akun.username.toLowerCase() !== String(sesiAktif.username || '').toLowerCase()) ? `<button type="button" onclick="cabutSesiAkun(${index})" title="Cabut sesi aktif paksa" class="px-2 py-1 bg-purple-50 text-purple-700 border border-purple-200 rounded text-[10px] font-bold hover:bg-purple-100"><i class="fa-solid fa-right-from-bracket"></i></button>` : '';
+
+        rows.push(`<tr class="${rowDim} transition-colors">
+            <td class="p-3 align-top">
+                <div class="font-bold text-slate-800">${nama}</div>
+                ${subJab ? `<div class="text-[10px] text-slate-500 mt-0.5">${subJab}</div>` : ''}
+                ${unitBadge ? `<div class="mt-0.5">${unitBadge}</div>` : ''}
+            </td>
+            <td class="p-3 align-top whitespace-nowrap">
+                <div class="font-mono font-bold text-sipd-blueMid">${escapeHtml(akun.username || '(belum ada)')}</div>
+                <div class="font-mono text-[10px] text-slate-400 mt-0.5">${akun.nip ? 'NIP ' + escapeHtml(akun.nip) : '-'}</div>
+                <div class="mt-1">${badgeStatusAkun(akun.status)}</div>
+            </td>
+            <td class="p-3 align-top whitespace-nowrap">${roleBadge}${tautanBadge}</td>
+            <td class="p-3 align-top">
+                <div>${infoPasswordAkun(akun)}</div>
+                ${kontakHtml ? `<div class="text-[10px] text-slate-600 mt-1 leading-snug">${kontakHtml}</div>` : ''}
+            </td>
+            <td class="p-3 text-center align-top whitespace-nowrap">
+                <div class="inline-flex flex-wrap justify-center gap-1">
+                    <button type="button" onclick="editDataAkun(${index})" title="Edit akun" class="px-2 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded text-[10px] font-bold hover:bg-amber-100"><i class="fa-solid fa-pen"></i></button>
+                    ${tombolUji}${tombolBukaKunci}${tombolCabut}${btnToggle}
+                    <button type="button" onclick="hapusDataAkun(${index})" title="Hapus permanen" class="px-2 py-1 bg-red-50 text-red-600 border border-red-200 rounded text-[10px] font-bold hover:bg-red-100"><i class="fa-solid fa-trash"></i></button>
+                </div>
+            </td>
+        </tr>`);
     });
-    tbPptk.innerHTML = rowsPptk.join('');
-    tbody.innerHTML = rowsAkun.join('');
+
+    tbody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="5" class="text-center py-8 text-slate-400 font-medium">Tidak ada akun yang cocok dengan filter saat ini.</td></tr>';
     isiDropdownPptkUtama();
 }
 
-// Kirim perubahan akun ke server (server yang meng-hash password & memeriksa hak akses)
 function kirimAkunKeServer(payload, pesanSukses, btnId, pesanBusy) {
     const btn = typeof btnId === 'string' ? document.getElementById(btnId) : btnId;
     const asli = btn ? btn.innerHTML : '';
@@ -1297,73 +1469,66 @@ function kirimAkunKeServer(payload, pesanSukses, btnId, pesanBusy) {
         });
 }
 
-function simpanDataPptk() {
-    const nama = document.getElementById('pptkNama').value.trim(); const nip = document.getElementById('pptkNip').value.trim();
-    const unitKerja = document.getElementById('pptkUnit') ? document.getElementById('pptkUnit').value : '';
-    const email = document.getElementById('pptkEmail') ? document.getElementById('pptkEmail').value.trim() : '';
-    const wa = document.getElementById('pptkWa') ? document.getElementById('pptkWa').value.trim() : '';
-    if (!nama) { showToast('Nama Lengkap wajib diisi!', 'warning'); return; }
-    const lama = editIndexPptk > -1 ? window.DATABASE_AKUN[editIndexPptk] : null;
-    kirimAkunKeServer({
-        action: 'akun_simpan', namaLama: lama ? lama.namaLengkap : '', namaLengkap: nama,
-        username: lama ? lama.username : '', role: lama ? lama.role : 'PPTK', nip: nip, password: '',
-        status: lama ? (lama.status || 'AKTIF') : 'AKTIF', unitKerja: unitKerja, email: email, wa: wa
-    }, 'Data PPTK tersimpan.', 'btnSimpanPptk').then(ok => { if (ok) resetFormPptk(); });
-}
-function editDataPptk(index) {
-    editIndexPptk = index; const ak = window.DATABASE_AKUN[index];
-    document.getElementById('titleFormPptk').innerHTML = `<i class="fa-solid fa-pen text-emerald-600"></i> Edit Data PPTK`;
-    document.getElementById('pptkNama').value = ak.namaLengkap || ""; document.getElementById('pptkNip').value = ak.nip || "";
-    if (document.getElementById('pptkUnit')) document.getElementById('pptkUnit').value = ak.unitKerja || "";
-    if (document.getElementById('pptkEmail')) document.getElementById('pptkEmail').value = ak.email || "";
-    if (document.getElementById('pptkWa')) document.getElementById('pptkWa').value = ak.wa || "";
-}
-function resetFormPptk() {
-    editIndexPptk = -1; document.getElementById('titleFormPptk').innerHTML = `<i class="fa-solid fa-plus-circle text-emerald-600"></i> Tambah / Edit PPTK`;
-    document.getElementById('pptkNama').value = ""; document.getElementById('pptkNip').value = "";
-    if (document.getElementById('pptkUnit')) document.getElementById('pptkUnit').value = "";
-    if (document.getElementById('pptkEmail')) document.getElementById('pptkEmail').value = "";
-    if (document.getElementById('pptkWa')) document.getElementById('pptkWa').value = "";
-}
-
 function simpanDataAkun() {
-    const nama = document.getElementById('akunNama').value.trim(); const user = document.getElementById('akunUsername').value.trim().toLowerCase();
-    const pass = document.getElementById('akunPassword').value; const role = document.getElementById('akunRole').value;
+    const nama = document.getElementById('akunNama').value.trim();
+    const user = document.getElementById('akunUsername').value.trim().toLowerCase();
+    const pass = document.getElementById('akunPassword').value;
+    const role = document.getElementById('akunRole').value;
+    const nip = document.getElementById('akunNip') ? document.getElementById('akunNip').value.trim() : '';
+    const jabatan = document.getElementById('akunJabatan') ? document.getElementById('akunJabatan').value.trim() : '';
+    const pangkatGol = document.getElementById('akunPangkat') ? document.getElementById('akunPangkat').value.trim() : '';
+    const statusKepegawaian = document.getElementById('akunStatPeg') ? document.getElementById('akunStatPeg').value : '';
     const status = document.getElementById('akunStatus') ? document.getElementById('akunStatus').value : 'AKTIF';
     const unitKerja = document.getElementById('akunUnit') ? document.getElementById('akunUnit').value : '';
     const email = document.getElementById('akunEmail') ? document.getElementById('akunEmail').value.trim() : '';
     const wa = document.getElementById('akunWa') ? document.getElementById('akunWa').value.trim() : '';
+    const akunTerkait = document.getElementById('akunTerkait') ? document.getElementById('akunTerkait').value.trim().toLowerCase() : '';
     const lama = editIndexAkun > -1 ? window.DATABASE_AKUN[editIndexAkun] : null;
     if (!nama || !user) { showToast('Nama dan username wajib diisi!', 'warning'); return; }
     if (!lama && pass.length < 8) { showToast('Password akun baru minimal 8 karakter.', 'warning'); return; }
     if (pass && pass.length < 8) { showToast('Password minimal 8 karakter.', 'warning'); return; }
     kirimAkunKeServer({
         action: 'akun_simpan', namaLama: lama ? lama.namaLengkap : '', namaLengkap: nama,
-        username: user, password: pass, role: role, nip: lama ? lama.nip : '',
-        status: status, unitKerja: unitKerja, email: email, wa: wa
-    }, 'Akun tersimpan.', 'btnSimpanAkun').then(ok => { if (ok) resetFormAkun(); });
+        username: user, password: pass, role, nip, jabatan, pangkatGol, statusKepegawaian,
+        status, unitKerja, email, wa, akunTerkait
+    }, 'Data akun tersimpan.', 'btnSimpanAkun').then(ok => {
+        if (ok) { resetFormAkun(); toggleFormMaster('wrapFormAkun', false); }
+    });
 }
+
 function editDataAkun(index) {
-    editIndexAkun = index; const ak = window.DATABASE_AKUN[index];
-    document.getElementById('titleFormAkun').innerHTML = `<i class="fa-solid fa-pen text-blue-600"></i> Buat / Edit Detail Akun`;
-    document.getElementById('akunNama').value = ak.namaLengkap || ""; document.getElementById('akunUsername').value = ak.username || "";
-    const pw = document.getElementById('akunPassword'); pw.value = ""; pw.placeholder = "Kosongkan jika tidak diubah";
-    document.getElementById('akunRole').value = ak.role || "PPTK";
-    if (document.getElementById('akunStatus')) document.getElementById('akunStatus').value = ak.status || "AKTIF";
-    if (document.getElementById('akunUnit')) document.getElementById('akunUnit').value = ak.unitKerja || "";
-    if (document.getElementById('akunEmail')) document.getElementById('akunEmail').value = ak.email || "";
-    if (document.getElementById('akunWa')) document.getElementById('akunWa').value = ak.wa || "";
+    editIndexAkun = index; const ak = window.DATABASE_AKUN[index]; if (!ak) return;
+    document.getElementById('titleFormAkun').innerHTML = `<i class="fa-solid fa-pen text-amber-600 me-1"></i> Edit Akun: ${escapeHtml(ak.namaLengkap)}`;
+    document.getElementById('akunNama').value = ak.namaLengkap || '';
+    document.getElementById('akunUsername').value = ak.username || '';
+    const pw = document.getElementById('akunPassword'); pw.value = ''; pw.placeholder = 'Kosongkan jika tidak diubah';
+    document.getElementById('akunRole').value = ak.role || 'PPTK';
+    if (document.getElementById('akunNip')) document.getElementById('akunNip').value = ak.nip || '';
+    if (document.getElementById('akunJabatan')) document.getElementById('akunJabatan').value = ak.jabatan || '';
+    if (document.getElementById('akunPangkat')) document.getElementById('akunPangkat').value = ak.pangkatGol || '';
+    if (document.getElementById('akunStatPeg')) setSelectValue(document.getElementById('akunStatPeg'), ak.statusKepegawaian || '');
+    if (document.getElementById('akunStatus')) document.getElementById('akunStatus').value = ak.status || 'AKTIF';
+    if (document.getElementById('akunUnit')) setSelectValue(document.getElementById('akunUnit'), ak.unitKerja || '');
+    if (document.getElementById('akunEmail')) document.getElementById('akunEmail').value = ak.email || '';
+    if (document.getElementById('akunWa')) document.getElementById('akunWa').value = ak.wa || '';
+    if (document.getElementById('akunTerkait')) document.getElementById('akunTerkait').value = ak.akunTerkait || '';
+    toggleFormMaster('wrapFormAkun', true);
 }
+
 function resetFormAkun() {
-    editIndexAkun = -1; document.getElementById('titleFormAkun').innerHTML = `<i class="fa-solid fa-user-plus text-blue-600"></i> Buat / Edit Detail Akun`;
-    document.getElementById('akunNama').value = ""; document.getElementById('akunUsername').value = "";
-    const pw = document.getElementById('akunPassword'); pw.value = ""; pw.placeholder = "Min. 8 karakter";
-    document.getElementById('akunRole').value = "VERIFIKATOR";
-    if (document.getElementById('akunStatus')) document.getElementById('akunStatus').value = "AKTIF";
-    if (document.getElementById('akunUnit')) document.getElementById('akunUnit').value = "";
-    if (document.getElementById('akunEmail')) document.getElementById('akunEmail').value = "";
-    if (document.getElementById('akunWa')) document.getElementById('akunWa').value = "";
+    editIndexAkun = -1;
+    const j = document.getElementById('titleFormAkun');
+    if (j) j.innerHTML = '<i class="fa-solid fa-user-plus text-sipd-blue me-1"></i> Tambah Akun / PPTK Baru';
+    ['akunNama', 'akunUsername', 'akunNip', 'akunJabatan', 'akunPangkat', 'akunEmail', 'akunWa', 'akunTerkait'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.value = '';
+    });
+    const pw = document.getElementById('akunPassword'); if (pw) { pw.value = ''; pw.placeholder = 'Min. 8 karakter'; }
+    if (document.getElementById('akunRole')) document.getElementById('akunRole').value = 'PPTK';
+    if (document.getElementById('akunStatPeg')) document.getElementById('akunStatPeg').value = 'PNS';
+    if (document.getElementById('akunStatus')) document.getElementById('akunStatus').value = 'AKTIF';
+    if (document.getElementById('akunUnit')) document.getElementById('akunUnit').value = '';
 }
+
 async function toggleStatusAkun(index) {
     const ak = window.DATABASE_AKUN[index]; if (!ak) return;
     const akanAktif = String(ak.status || 'AKTIF').toUpperCase() === 'NONAKTIF';
@@ -1379,6 +1544,7 @@ async function toggleStatusAkun(index) {
     if (!ok) return;
     kirimAkunKeServer({ action: 'akun_toggle_status', namaLengkap: ak.namaLengkap }, akanAktif ? 'Akun diaktifkan kembali.' : 'Akun dinonaktifkan & sesi dicabut.', null, akanAktif ? 'Mengaktifkan akun...' : 'Menonaktifkan akun...');
 }
+
 async function cabutSesiAkun(index) {
     const ak = window.DATABASE_AKUN[index]; if (!ak || !ak.username) return;
     const ok = await tanyaKonfirmasi({
@@ -1397,6 +1563,7 @@ async function cabutSesiAkun(index) {
         .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); })
         .finally(() => setBusyOverlay(false));
 }
+
 async function bukaKunciLoginAkun(index) {
     const ak = window.DATABASE_AKUN[index]; if (!ak || !ak.username) return;
     const ok = await tanyaKonfirmasi({
@@ -1416,6 +1583,7 @@ async function bukaKunciLoginAkun(index) {
         .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); })
         .finally(() => setBusyOverlay(false));
 }
+
 async function hapusDataAkun(index) {
     const ak = window.DATABASE_AKUN[index]; if (!ak) return;
     const ok = await tanyaKonfirmasi({
@@ -1427,36 +1595,9 @@ async function hapusDataAkun(index) {
     });
     if (ok) kirimAkunKeServer({ action: 'akun_hapus', namaLengkap: ak.namaLengkap }, 'Berhasil dihapus dari server.', null, 'Menghapus akun...');
 }
-function bukaModalSuperAdmin(tabAwal) {
-    const isAdmin = sesiAktif.role === 'SUPER_ADMIN';
-    if (!isAdmin && !bisaKelolaMasterPenyedia()) {
-        showToast('Anda tidak memiliki hak membuka Pengaturan Master.', 'warning');
-        return;
-    }
-    const profileDd = document.getElementById('profileDropdown');
-    if (profileDd) profileDd.classList.add('hidden');
-
-    // Sembunyikan tab khusus SUPER_ADMIN & tab khusus PB (BENDAHARA + SUPER_ADMIN)
-    const isPbMgr = bisaKelolaPb();
-    document.querySelectorAll('.admin-only-tab').forEach(el => el.classList.toggle('hidden', !isAdmin));
-    document.querySelectorAll('.pb-mgr-tab').forEach(el => el.classList.toggle('hidden', !isPbMgr));
-    const jdl = document.getElementById('judulModalMaster');
-    if (jdl) {
-        jdl.innerHTML = isAdmin
-            ? '<i class="fa-solid fa-gears text-amber-500"></i> Pengaturan Master'
-            : (isPbMgr ? '<i class="fa-solid fa-gears text-cyan-700"></i> Master Penyedia &amp; PB' : '<i class="fa-solid fa-building text-purple-600"></i> Master Penyedia');
-    }
-    if (isAdmin) renderTabelAkunAdmin();
-    renderTabelPenyediaAdmin();
-    if (isAdmin) renderTabelReferensiAdmin();
-    if (isPbMgr && typeof PB !== 'undefined' && window._pbDataLoaded) { PB.isiFormConfigPb(); PB.renderMasterPenerima(); }
-    const defTab = isAdmin ? (tabAwal || 'pptk') : (tabAwal || 'penyedia');
-    switchTabAdmin(defTab);
-    openModal('modalSuperAdmin');
-}
 
 // ============================================================================
-// TAB 3: MASTER PENYEDIA / CV (DB_PENYEDIA)
+// SUB-MENU 5: MASTER PENYEDIA / CV
 // ============================================================================
 let editPelaksanaLama = '';
 
@@ -1471,6 +1612,7 @@ function hitungPakaiPenyediaLokal(namaCv) {
 function renderTabelPenyediaAdmin() {
     const tbody = document.getElementById('tabelPenyediaBody');
     if (!tbody) return;
+    perbaruiBadgeMaster3B();
     const q = (document.getElementById('cariMasterPenyedia') ? document.getElementById('cariMasterPenyedia').value : '').trim().toLowerCase();
     const semua = [...(window.DATABASE_PENYEDIA || [])].sort((a, b) => String(a.pelaksana || '').localeCompare(String(b.pelaksana || ''), 'id'));
     const countEl = document.getElementById('countMasterPenyedia');
@@ -1499,25 +1641,42 @@ function renderTabelPenyediaAdmin() {
             ? `<button type="button" data-cv="${escapeHtml(c.pelaksana)}" onclick="hapusDataPenyedia(this.getAttribute('data-cv'))" title="${terpakai ? 'Tidak bisa dihapus karena masih dipakai transaksi' : 'Hapus penyedia'}" class="px-2 py-1 ${terpakai ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' : 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'} border rounded text-[10px] font-bold ml-1"><i class="fa-solid fa-trash"></i></button>`
             : '';
         return `<tr class="hover:bg-purple-50/30 transition-colors">
-            <td class="p-2.5 align-top">
+            <td class="p-3 align-top">
                 <div class="font-bold text-purple-800">${escapeHtml(c.pelaksana)}</div>
                 <div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(c.direktur || '-')} <span class="text-slate-400">(${escapeHtml(c.jabatan || 'Direktur')})</span></div>
                 ${aktaInfo}
             </td>
-            <td class="p-2.5 align-top max-w-[230px] whitespace-normal">
+            <td class="p-3 align-top max-w-[260px] whitespace-normal">
                 <div class="font-mono text-[11px] text-slate-700">${escapeHtml(c.npwp || '-')}</div>
                 <div class="text-[10px] text-slate-500 mt-0.5 leading-snug">${escapeHtml(c.alamat || '-')}</div>
             </td>
-            <td class="p-2.5 align-top whitespace-nowrap">
+            <td class="p-3 align-top whitespace-nowrap">
                 <div class="font-bold text-slate-700">${escapeHtml(c.bank || '-')}</div>
-                <div class="font-mono text-[11px] text-blue-700 font-bold mt-0.5">${escapeHtml(c.noRek || '-')}</div>
+                <div class="font-mono text-[11px] text-sipd-blueMid font-bold mt-0.5">${escapeHtml(c.noRek || '-')}</div>
             </td>
-            <td class="p-2.5 text-center align-top whitespace-nowrap">${badgePakai}</td>
-            <td class="p-2.5 text-center align-top whitespace-nowrap">
+            <td class="p-3 text-center align-top whitespace-nowrap">${badgePakai}</td>
+            <td class="p-3 text-center align-top whitespace-nowrap">
                 <button type="button" data-cv="${escapeHtml(c.pelaksana)}" onclick="editDataPenyedia(this.getAttribute('data-cv'))" title="Edit penyedia" class="px-2 py-1 bg-amber-50 text-amber-600 border border-amber-200 rounded text-[10px] font-bold hover:bg-amber-100"><i class="fa-solid fa-pen"></i></button>${btnHapus}
             </td>
         </tr>`;
     }).join('');
+}
+
+function exportPenyediaExcel() {
+    const semua = [...(window.DATABASE_PENYEDIA || [])].sort((a, b) => String(a.pelaksana || '').localeCompare(String(b.pelaksana || ''), 'id'));
+    if (!semua.length) { showToast('Belum ada data penyedia untuk diekspor.', 'warning'); return; }
+    const head = ['No', 'Nama Penyedia / CV', 'Direktur / Pimpinan', 'Jabatan', 'NPWP', 'Bank', 'No. Rekening', 'Alamat', 'No. Akta', 'Tgl Akta'];
+    const data = semua.map((c, i) => [i + 1, c.pelaksana || '', c.direktur || '', c.jabatan || '', c.npwp || '', c.bank || '', c.noRek || '', c.alamat || '', c.aktaNo || '', c.aktaTgl || '']);
+    const fname = 'MASTER_PENYEDIA_TA' + String(CONFIG.TAHUN_ANGGARAN || '2027');
+    if (typeof XLSX !== 'undefined') {
+        const ws = XLSX.utils.aoa_to_sheet([head, ...data]);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'MASTER_PENYEDIA');
+        XLSX.writeFile(wb, fname + '.xlsx');
+        showToast('File Excel ' + fname + '.xlsx berhasil diunduh.');
+    } else {
+        showToast('Library Excel belum termuat.', 'warning');
+    }
 }
 
 function editDataPenyedia(namaPelaksana) {
@@ -1535,8 +1694,7 @@ function editDataPenyedia(namaPelaksana) {
     document.getElementById('penAlamat').value = (cv.alamat && cv.alamat !== '-') ? cv.alamat : '';
     document.getElementById('penAktaNo').value = cv.aktaNo || '';
     document.getElementById('penAktaTgl').value = cv.aktaTgl ? String(cv.aktaTgl).split('T')[0] : '';
-    const tabScroll = document.querySelector('#tab-content-penyedia .overflow-y-auto');
-    if (tabScroll) tabScroll.scrollTo({ top: 0, behavior: 'smooth' });
+    toggleFormMaster('wrapFormPenyedia', true);
 }
 
 function resetFormPenyedia() {
@@ -1570,7 +1728,6 @@ async function simpanDataPenyedia() {
         return;
     }
 
-    // Jika mengedit dan Nama CV berubah, tampilkan konfirmasi jumlah BAP & SPJ yang akan ikut diubah
     if (editPelaksanaLama && editPelaksanaLama.trim() !== pelaksana) {
         const pakai = hitungPakaiPenyediaLokal(editPelaksanaLama);
         const ok = await tanyaKonfirmasi({
@@ -1581,7 +1738,6 @@ async function simpanDataPenyedia() {
                 ['Nama Baru', pelaksana],
                 ['Data Ikut Diubah', `${pakai.bap} BAP & ${pakai.spj} SPJ (TA ${CONFIG.TAHUN_ANGGARAN})`]
             ],
-            catatan: 'Gunakan hanya untuk koreksi penulisan/penyesuaian nama buku rekening, bukan mengganti ke perusahaan yang berbeda.',
             labelYa: 'Ya, Simpan & Selaraskan',
             tipe: 'warning'
         });
@@ -1602,6 +1758,7 @@ async function simpanDataPenyedia() {
             const infoSinkron = (res.diubahBap || res.diubahSpj)
                 ? ` (${res.diubahBap || 0} BAP & ${res.diubahSpj || 0} SPJ ikut diselaraskan)` : '';
             resetFormPenyedia();
+            toggleFormMaster('wrapFormPenyedia', false);
             return tarikDataDariServer().then(() => {
                 renderTabelPenyediaAdmin();
                 showToast('Data penyedia tersimpan' + infoSinkron + '.', 'success');
@@ -1640,11 +1797,38 @@ async function hapusDataPenyedia(namaPelaksana) {
 }
 
 // ============================================================================
-// TAB 4: MASTER PROGRAM / KEGIATAN / SUB KEGIATAN (DB_CONTROL J:L)
+// SUB-MENU 2: MASTER PROGRAM / KEGIATAN / SUB KEGIATAN SIPD (59 SUB KEG + TOGGLE AKTIF)
 // ============================================================================
 let editReferensiLama = null;
 
+function setFilterRefMaster(f) {
+    filterRefMaster = f || 'ALL';
+    document.querySelectorAll('.fref-btn').forEach(b => {
+        const on = b.getAttribute('data-fref') === filterRefMaster;
+        b.className = 'fref-btn px-2.5 py-1 rounded-md text-[11px] transition-colors '
+            + (on ? 'font-bold bg-sipd-blue text-white shadow-sm' : 'font-semibold bg-white border border-slate-300 text-slate-600 hover:bg-blue-50');
+    });
+    renderTabelReferensiAdmin();
+}
+
+function bukaImportRkaInfo() {
+    if (typeof bukaModalImportRka === 'function') { bukaModalImportRka(); return; }
+    tampilPeringatan('Upload ZIP/Excel RKA SIPD', 'Fitur baca langsung file ZIP/Excel RKA SIPD (dengan pratinjau perbandingan diff) akan diaktifkan penuh pada Tahap 4. Saat ini 59 Sub Kegiatan RKA TA 2027 sudah tersimpan di database melalui Patch 12.', 'info');
+}
+
 function daftarReferensiFlat() {
+    if (Array.isArray(window.DATABASE_REFERENSI_DETAIL) && window.DATABASE_REFERENSI_DETAIL.length) {
+        return window.DATABASE_REFERENSI_DETAIL.map(r => ({
+            id: r.id,
+            kodeSubkeg: r.kodeSubkeg || String(r.subKegiatan || '').split(' ')[0] || '',
+            program: r.program || '',
+            kegiatan: r.kegiatan || '',
+            subKegiatan: r.subKegiatan || '',
+            sumberDana: r.sumberDana || '',
+            pagu: Number(r.pagu) || 0,
+            aktif: r.aktif !== false
+        }));
+    }
     const out = [];
     const ref = referensiData || {};
     Object.keys(ref).sort((a, b) => a.localeCompare(b, 'id')).forEach(prog => {
@@ -1652,7 +1836,7 @@ function daftarReferensiFlat() {
         Object.keys(kegObj).sort((a, b) => a.localeCompare(b, 'id')).forEach(keg => {
             const subs = Array.isArray(kegObj[keg]) ? [...kegObj[keg]] : [];
             subs.sort((a, b) => a.localeCompare(b, 'id')).forEach(sub => {
-                out.push({ program: prog, kegiatan: keg, subKegiatan: sub });
+                out.push({ id: 0, kodeSubkeg: String(sub).split(' ')[0] || '', program: prog, kegiatan: keg, subKegiatan: sub, sumberDana: '', pagu: 0, aktif: true });
             });
         });
     });
@@ -1676,16 +1860,14 @@ function hitungPakaiReferensiLokal(prog, keg, sub) {
 function isiDatalistReferensi() {
     const dlP = document.getElementById('datalistRefProgram');
     const dlK = document.getElementById('datalistRefKegiatan');
-    const ref = referensiData || {};
+    const semua = daftarReferensiFlat();
     if (dlP) {
-        dlP.innerHTML = Object.keys(ref).sort((a, b) => a.localeCompare(b, 'id'))
-            .map(p => `<option value="${escapeHtml(p)}"></option>`).join('');
+        const pSet = Array.from(new Set(semua.map(x => x.program).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'id'));
+        dlP.innerHTML = pSet.map(p => `<option value="${escapeHtml(p)}"></option>`).join('');
     }
     if (dlK) {
-        const kegSet = new Set();
-        Object.keys(ref).forEach(p => Object.keys(ref[p] || {}).forEach(k => kegSet.add(k)));
-        dlK.innerHTML = Array.from(kegSet).sort((a, b) => a.localeCompare(b, 'id'))
-            .map(k => `<option value="${escapeHtml(k)}"></option>`).join('');
+        const kSet = Array.from(new Set(semua.map(x => x.kegiatan).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'id'));
+        dlK.innerHTML = kSet.map(k => `<option value="${escapeHtml(k)}"></option>`).join('');
     }
 }
 
@@ -1693,12 +1875,27 @@ function renderTabelReferensiAdmin() {
     const tbody = document.getElementById('tabelReferensiBody');
     if (!tbody) return;
     isiDatalistReferensi();
+    perbaruiBadgeMaster3B();
+
     const semua = daftarReferensiFlat();
-    const countEl = document.getElementById('countMasterReferensi');
-    if (countEl) countEl.textContent = `${semua.length} Sub Kegiatan`;
+    const aktifList = semua.filter(x => x.aktif);
+    const nonList = semua.filter(x => !x.aktif);
+    const totPaguAktif = aktifList.reduce((acc, x) => acc + (Number(x.pagu) || 0), 0);
+
+    const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setT('m3bRefTahun', String(CONFIG.TAHUN_ANGGARAN || '2027'));
+    setT('m3bRefRingkasan', `${semua.length} Sub Kegiatan tersimpan · ${aktifList.length} Aktif (${formatRupiah(totPaguAktif)}) · ${nonList.length} Nonaktif`);
+    setT('cntRefAll', `(${semua.length})`);
+    setT('cntRefAktif', `(${aktifList.length})`);
+    setT('cntRefNonaktif', `(${nonList.length})`);
 
     const q = (document.getElementById('cariMasterReferensi') ? document.getElementById('cariMasterReferensi').value : '').trim().toLowerCase();
-    const tampil = semua.filter(x => !q || `${x.program} ${x.kegiatan} ${x.subKegiatan}`.toLowerCase().includes(q));
+    const tampil = semua.filter(x => {
+        if (filterRefMaster === 'AKTIF' && !x.aktif) return false;
+        if (filterRefMaster === 'NONAKTIF' && x.aktif) return false;
+        if (q && !`${x.kodeSubkeg} ${x.program} ${x.kegiatan} ${x.subKegiatan} ${x.sumberDana}`.toLowerCase().includes(q)) return false;
+        return true;
+    });
 
     if (tampil.length === 0) {
         tbody.innerHTML = `<tr><td colspan="5" class="text-center py-8 text-slate-400 font-medium">${q ? 'Tidak ada nomenklatur yang cocok dengan pencarian.' : 'Belum ada data Program/Kegiatan/Sub Kegiatan.'}</td></tr>`;
@@ -1709,20 +1906,44 @@ function renderTabelReferensiAdmin() {
     tbody.innerHTML = tampil.map((x, idx) => {
         const pakai = hitungPakaiReferensiLokal(x.program, x.kegiatan, x.subKegiatan);
         const terpakai = (pakai.spj > 0 || pakai.bap > 0);
-        const badgePakai = terpakai
-            ? `<span class="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[9px] font-bold">${pakai.spj} SPJ &middot; ${pakai.bap} BAP</span>`
-            : `<span class="text-[10px] text-slate-400">Belum</span>`;
-        return `<tr class="hover:bg-emerald-50/30 transition-colors">
-            <td class="p-2.5 align-top font-bold text-slate-800 max-w-[200px] whitespace-normal break-words">${escapeHtml(x.program)}</td>
-            <td class="p-2.5 align-top text-slate-600 max-w-[220px] whitespace-normal break-words">${escapeHtml(x.kegiatan)}</td>
-            <td class="p-2.5 align-top text-slate-700 font-medium max-w-[240px] whitespace-normal break-words">${escapeHtml(x.subKegiatan)}</td>
-            <td class="p-2.5 text-center align-top whitespace-nowrap">${badgePakai}</td>
-            <td class="p-2.5 text-center align-top whitespace-nowrap">
-                <button type="button" onclick="editDataReferensi(${idx})" title="Edit nomenklatur" class="px-2 py-1 bg-amber-50 text-amber-600 border border-amber-200 rounded text-[10px] font-bold hover:bg-amber-100"><i class="fa-solid fa-pen"></i></button>
+        const subNamaBersih = x.kodeSubkeg && x.subKegiatan.startsWith(x.kodeSubkeg)
+            ? x.subKegiatan.slice(x.kodeSubkeg.length).trim() : x.subKegiatan;
+        const rowDim = x.aktif ? 'hover:bg-blue-50/30' : 'bg-slate-50/80 text-slate-400';
+        const toggleHtml = x.id
+            ? `<button type="button" onclick="toggleAktifReferensi(${x.id}, ${!x.aktif}, this)" title="${x.aktif ? 'Nonaktifkan dari dropdown SPJ' : 'Aktifkan di dropdown SPJ'}" class="inline-flex items-center w-10 h-5 rounded-full p-0.5 transition-colors ${x.aktif ? 'bg-emerald-500 justify-end' : 'bg-slate-300 justify-start'}"><span class="w-4 h-4 rounded-full bg-white shadow"></span></button>`
+            : `<span class="text-[10px] font-bold text-emerald-600">Aktif</span>`;
+
+        return `<tr class="${rowDim} transition-colors">
+            <td class="p-3 align-top font-mono font-bold text-[11px] ${x.aktif ? 'text-teal-700' : 'text-slate-400'} whitespace-nowrap">${escapeHtml(x.kodeSubkeg || '-')}</td>
+            <td class="p-3 align-top max-w-[360px] whitespace-normal break-words">
+                <div class="font-bold ${x.aktif ? 'text-slate-800' : 'text-slate-500'}">${escapeHtml(subNamaBersih || x.subKegiatan)}</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(x.kegiatan)}</div>
+                ${x.sumberDana ? `<div class="text-[9.5px] text-sipd-blue mt-0.5"><i class="fa-solid fa-coins me-1"></i>${escapeHtml(x.sumberDana)}</div>` : ''}
+                ${terpakai ? `<span class="inline-block mt-1 px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[9px] font-bold">${pakai.spj} SPJ &middot; ${pakai.bap} BAP</span>` : ''}
+            </td>
+            <td class="p-3 align-top text-right font-mono font-bold whitespace-nowrap ${x.pagu > 0 ? 'text-slate-800' : 'text-slate-400'}">${formatRupiah(x.pagu || 0)}</td>
+            <td class="p-3 align-top text-center whitespace-nowrap">${toggleHtml}</td>
+            <td class="p-3 align-top text-center whitespace-nowrap">
+                <button type="button" onclick="editDataReferensi(${idx})" title="Edit nomenklatur &amp; pagu" class="px-2 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded text-[10px] font-bold hover:bg-amber-100"><i class="fa-solid fa-pen"></i></button>
                 <button type="button" onclick="hapusDataReferensi(${idx})" title="${terpakai ? 'Tidak bisa dihapus karena masih dipakai transaksi' : 'Hapus'}" class="px-2 py-1 ${terpakai ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' : 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'} border rounded text-[10px] font-bold ml-1"><i class="fa-solid fa-trash"></i></button>
             </td>
         </tr>`;
     }).join('');
+}
+
+function toggleAktifReferensi(idRef, aktifBaru, btnEl) {
+    if (sesiAktif.role !== 'SUPER_ADMIN') return;
+    if (btnEl) btnEl.disabled = true;
+    apiPost({ action: 'referensi_toggle_aktif', id: idRef, aktif: !!aktifBaru }, { silent: true })
+        .then(res => {
+            if (res.status !== 'success') { showToast('Gagal mengubah status: ' + (res.message || ''), 'error'); return; }
+            const row = (window.DATABASE_REFERENSI_DETAIL || []).find(r => Number(r.id) === Number(idRef));
+            if (row) row.aktif = !!aktifBaru;
+            showToast(aktifBaru ? 'Sub Kegiatan diaktifkan di dropdown SPJ.' : 'Sub Kegiatan dinonaktifkan dari dropdown SPJ.', 'success', 2500);
+            return tarikDataDariServer().then(() => { renderTabelReferensiAdmin(); });
+        })
+        .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); })
+        .finally(() => { if (btnEl) btnEl.disabled = false; });
 }
 
 function editDataReferensi(idx) {
@@ -1730,23 +1951,26 @@ function editDataReferensi(idx) {
     if (!x) return;
     editReferensiLama = { program: x.program, kegiatan: x.kegiatan, subKegiatan: x.subKegiatan };
     const jdl = document.getElementById('titleFormReferensi');
-    if (jdl) jdl.innerHTML = '<i class="fa-solid fa-pen text-amber-600 me-1"></i> Edit Nomenklatur Program / Kegiatan / Sub Kegiatan';
+    if (jdl) jdl.innerHTML = '<i class="fa-solid fa-pen text-amber-600 me-1"></i> Edit Nomenklatur &amp; Pagu Sub Kegiatan';
     document.getElementById('refProgram').value = x.program;
     document.getElementById('refKegiatan').value = x.kegiatan;
     document.getElementById('refSubKegiatan').value = x.subKegiatan;
+    if (document.getElementById('refPagu')) document.getElementById('refPagu').value = x.pagu || 0;
+    if (document.getElementById('refSumberDana')) document.getElementById('refSumberDana').value = x.sumberDana || '';
+    if (document.getElementById('chkRefAktif')) document.getElementById('chkRefAktif').checked = x.aktif !== false;
     const wrap = document.getElementById('wrapRefSinkron');
     if (wrap) wrap.classList.remove('hidden');
     const chk = document.getElementById('chkRefSinkron');
     if (chk) chk.checked = true;
-    const tabScroll = document.querySelector('#tab-content-referensi .overflow-y-auto');
-    if (tabScroll) tabScroll.scrollTo({ top: 0, behavior: 'smooth' });
+    toggleFormMaster('wrapFormReferensi', true);
 }
 
 function resetFormReferensi() {
     editReferensiLama = null;
     const jdl = document.getElementById('titleFormReferensi');
-    if (jdl) jdl.innerHTML = '<i class="fa-solid fa-plus-circle text-emerald-600 me-1"></i> Tambah / Edit Program, Kegiatan &amp; Sub Kegiatan';
-    ['refProgram', 'refKegiatan', 'refSubKegiatan'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    if (jdl) jdl.innerHTML = '<i class="fa-solid fa-plus-circle text-emerald-600 me-1"></i> Tambah / Edit Sub Kegiatan SIPD';
+    ['refProgram', 'refKegiatan', 'refSubKegiatan', 'refPagu', 'refSumberDana'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+    if (document.getElementById('chkRefAktif')) document.getElementById('chkRefAktif').checked = true;
     const wrap = document.getElementById('wrapRefSinkron');
     if (wrap) wrap.classList.add('hidden');
 }
@@ -1756,6 +1980,10 @@ async function simpanDataReferensi() {
     const program = (document.getElementById('refProgram').value || '').trim();
     const kegiatan = (document.getElementById('refKegiatan').value || '').trim();
     const subKegiatan = (document.getElementById('refSubKegiatan').value || '').trim();
+    const pagu = Math.max(0, Math.round(Number(document.getElementById('refPagu') ? document.getElementById('refPagu').value : 0) || 0));
+    const sumberDana = (document.getElementById('refSumberDana') ? document.getElementById('refSumberDana').value : '').trim();
+    const aktif = document.getElementById('chkRefAktif') ? !!document.getElementById('chkRefAktif').checked : true;
+
     if (!program || !kegiatan || !subKegiatan) {
         showToast('Program, Kegiatan, dan Sub Kegiatan wajib diisi semua!', 'warning');
         return;
@@ -1768,11 +1996,7 @@ async function simpanDataReferensi() {
             const ok = await tanyaKonfirmasi({
                 judul: 'Simpan & Selaraskan Nomenklatur?',
                 pesan: `Perubahan ini akan ikut memperbarui ${pakai.spj} SPJ dan ${pakai.bap} BAP pada TA ${CONFIG.TAHUN_ANGGARAN}.`,
-                detailList: [
-                    ['Program', program],
-                    ['Kegiatan', kegiatan],
-                    ['Sub Kegiatan', subKegiatan]
-                ],
+                detailList: [['Program', program], ['Kegiatan', kegiatan], ['Sub Kegiatan', subKegiatan]],
                 labelYa: 'Ya, Simpan',
                 tipe: 'warning'
             });
@@ -1786,7 +2010,7 @@ async function simpanDataReferensi() {
 
     apiPost({
         action: 'referensi_simpan',
-        program, kegiatan, subKegiatan,
+        program, kegiatan, subKegiatan, pagu, sumberDana, aktif,
         lama: editReferensiLama,
         sinkronTransaksi
     })
@@ -1794,6 +2018,7 @@ async function simpanDataReferensi() {
             if (res.status !== 'success') { showToast('Gagal menyimpan: ' + res.message, 'error'); return; }
             const infoS = (res.diubahSpj || res.diubahBap) ? ` (${res.diubahSpj || 0} SPJ & ${res.diubahBap || 0} BAP diselaraskan)` : '';
             resetFormReferensi();
+            toggleFormMaster('wrapFormReferensi', false);
             return tarikDataDariServer().then(() => {
                 renderTabelReferensiAdmin();
                 showToast('Master Program & Sub Kegiatan tersimpan' + infoS + '.', 'success');
@@ -1815,11 +2040,7 @@ async function hapusDataReferensi(idx) {
     const ok = await tanyaKonfirmasi({
         judul: 'Hapus Sub Kegiatan dari Master?',
         pesan: 'Nomenklatur ini akan dihapus dari daftar pilihan Program/Kegiatan/Sub Kegiatan.',
-        detailList: [
-            ['Program', x.program],
-            ['Kegiatan', x.kegiatan],
-            ['Sub Kegiatan', x.subKegiatan]
-        ],
+        detailList: [['Program', x.program], ['Kegiatan', x.kegiatan], ['Sub Kegiatan', x.subKegiatan]],
         labelYa: 'Ya, Hapus',
         tipe: 'danger'
     });
@@ -1839,12 +2060,206 @@ async function hapusDataReferensi(idx) {
 }
 
 // ============================================================================
+// SUB-MENU 3: PAGU & ATURAN SISDUR TA 2027 (PAKET 3B)
+// ============================================================================
+function isiFormSisdur() {
+    const thEl = document.getElementById('sisdurJudulTahun');
+    if (thEl) thEl.textContent = String(CONFIG.TAHUN_ANGGARAN || '2027');
+
+    const setV = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+    setV('sisdurPaguTahunan', CONFIG.PAGU_TAHUNAN || 0);
+    const tw = CONFIG.PAGU_TW || [0, 0, 0, 0];
+    setV('sisdurTw1', tw[0] || 0);
+    setV('sisdurTw2', tw[1] || 0);
+    setV('sisdurTw3', tw[2] || 0);
+    setV('sisdurTw4', tw[3] || 0);
+
+    const sd = window.DATABASE_SISDUR || {};
+    setV('sisdurBatasLsBap', sd.sisdur_batas_ls_bap || '50000000');
+    setV('sisdurModeOverpagu', (sd.sisdur_mode_overpagu || 'LUNAK').toUpperCase());
+    setV('sisdurPpnEfektif', sd.sisdur_ppn_efektif || '11');
+    setV('sisdurPolaVerif', sd.sisdur_pola_verifikasi || 'POLA_1');
+    const chkSelf = document.getElementById('sisdurAntiSelf');
+    if (chkSelf) chkSelf.checked = String(sd.sisdur_anti_self_approval || 'true').toLowerCase() !== 'false';
+
+    const refAktif = (window.DATABASE_REFERENSI_DETAIL || []).filter(r => r.aktif !== false);
+    const sumRka = refAktif.reduce((a, r) => a + (Number(r.pagu) || 0), 0);
+    const infoRka = document.getElementById('sisdurInfoRkaSum');
+    if (infoRka) {
+        infoRka.innerHTML = refAktif.length
+            ? `Total <b>${refAktif.length} Sub Kegiatan Aktif</b> RKA SIPD:<br><span class="font-mono font-extrabold text-sipd-blueMid">${formatRupiah(sumRka)}</span>`
+            : 'Data rincian Pagu Sub Kegiatan belum tersedia.';
+    }
+    hitungSelisihSisdur();
+}
+
+function sinkronPaguDariRkaLokal() {
+    const refAktif = (window.DATABASE_REFERENSI_DETAIL || []).filter(r => r.aktif !== false);
+    const sumRka = refAktif.reduce((a, r) => a + (Number(r.pagu) || 0), 0);
+    if (sumRka <= 0) { showToast('Total Pagu dari Sub Kegiatan Aktif masih Rp 0.', 'warning'); return; }
+    const el = document.getElementById('sisdurPaguTahunan');
+    if (el) el.value = sumRka;
+    hitungSelisihSisdur();
+    showToast(`Pagu Tahunan diisi otomatis = ${formatRupiah(sumRka)} (${refAktif.length} Sub Keg Aktif). Klik Simpan untuk menerapkan.`, 'info', 4000);
+}
+
+function hitungSelisihSisdur() {
+    const th = Number(document.getElementById('sisdurPaguTahunan')?.value) || 0;
+    let jml = 0;
+    for (let i = 1; i <= 4; i++) jml += Number(document.getElementById('sisdurTw' + i)?.value) || 0;
+    const el = document.getElementById('sisdurSelisihInfo');
+    if (!el) return;
+    const sel = th - jml;
+    el.innerHTML = `Jumlah target 4 triwulan: <b class="font-mono">${formatRupiah(jml)}</b>`
+        + (th > 0 ? (sel === 0 ? ' <span class="text-emerald-600 font-bold">(cocok 100% dengan Pagu Tahunan ✓)</span>' : ` <span class="text-amber-600 font-bold">(selisih ${formatRupiah(sel)} dari Pagu Tahunan)</span>`) : '');
+}
+
+function simpanSisdurDanPagu() {
+    if (sesiAktif.role !== 'SUPER_ADMIN') { showToast('Hanya SUPER_ADMIN yang dapat menyimpan parameter ini.', 'warning'); return; }
+    const tahunan = Math.max(0, Math.round(Number(document.getElementById('sisdurPaguTahunan')?.value) || 0));
+    const tw = [1, 2, 3, 4].map(i => Math.max(0, Math.round(Number(document.getElementById('sisdurTw' + i)?.value) || 0)));
+    const batasLsBap = Math.max(0, Math.round(Number(document.getElementById('sisdurBatasLsBap')?.value) || 50000000));
+    const modeOverpagu = document.getElementById('sisdurModeOverpagu')?.value || 'LUNAK';
+    const ppnEfektif = (document.getElementById('sisdurPpnEfektif')?.value || '11').trim();
+    const polaVerifikasi = document.getElementById('sisdurPolaVerif')?.value || 'POLA_1';
+    const antiSelfApproval = !!(document.getElementById('sisdurAntiSelf')?.checked);
+
+    const btn = document.getElementById('btnSimpanSisdur');
+    const asli = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Menyimpan...'; }
+
+    apiPost({
+        action: 'sisdur_config_simpan',
+        tahunan, tw, batasLsBap, modeOverpagu, ppnEfektif, polaVerifikasi, antiSelfApproval
+    })
+        .then(res => {
+            if (res.status !== 'success') { showToast('Gagal menyimpan: ' + (res.message || ''), 'error'); return; }
+            CONFIG.PAGU_TAHUNAN = tahunan;
+            CONFIG.PAGU_TW = tw;
+            window.DATABASE_SISDUR = {
+                sisdur_batas_ls_bap: String(batasLsBap),
+                sisdur_mode_overpagu: modeOverpagu,
+                sisdur_ppn_efektif: ppnEfektif,
+                sisdur_pola_verifikasi: polaVerifikasi,
+                sisdur_anti_self_approval: antiSelfApproval ? 'true' : 'false'
+            };
+            hitungAnggaran();
+            showToast('Pagu & Parameter Aturan Sisdur TA ' + CONFIG.TAHUN_ANGGARAN + ' berhasil disimpan.');
+        })
+        .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); })
+        .finally(() => { if (btn) { btn.disabled = false; btn.innerHTML = asli; } });
+}
+
+// ============================================================================
+// SUB-MENU 8: BACKUP & KESEHATAN DATABASE (PAKET 3B — SUPABASE + DRIVEBRIDGE)
+// ============================================================================
+let _kesehatanLoaded = false;
+
+async function muatKesehatanSistem(paksa) {
+    if (sesiAktif.role !== 'SUPER_ADMIN') return;
+    if (_kesehatanLoaded && !paksa) return;
+
+    const btn = document.getElementById('btnUjiDriveBridge');
+    const asli = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Memeriksa...'; }
+
+    const setT = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+    setT('kesTahunLbl', String(CONFIG.TAHUN_ANGGARAN || '2027'));
+
+    const pDb = apiPost({ action: 'sistem_kesehatan' }, { silent: !paksa }).catch(e => ({ status: 'error', message: e.message }));
+    const pDrive = apiPost({ action: 'health_check' }, { silent: true }).catch(e => ({ status: 'error', message: e.message }));
+
+    const [resDb, resDrv] = await Promise.all([pDb, pDrive]);
+
+    let okCount = 0;
+    if (resDb && resDb.status === 'success') {
+        okCount++;
+        const mb = (Number(resDb.dbBytes) || 0) / (1024 * 1024);
+        const limMb = (Number(resDb.dbLimitBytes) || 524288000) / (1024 * 1024);
+        const pct = Math.min(100, Math.round((mb / limMb) * 1000) / 10);
+        setT('kesDbVal', mb.toFixed(1).replace('.', ',') + ' MB');
+        setT('kesDbPct', `(${pct}%)`);
+        const bar = document.getElementById('kesDbBar');
+        if (bar) {
+            bar.style.width = Math.max(2, pct) + '%';
+            bar.className = 'h-full transition-all duration-300 ' + (pct >= 80 ? 'bg-red-500' : (pct >= 60 ? 'bg-amber-500' : 'bg-emerald-500'));
+        }
+        setT('kesDbSub', `Sesi login aktif: ${resDb.sesiAktif || 0} · Batas Free Tier 500 MB`);
+        const rt = resDb.ringkasanTabel || {};
+        setT('ktAkun', String(rt.akun ?? '-'));
+        setT('ktRef', String(rt.referensi ?? '-'));
+        setT('ktSpj', String(rt.spj ?? '-'));
+        setT('ktBap', String(rt.kontrakLs ?? '-'));
+        setT('ktPb', String(rt.pbHeader ?? '-'));
+        setT('ktRek', String(rt.penerimaPb ?? '-'));
+        setT('ktLog', String(rt.log ?? '-'));
+        setT('kesWaktuCek', 'Terakhir diperiksa: ' + (resDb.waktuCek || '-'));
+    } else {
+        setT('kesDbSub', 'Gagal baca Supabase: ' + ((resDb && resDb.message) || 'Cek Patch 12'));
+    }
+
+    if (resDrv && resDrv.status === 'success') {
+        okCount++;
+        const gb = (Number(resDrv.driveUsedBytes) || 0) / (1024 * 1024 * 1024);
+        const limGb = (Number(resDrv.driveLimitBytes) || 16106127360) / (1024 * 1024 * 1024);
+        const pctD = Number(resDrv.drivePct) || 0;
+        setT('kesDriveVal', gb.toFixed(2).replace('.', ',') + ' GB');
+        setT('kesDrivePct', `(${pctD}%)`);
+        const dBar = document.getElementById('kesDriveBar');
+        if (dBar) {
+            dBar.style.width = Math.max(2, Math.min(100, pctD)) + '%';
+            dBar.className = 'h-full transition-all duration-300 ' + (pctD >= 80 ? 'bg-red-500' : (pctD >= 65 ? 'bg-amber-500' : 'bg-sipd-blue'));
+        }
+        setT('kesDriveSub', `Folder: ${resDrv.rootFolderName || 'ARSIP SPJ'} · Kapasitas ${limGb.toFixed(0)} GB`);
+        const qEm = Number(resDrv.emailQuotaRemaining);
+        setT('kesEmailVal', (qEm >= 0 ? qEm : '-') + ' / ' + (resDrv.emailQuotaLimit || 100));
+        setT('kesTriggerSub', `Trigger aktif: ${resDrv.triggerCount ?? 0} · Supabase Ping: ${resDrv.supabasePingOk ? 'OK ✓' : 'Cek'}`);
+    } else {
+        setT('kesDriveSub', 'DriveBridge v103 belum di-deploy (' + ((resDrv && resDrv.message) || 'health_check tidak dikenali') + ').');
+        setT('kesEmailVal', '- / 100');
+    }
+
+    const bdg = document.getElementById('kesStatusBadge');
+    if (bdg) {
+        if (okCount === 2) {
+            bdg.className = 'px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10.5px] font-bold self-start sm:self-auto';
+            bdg.textContent = '● Supabase & DriveBridge Normal';
+        } else if (okCount === 1) {
+            bdg.className = 'px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-300 text-[10.5px] font-bold self-start sm:self-auto';
+            bdg.textContent = '● Supabase OK · Update DriveBridge v103';
+        } else {
+            bdg.className = 'px-2.5 py-1 rounded-full bg-red-50 text-red-700 border border-red-200 text-[10.5px] font-bold self-start sm:self-auto';
+            bdg.textContent = '● Perlu Cek Koneksi';
+        }
+    }
+
+    _kesehatanLoaded = true;
+    if (btn) { btn.disabled = false; btn.innerHTML = asli; }
+    if (paksa && okCount > 0) showToast('Pemeriksaan kesehatan sistem selesai.', 'success', 2500);
+}
+
+async function bersihkanSesiLamaAdmin() {
+    if (sesiAktif.role !== 'SUPER_ADMIN') return;
+    const btn = document.getElementById('btnBersihkanSesi');
+    const asli = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i>Membersihkan...'; }
+    apiPost({ action: 'bersihkan_sesi_lama' })
+        .then(res => {
+            if (res.status !== 'success') { showToast('Gagal: ' + (res.message || ''), 'error'); return; }
+            showToast(`Pembersihan selesai (${res.dihapus || 0} sesi kedaluwarsa dihapus).`, 'success');
+            muatKesehatanSistem(true);
+        })
+        .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Koneksi gagal: ' + e.message, 'error'); })
+        .finally(() => { if (btn) { btn.disabled = false; btn.innerHTML = asli; } });
+}
+
+// ============================================================================
 // TAB 5: LOG AKTIVITAS & AUDIT (LOG_SISTEM — MUAT ON-DEMAND)
 // ============================================================================
 let cacheLogSistem = [];
 let totalLogServer = 0;
 
-const LOG_RISIKO_TINGGI = ['ERROR', 'LOGIN_GAGAL', 'AKSES_DITOLAK', 'SPJ_HAPUS', 'BAP_HAPUS', 'HAPUS_BERKAS', 'PENYEDIA_HAPUS', 'REFERENSI_HAPUS', 'OTP_HANGUS', 'OTP_ERROR', 'UPLOAD_ERROR', 'ARSIP_ERROR'];
+const LOG_RISIKO_TINGGI = ['ERROR', 'LOGIN_GAGAL', 'AKSES_DITOLAK', 'SPJ_HAPUS', 'BAP_HAPUS', 'HAPUS_BERKAS', 'PENYEDIA_HAPUS', 'REFERENSI_HAPUS', 'OTP_HANGUS', 'OTP_ERROR', 'UPLOAD_ERROR', 'ARSIP_ERROR', 'SPJ_VOID_BATAL', 'BAP_VOID_BATAL', 'ANTI_SELF_APPROVAL'];
 const LOG_RISIKO_SEDANG = ['PENYEDIA_EDIT', 'RESET_PASSWORD', 'RESET_PASSWORD_OTP', 'CABUT_SESI', 'AKUN_STATUS', 'LOGIN_NONAKTIF', 'OTP_SALAH', 'OTP_DITOLAK_ADMIN', 'GANTI_PASSWORD_GAGAL', 'UPLOAD_DITOLAK'];
 const LOG_POSITIF = ['LOGIN', 'SPJ_BARU', 'BAP_BARU', 'PENYEDIA_BARU', 'REFERENSI_BARU', 'GANTI_PASSWORD'];
 

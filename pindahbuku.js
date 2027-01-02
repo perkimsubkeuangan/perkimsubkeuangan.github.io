@@ -1572,23 +1572,49 @@ const PB = (function () {
         const tbody = $('tabelPbPenerimaBody');
         if (!tbody) return;
         const q = (v('cariMasterPenerimaPb') || '').toLowerCase();
+        const fKat = (v('filterKategoriPenerimaPb') || 'ALL').toUpperCase();
         const semua = [...listPenerima()].sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
-        if ($('countMasterPenerimaPb')) $('countMasterPenerimaPb').textContent = `${semua.length} Penerima`;
-        const tampil = semua.filter(p => !q || `${p.nama} ${p.noRek} ${p.bank} ${p.npwpNik} ${p.kategori}`.toLowerCase().includes(q));
+        const aktifCnt = semua.filter(p => String(p.status || 'AKTIF').toUpperCase() !== 'NONAKTIF').length;
+        if ($('countMasterPenerimaPb')) $('countMasterPenerimaPb').textContent = `${aktifCnt} Aktif / ${semua.length} Total`;
+        if ($('m3bCntPbPen')) $('m3bCntPbPen').textContent = String(aktifCnt);
+        const tampil = semua.filter(p => {
+            const kat = String(p.kategori || 'UMUM').toUpperCase();
+            if (fKat !== 'ALL') {
+                if (fKat === 'UMUM') {
+                    if (['PNS', 'PPPK', 'PPPK PARUH WAKTU', 'LEMBAGA', 'REKANAN'].includes(kat)) return false;
+                } else if (kat !== fKat) return false;
+            }
+            if (q && !`${p.nama} ${p.noRek} ${p.bank} ${p.npwpNik} ${kat}`.toLowerCase().includes(q)) return false;
+            return true;
+        });
         if (!tampil.length) {
-            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-8 text-slate-400">Belum ada data Master Penerima PB.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-8 text-slate-400">Tidak ada data Master Penerima PB yang cocok.</td></tr>';
             return;
         }
-        tbody.innerHTML = tampil.map(p => `<tr class="hover:bg-blue-50/30 transition-colors">
-            <td class="p-2.5 font-bold text-slate-800">${e(p.nama)}<div class="text-[10px] font-normal text-slate-400">${e(p.kategori || 'UMUM')}</div></td>
-            <td class="p-2.5 font-mono text-blue-700 font-bold">${e(p.noRek)}</td>
-            <td class="p-2.5 text-slate-700">${e(p.bank)}</td>
-            <td class="p-2.5 font-mono text-[11px] text-slate-500">${e(p.npwpNik || '-')}</td>
-            <td class="p-2.5 text-center whitespace-nowrap">
-                <button type="button" onclick="PB.editMasterPenerima('${e(p.id)}')" class="px-2 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded text-[10px] font-bold hover:bg-amber-100"><i class="fa-solid fa-pen"></i></button>
-                <button type="button" onclick="PB.hapusMasterPenerima('${e(p.id)}')" class="px-2 py-1 bg-red-50 text-red-600 border border-red-200 rounded text-[10px] font-bold hover:bg-red-100 ml-1"><i class="fa-solid fa-trash"></i></button>
-            </td>
-        </tr>`).join('');
+        const badgeKat = (k) => {
+            const ku = String(k || 'UMUM').toUpperCase();
+            const c = {
+                'PNS': 'bg-blue-50 text-blue-700 border-blue-200',
+                'PPPK': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                'PPPK PARUH WAKTU': 'bg-purple-50 text-purple-700 border-purple-200',
+                'LEMBAGA': 'bg-amber-50 text-amber-800 border-amber-200',
+                'REKANAN': 'bg-teal-50 text-teal-700 border-teal-200'
+            }[ku] || 'bg-slate-100 text-slate-600 border-slate-200';
+            return `<span class="inline-block mt-0.5 px-1.5 py-0.5 border rounded text-[8.5px] font-bold ${c}">${e(ku)}</span>`;
+        };
+        tbody.innerHTML = tampil.map(p => {
+            const non = String(p.status || 'AKTIF').toUpperCase() === 'NONAKTIF';
+            return `<tr class="${non ? 'bg-slate-50 opacity-60' : 'hover:bg-blue-50/30'} transition-colors">
+                <td class="p-2.5 font-bold text-slate-800">${e(p.nama)}${non ? ' <span class="text-[8.5px] px-1.5 py-0.5 bg-red-50 text-red-600 border border-red-200 rounded">NONAKTIF</span>' : ''}<div>${badgeKat(p.kategori)}</div></td>
+                <td class="p-2.5 font-mono text-sipd-blueMid font-bold">${e(p.noRek)}</td>
+                <td class="p-2.5 text-slate-700">${e(p.bank)}</td>
+                <td class="p-2.5 font-mono text-[11px] text-slate-500">${e(p.npwpNik || '-')}</td>
+                <td class="p-2.5 text-center whitespace-nowrap">
+                    <button type="button" onclick="PB.editMasterPenerima('${e(p.id)}')" class="px-2 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded text-[10px] font-bold hover:bg-amber-100"><i class="fa-solid fa-pen"></i></button>
+                    <button type="button" onclick="PB.hapusMasterPenerima('${e(p.id)}')" class="px-2 py-1 bg-red-50 text-red-600 border border-red-200 rounded text-[10px] font-bold hover:bg-red-100 ml-1"><i class="fa-solid fa-trash"></i></button>
+                </td>
+            </tr>`;
+        }).join('');
     }
 
     function editMasterPenerima(id) {
@@ -1601,6 +1627,7 @@ const PB = (function () {
         $('penPbNpwp').value = p.npwpNik || '';
         $('penPbKategori').value = p.kategori || 'UMUM';
         $('titleFormPenerimaPb').innerHTML = `<i class="fa-solid fa-pen text-amber-600 me-1"></i> Edit Penerima: ${e(p.nama)}`;
+        if (typeof toggleFormMaster === 'function') toggleFormMaster('wrapFormPenerimaPb', true);
     }
     function resetMasterPenerima() {
         editPenerimaId = '';
