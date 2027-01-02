@@ -1,15 +1,14 @@
-// Service Worker PWA - ERP SPJ DISPERKIMTAN Kab. Blitar (v103i)
+// Service Worker PWA - ERP SPJ DISPERKIMTAN Kab. Blitar (v103j)
 // Strategi: Network-First untuk aset statis lokal; TIDAK PERNAH men-cache API Supabase / Apps Script.
-const CACHE_NAME = 'erp-spj-disperkimtan-v103i';
+const CACHE_NAME = 'erp-spj-disperkimtan-v103j';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './Logo_KabBlitar.png',
-  './favicon.png',
-  './favicon.svg'
+  './icon-maskable-512.png',
+  './Logo_KabBlitar.png'
 ];
 
 self.addEventListener('install', (event) => {

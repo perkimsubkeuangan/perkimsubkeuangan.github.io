@@ -4347,7 +4347,7 @@ const NOTIF = (() => {
                     const top = baruMuncul[0];
                     const n = new Notification(
                         baruMuncul.length === 1 ? top.judul : `${baruMuncul.length} Notifikasi Baru — ERP SPJ`,
-                        { body: top.sub, icon: 'favicon.png' }
+                        { body: top.sub, icon: 'icon-192.png' }
                     );
                     n.onclick = () => { window.focus(); klikItem(daftarItem.indexOf(top)); n.close(); };
                 } catch (e) {}
@@ -5456,7 +5456,7 @@ const PWA = (function () {
     window.addEventListener('load', () => {
         // Daftarkan Service Worker ringan (hanya aktif di HTTPS / localhost)
         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-            navigator.serviceWorker.register('./sw.js?v=103i').catch(() => {});
+            navigator.serviceWorker.register('./sw.js?v=103j').catch(() => {});
         }
         // Di iPhone/iPad (Safari), beforeinstallprompt tidak ada — tetap tampilkan tombol panduan pasang
         if (isIos() && !isStandalone()) {
