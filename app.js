@@ -5423,9 +5423,7 @@ const PWA = (function () {
             if (typeof tampilPeringatan === 'function') {
                 tampilPeringatan(
                     'Cara Pasang Aplikasi di iPhone / iPad',
-                    '1. Buka halaman ini di browser Safari.
-2. Ketuk tombol Bagikan (ikon kotak dengan panah ke atas) di bagian bawah/atas layar.
-3. Pilih "Tambah ke Layar Utama" (Add to Home Screen), lalu ketuk "Tambah".',
+                    '1. Buka halaman ini di browser Safari.\n2. Ketuk tombol Bagikan (ikon kotak dengan panah ke atas) di bagian bawah/atas layar.\n3. Pilih "Tambah ke Layar Utama" (Add to Home Screen), lalu ketuk "Tambah".',
                     'info'
                 );
             }
@@ -5456,7 +5454,7 @@ const PWA = (function () {
     window.addEventListener('load', () => {
         // Daftarkan Service Worker ringan (hanya aktif di HTTPS / localhost)
         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-            navigator.serviceWorker.register('./sw.js?v=103j').catch(() => {});
+            navigator.serviceWorker.register('./sw.js?v=103k').catch(() => {});
         }
         // Di iPhone/iPad (Safari), beforeinstallprompt tidak ada — tetap tampilkan tombol panduan pasang
         if (isIos() && !isStandalone()) {
