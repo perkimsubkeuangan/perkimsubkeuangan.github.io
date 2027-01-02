@@ -5291,6 +5291,11 @@ const TAMPILAN = (function () {
 
         const dot = document.getElementById('tampilan-dot');
         if (dot) dot.style.backgroundColor = THEME_DOT[th] || '#1E73E8';
+        const metaTc = document.getElementById('meta-theme-color');
+        if (metaTc) {
+            const tcMap = { sipd: '#1E73E8', navy: '#101D38', emerald: '#059669', dark: '#0F172A' };
+            metaTc.setAttribute('content', tcMap[th] || '#1E73E8');
+        }
 
         document.querySelectorAll('.pref-theme-btn').forEach(btn => {
             const on = btn.getAttribute('data-pref-theme') === th;
@@ -5363,4 +5368,101 @@ const TAMPILAN = (function () {
     document.addEventListener('DOMContentLoaded', sinkronUi);
 
     return { toggle, setTheme, setDensity, setDpaMode, reset, sinkronUi };
+})();
+
+
+// ============================================================================
+// MODUL PWA (PROGRESSIVE WEB APP — INSTAL DI HP, TABLET & PC TANPA PLAY STORE)
+// ============================================================================
+const PWA = (function () {
+    'use strict';
+
+    let deferredPrompt = null;
+
+    function isStandalone() {
+        return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+            || window.navigator.standalone === true;
+    }
+
+    function isIos() {
+        return /iphone|ipad|ipod/i.test(navigator.userAgent || '')
+            || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    function tampilkanTombol(show) {
+        const tampil = !!show && !isStandalone();
+        ['btnPwaInstallLogin', 'btnPwaInstallMenu'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.classList.toggle('hidden', !tampil);
+        });
+    }
+
+    async function instal() {
+        const dd = document.getElementById('profileDropdown');
+        if (dd) dd.classList.add('hidden');
+
+        if (isStandalone()) {
+            if (typeof showToast === 'function') showToast('Aplikasi ERP SPJ sudah terpasang di perangkat ini.', 'info', 2500);
+            return;
+        }
+
+        if (deferredPrompt) {
+            try {
+                deferredPrompt.prompt();
+                const choice = await deferredPrompt.userChoice;
+                if (choice && choice.outcome === 'accepted') {
+                    tampilkanTombol(false);
+                    if (typeof showToast === 'function') showToast('Menginstal aplikasi ERP SPJ ke perangkat Anda...', 'success', 3500);
+                }
+            } catch (e) {}
+            deferredPrompt = null;
+            return;
+        }
+
+        if (isIos()) {
+            if (typeof tampilPeringatan === 'function') {
+                tampilPeringatan(
+                    'Cara Pasang Aplikasi di iPhone / iPad',
+                    '1. Buka halaman ini di browser Safari.
+2. Ketuk tombol Bagikan (ikon kotak dengan panah ke atas) di bagian bawah/atas layar.
+3. Pilih "Tambah ke Layar Utama" (Add to Home Screen), lalu ketuk "Tambah".',
+                    'info'
+                );
+            }
+            return;
+        }
+
+        if (typeof tampilPeringatan === 'function') {
+            tampilPeringatan(
+                'Cara Pasang Aplikasi di Perangkat Ini',
+                'Buka menu browser (titik tiga di pojok kanan atas Chrome / Edge), lalu pilih "Instal aplikasi" atau "Tambahkan ke layar utama".',
+                'info'
+            );
+        }
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        tampilkanTombol(true);
+    });
+
+    window.addEventListener('appinstalled', () => {
+        deferredPrompt = null;
+        tampilkanTombol(false);
+        if (typeof showToast === 'function') showToast('Aplikasi ERP SPJ berhasil dipasang! Kini bisa dibuka langsung dari layar beranda.', 'success', 4500);
+    });
+
+    window.addEventListener('load', () => {
+        // Daftarkan Service Worker ringan (hanya aktif di HTTPS / localhost)
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+            navigator.serviceWorker.register('./sw.js?v=103i').catch(() => {});
+        }
+        // Di iPhone/iPad (Safari), beforeinstallprompt tidak ada — tetap tampilkan tombol panduan pasang
+        if (isIos() && !isStandalone()) {
+            tampilkanTombol(true);
+        }
+    });
+
+    return { instal, isStandalone };
 })();
