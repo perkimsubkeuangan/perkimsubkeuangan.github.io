@@ -269,7 +269,7 @@
                     <li id="li-menu-dpa">
                         <a href="#" onclick="setJenisTampilan('DPA'); return false;" id="menu-dpa" title="Pohon Anggaran / DPA SIPD" class="menu-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all">
                             <i class="fa-solid fa-sitemap w-5 text-center text-sm menu-icon shrink-0"></i>
-                            <span class="sb-hide-collapsed truncate flex-1">Pohon Anggaran / DPA</span>
+                            <span class="sb-hide-collapsed truncate flex-1">Pohon Anggaran</span>
                             <span id="sb-badge-dpa" class="sb-badge sb-hide-collapsed hidden px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-white/25 text-white">0</span>
                         </a>
                     </li>
@@ -368,18 +368,18 @@
         <div class="flex-1 flex flex-col h-full overflow-hidden min-w-0">
             <!-- TOPBAR GAYA BIRU CERAH SIPD -->
             <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-5 z-30 flex-shrink-0 relative shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-                <div class="flex items-center gap-3 min-w-0">
+                <div class="flex items-center gap-3 min-w-0 flex-1 pr-2">
                     <!-- Tombol Auto-Lipat Sidebar (Desktop & Mobile) -->
                     <button type="button" id="btnToggleSidebarUtama" onclick="toggleSidebarUtama()" class="w-9 h-9 rounded-lg border border-blue-200 bg-blue-50 text-sipd-blueMid hover:bg-blue-100 flex items-center justify-center shrink-0 transition-colors" title="Lipat / Buka Sidebar Menu">
                         <i class="fa-solid fa-bars text-sm"></i>
                     </button>
-                    <div class="min-w-0">
+                    <div class="min-w-0 flex-1">
                         <div class="text-[10px] font-bold text-sipd-blue flex items-center gap-1.5 truncate">
                             <span id="topbar-breadcrumb">Monitoring &rsaquo; Dashboard Utama</span>
                         </div>
-                        <h2 class="text-xs sm:text-sm font-bold text-sipd-slate flex items-center gap-1.5 truncate">
-                            <span id="sapaan-header" class="hidden sm:inline font-medium text-slate-500">Selamat Pagi</span><span class="hidden sm:inline text-slate-400 -ml-1">,</span>
-                            <span id="user-display" class="truncate max-w-[140px] sm:max-w-[260px]"></span>
+                        <h2 class="text-xs sm:text-sm font-bold text-sipd-slate flex items-center gap-1.5 min-w-0">
+                            <span id="sapaan-header" class="hidden sm:inline font-medium text-slate-500 shrink-0">Selamat Pagi</span><span class="hidden sm:inline text-slate-400 -ml-1 shrink-0">,</span>
+                            <span id="user-display" class="truncate min-w-0"></span>
                             <span id="role-badge" class="text-[9px] px-1.5 py-0.5 bg-blue-50 text-sipd-blueMid border border-blue-200 rounded font-extrabold tracking-wider shrink-0"></span>
                         </h2>
                     </div>
@@ -422,7 +422,7 @@
                     <!-- PROFIL AVATAR & DROPDOWN BARU -->
                     <div class="relative pl-1 border-l border-slate-200">
                         <button type="button" onclick="toggleProfileMenu()" class="flex items-center gap-2 rounded-full pl-1 pr-1.5 py-0.5 hover:bg-blue-50/70 transition-colors cursor-pointer" title="Profil & Pengaturan Akun">
-                            <div class="hidden lg:block text-right leading-tight max-w-[175px]">
+                            <div class="hidden lg:block text-right leading-tight max-w-[260px] xl:max-w-[340px]">
                                 <div id="header-profil-nama" class="text-[11px] font-extrabold text-sipd-slate truncate">Pengguna</div>
                                 <div id="jabatan-header-text" class="text-[9.5px] text-slate-500 font-medium truncate">DISPERKIMTAN</div>
                             </div>
@@ -433,13 +433,13 @@
                             <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 hidden sm:inline"></i>
                         </button>
 
-                        <div id="profileDropdown" class="hidden absolute right-0 mt-2.5 w-72 bg-white rounded-xl shadow-2xl border border-blue-200 z-50 overflow-hidden transition-all origin-top-right">
-                            <div class="p-3.5 bg-sipd-banner text-white flex items-center gap-3">
-                                <div id="dd-avatar-initials" class="w-10 h-10 rounded-full bg-white/20 border-2 border-white/50 flex items-center justify-center text-sm font-black text-white shrink-0">US</div>
+                        <div id="profileDropdown" class="hidden absolute right-0 mt-2.5 w-80 bg-white rounded-xl shadow-2xl border border-blue-200 z-50 overflow-hidden transition-all origin-top-right">
+                            <div class="p-3.5 bg-sipd-banner text-white flex items-start gap-3">
+                                <div id="dd-avatar-initials" class="w-10 h-10 rounded-full bg-white/20 border-2 border-white/50 flex items-center justify-center text-sm font-black text-white shrink-0 mt-0.5">US</div>
                                 <div class="min-w-0 flex-1">
-                                    <h4 id="dd-nama" class="text-xs font-extrabold text-white leading-tight truncate">Nama User</h4>
-                                    <p id="dd-jabatan" class="text-[10px] text-blue-100 truncate mt-0.5">Jabatan</p>
-                                    <p id="dd-unit" class="text-[9.5px] text-sky-200 truncate"></p>
+                                    <h4 id="dd-nama" class="text-xs font-extrabold text-white leading-snug break-words">Nama User</h4>
+                                    <p id="dd-jabatan" class="text-[10px] text-blue-100 leading-snug break-words mt-0.5">Jabatan</p>
+                                    <p id="dd-unit" class="text-[9.5px] text-sky-200 leading-snug break-words mt-0.5"></p>
                                 </div>
                             </div>
                             <div class="px-3.5 py-2 bg-blue-50 border-b border-blue-100 flex items-center justify-between text-[10px] font-bold text-sipd-blueMid">
@@ -2473,8 +2473,8 @@
                     <div class="flex items-center gap-3.5 min-w-0">
                         <div id="profilAvatarLg" class="w-14 h-14 rounded-full bg-white/20 border-2 border-white/60 flex items-center justify-center text-lg font-black text-white shadow shrink-0">US</div>
                         <div class="min-w-0">
-                            <h2 id="profilBannerNama" class="text-base sm:text-lg font-extrabold text-white leading-tight truncate">Nama Pengguna</h2>
-                            <p id="akunSayaSub" class="text-[11px] text-blue-100 mt-0.5 truncate">Jabatan &middot; Pangkat/Golongan</p>
+                            <h2 id="profilBannerNama" class="text-base sm:text-lg font-extrabold text-white leading-snug break-words">Nama Pengguna</h2>
+                            <p id="akunSayaSub" class="text-[11px] text-blue-100 mt-0.5 leading-snug break-words">Jabatan &middot; Pangkat/Golongan</p>
                             <div class="flex flex-wrap items-center gap-1.5 mt-2">
                                 <span id="profilBannerRole" class="px-2 py-0.5 rounded bg-emerald-500 text-white text-[9.5px] font-extrabold tracking-wide">ROLE</span>
                                 <span id="profilBannerNip" class="px-2 py-0.5 rounded bg-white/20 text-white font-mono text-[9.5px] font-semibold">NIP -</span>
@@ -3521,13 +3521,13 @@
         <button type="button" onclick="sembunyiToast()" class="text-white/60 hover:text-white text-xs ml-1 shrink-0"><i class="fa-solid fa-xmark"></i></button>
     </div>
 
-    <script src="config.js?v=103f"></script>
-    <script src="app.js?v=103f"></script>
-    <script src="spj.js?v=103f"></script>
-    <script src="bap.js?v=103f"></script>
-    <script src="pindahbuku.js?v=103f"></script>
-    <script src="dokspm.js?v=103f"></script>
-    <script src="panduan.js?v=103f"></script>
+    <script src="config.js?v=103g"></script>
+    <script src="app.js?v=103g"></script>
+    <script src="spj.js?v=103g"></script>
+    <script src="bap.js?v=103g"></script>
+    <script src="pindahbuku.js?v=103g"></script>
+    <script src="dokspm.js?v=103g"></script>
+    <script src="panduan.js?v=103g"></script>
     
     <script>
         const catatanRevisiArea = document.getElementById('catatanRevisiInput');

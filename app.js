@@ -452,9 +452,9 @@ function perbaruiHeaderProfil() {
     const inisial = ambilInisialNama(sesiAktif.namaLengkap);
     const jabRingkas = sesiAktif.jabatan || sesiAktif.unitKerja || sesiAktif.role || 'DISPERKIMTAN';
     const rb = document.getElementById('role-badge'); if (rb) rb.innerText = sesiAktif.role;
-    const ud = document.getElementById('user-display'); if (ud) ud.innerText = sesiAktif.namaLengkap;
-    const hpn = document.getElementById('header-profil-nama'); if (hpn) hpn.innerText = sesiAktif.namaLengkap;
-    const jh = document.getElementById('jabatan-header-text'); if (jh) jh.innerText = jabRingkas;
+    const ud = document.getElementById('user-display'); if (ud) { ud.innerText = sesiAktif.namaLengkap; ud.title = sesiAktif.namaLengkap; }
+    const hpn = document.getElementById('header-profil-nama'); if (hpn) { hpn.innerText = sesiAktif.namaLengkap; hpn.title = sesiAktif.namaLengkap; }
+    const jh = document.getElementById('jabatan-header-text'); if (jh) { jh.innerText = jabRingkas; jh.title = jabRingkas; }
     const hai = document.getElementById('header-avatar-initials'); if (hai) hai.innerText = inisial;
     const dai = document.getElementById('dd-avatar-initials'); if (dai) dai.innerText = inisial;
     const dn = document.getElementById('dd-nama'); if (dn) dn.innerText = sesiAktif.namaLengkap;
