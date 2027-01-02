@@ -13,6 +13,11 @@
             if (sessionStorage.getItem('sesi_token') && sessionStorage.getItem('sesiAktif_role')) {
                 document.documentElement.classList.add('has-session');
             }
+            var _th = localStorage.getItem('erp_pref_theme') || 'sipd';
+            if (['sipd', 'navy', 'emerald', 'dark'].indexOf(_th) === -1) _th = 'sipd';
+            document.documentElement.setAttribute('data-theme', _th);
+            var _dn = localStorage.getItem('erp_pref_density') || 'normal';
+            document.documentElement.setAttribute('data-density', _dn === 'compact' ? 'compact' : 'normal');
         } catch (e) {}
     </script>
     <script src="https://cdn.tailwindcss.com"></script>
@@ -123,6 +128,286 @@
         border-radius: 999px;
         background: #FDE047;
         box-shadow: 0 0 0 1.5px #1660D0;
+      }
+
+      /* === PILIHAN TEMA WARNA (NAVY KLASIK · HIJAU EMERALD · MODE GELAP) & KEPADATAN === */
+
+      /* --- 2. TEMA NAVY KLASIK --- */
+      html[data-theme="navy"] body,
+      html[data-theme="navy"] #main-app { background-color: #F1F5F9 !important; }
+      html[data-theme="navy"] #appSidebar,
+      html[data-theme="navy"] .bg-sipd-gradient {
+        background: linear-gradient(180deg, #101D38 0%, #16284C 58%, #0C162B 100%) !important;
+      }
+      html[data-theme="navy"] .bg-sipd-banner {
+        background: linear-gradient(100deg, #101D38 0%, #16284C 60%, #1E293B 100%) !important;
+      }
+      html[data-theme="navy"] #appSidebar .menu-item.active-menu {
+        color: #101D38 !important;
+        border-left-color: #10B981 !important;
+      }
+      html[data-theme="navy"] #appSidebar .menu-item.active-menu .menu-icon { color: #059669 !important; }
+      html[data-theme="navy"] #appSidebar .menu-item.active-menu .sb-badge {
+        background: #D1FAE5 !important; color: #065F46 !important;
+      }
+      html[data-theme="navy"] .bg-sipd-blue { background-color: #101D38 !important; }
+      html[data-theme="navy"] .hover\:bg-sipd-blueMid:hover { background-color: #1E293B !important; }
+      html[data-theme="navy"] .text-sipd-blue,
+      html[data-theme="navy"] .text-sipd-blueMid,
+      html[data-theme="navy"] .text-sipd-blueDark { color: #101D38 !important; }
+      html[data-theme="navy"] .border-l-sipd-blue { border-left-color: #101D38 !important; }
+      html[data-theme="navy"] .border-t-sipd-blue { border-top-color: #101D38 !important; }
+      html[data-theme="navy"] #btnToggleSidebarUtama {
+        background-color: #F1F5F9 !important; border-color: #CBD5E1 !important; color: #101D38 !important;
+      }
+
+      /* --- 3. TEMA HIJAU EMERALD --- */
+      html[data-theme="emerald"] body,
+      html[data-theme="emerald"] #main-app { background-color: #F2FAF7 !important; }
+      html[data-theme="emerald"] #appSidebar,
+      html[data-theme="emerald"] .bg-sipd-gradient {
+        background: linear-gradient(180deg, #059669 0%, #047857 58%, #065F46 100%) !important;
+      }
+      html[data-theme="emerald"] .bg-sipd-banner {
+        background: linear-gradient(100deg, #059669 0%, #047857 60%, #064E3B 100%) !important;
+      }
+      html[data-theme="emerald"] #appSidebar .menu-item.active-menu {
+        color: #065F46 !important;
+        border-left-color: #34D399 !important;
+      }
+      html[data-theme="emerald"] #appSidebar .menu-item.active-menu .menu-icon { color: #059669 !important; }
+      html[data-theme="emerald"] #appSidebar .menu-item.active-menu .sb-badge {
+        background: #D1FAE5 !important; color: #065F46 !important;
+      }
+      html[data-theme="emerald"] .bg-sipd-blue { background-color: #059669 !important; }
+      html[data-theme="emerald"] .hover\:bg-sipd-blueMid:hover { background-color: #047857 !important; }
+      html[data-theme="emerald"] .text-sipd-blue,
+      html[data-theme="emerald"] .text-sipd-blueMid,
+      html[data-theme="emerald"] .text-sipd-blueDark { color: #047857 !important; }
+      html[data-theme="emerald"] .border-l-sipd-blue { border-left-color: #059669 !important; }
+      html[data-theme="emerald"] .border-t-sipd-blue { border-top-color: #059669 !important; }
+      html[data-theme="emerald"] #btnToggleSidebarUtama,
+      html[data-theme="emerald"] #header-tahun-badge,
+      html[data-theme="emerald"] #role-badge {
+        background-color: #ECFDF5 !important; border-color: #A7F3D0 !important; color: #047857 !important;
+      }
+
+      /* --- 4. MODE GELAP (DARK MODE — KHUSUS LAYAR, OTOMATIS MATI SAAT CETAK) --- */
+      @media screen {
+        html[data-theme="dark"] { color-scheme: dark; }
+        html[data-theme="dark"] body,
+        html[data-theme="dark"] #main-app,
+        html[data-theme="dark"] #global-loader {
+          background-color: #0B1120 !important;
+          color: #E2E8F0 !important;
+        }
+        html[data-theme="dark"] #appSidebar {
+          background: linear-gradient(180deg, #0F172A 0%, #111827 60%, #090E1A 100%) !important;
+          border-right-color: #1E293B !important;
+        }
+        html[data-theme="dark"] .bg-sipd-gradient,
+        html[data-theme="dark"] .bg-sipd-banner {
+          background: linear-gradient(100deg, #1E3A8A 0%, #1D4ED8 55%, #0F172A 100%) !important;
+        }
+        html[data-theme="dark"] #appSidebar .menu-item.active-menu {
+          background: #1D4ED8 !important;
+          color: #FFFFFF !important;
+          border-left-color: #38BDF8 !important;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+        }
+        html[data-theme="dark"] #appSidebar .menu-item.active-menu .menu-icon { color: #BAE6FD !important; }
+        html[data-theme="dark"] #appSidebar .menu-item.active-menu .sb-badge {
+          background: rgba(255, 255, 255, 0.2) !important;
+          color: #FFFFFF !important;
+        }
+
+        html[data-theme="dark"] header,
+        html[data-theme="dark"] .bg-white,
+        html[data-theme="dark"] .bg-white\/95,
+        html[data-theme="dark"] .kartu,
+        html[data-theme="dark"] #login-screen,
+        html[data-theme="dark"] #login-screen > div:last-child {
+          background-color: #111827 !important;
+          color: #E2E8F0 !important;
+        }
+        html[data-theme="dark"] .bg-slate-50,
+        html[data-theme="dark"] .bg-slate-50\/90,
+        html[data-theme="dark"] .bg-slate-50\/80,
+        html[data-theme="dark"] .bg-slate-50\/70,
+        html[data-theme="dark"] .bg-slate-50\/60,
+        html[data-theme="dark"] .bg-slate-50\/40,
+        html[data-theme="dark"] .bg-slate-100,
+        html[data-theme="dark"] .bg-slate-200,
+        html[data-theme="dark"] .bg-sipd-light {
+          background-color: #1E293B !important;
+        }
+
+        html[data-theme="dark"] .bg-blue-50,
+        html[data-theme="dark"] .bg-blue-50\/90,
+        html[data-theme="dark"] .bg-blue-50\/80,
+        html[data-theme="dark"] .bg-blue-50\/70,
+        html[data-theme="dark"] .bg-blue-50\/60,
+        html[data-theme="dark"] .bg-blue-50\/50,
+        html[data-theme="dark"] .bg-blue-50\/30,
+        html[data-theme="dark"] .bg-blue-100 { background-color: rgba(30, 64, 175, 0.24) !important; }
+        html[data-theme="dark"] .bg-indigo-50,
+        html[data-theme="dark"] .bg-indigo-100 { background-color: rgba(55, 48, 163, 0.25) !important; }
+        html[data-theme="dark"] .bg-purple-50,
+        html[data-theme="dark"] .bg-purple-50\/60,
+        html[data-theme="dark"] .bg-purple-100 { background-color: rgba(107, 33, 168, 0.25) !important; }
+        html[data-theme="dark"] .bg-emerald-50,
+        html[data-theme="dark"] .bg-emerald-50\/70,
+        html[data-theme="dark"] .bg-emerald-50\/60,
+        html[data-theme="dark"] .bg-emerald-50\/50,
+        html[data-theme="dark"] .bg-emerald-50\/40,
+        html[data-theme="dark"] .bg-emerald-100 { background-color: rgba(6, 95, 70, 0.28) !important; }
+        html[data-theme="dark"] .bg-teal-50,
+        html[data-theme="dark"] .bg-teal-100 { background-color: rgba(17, 94, 89, 0.28) !important; }
+        html[data-theme="dark"] .bg-sky-50,
+        html[data-theme="dark"] .bg-sky-100,
+        html[data-theme="dark"] .bg-cyan-50,
+        html[data-theme="dark"] .bg-cyan-100 { background-color: rgba(12, 74, 110, 0.28) !important; }
+        html[data-theme="dark"] .bg-amber-50,
+        html[data-theme="dark"] .bg-amber-50\/40,
+        html[data-theme="dark"] .bg-amber-100,
+        html[data-theme="dark"] .bg-orange-50 { background-color: rgba(146, 64, 14, 0.26) !important; }
+        html[data-theme="dark"] .bg-red-50,
+        html[data-theme="dark"] .bg-red-50\/60,
+        html[data-theme="dark"] .bg-red-100,
+        html[data-theme="dark"] .bg-rose-50 { background-color: rgba(153, 27, 27, 0.28) !important; }
+
+        html[data-theme="dark"] tr:hover,
+        html[data-theme="dark"] .hover\:bg-slate-50:hover,
+        html[data-theme="dark"] .hover\:bg-slate-100:hover,
+        html[data-theme="dark"] .hover\:bg-blue-50:hover,
+        html[data-theme="dark"] .hover\:bg-blue-50\/70:hover,
+        html[data-theme="dark"] .hover\:bg-blue-50\/50:hover,
+        html[data-theme="dark"] .hover\:bg-blue-50\/30:hover,
+        html[data-theme="dark"] .hover\:bg-blue-100\/70:hover {
+          background-color: rgba(51, 65, 85, 0.55) !important;
+        }
+
+        html[data-theme="dark"] .text-sipd-slate,
+        html[data-theme="dark"] .text-slate-900,
+        html[data-theme="dark"] .text-slate-800,
+        html[data-theme="dark"] .text-slate-700 { color: #F1F5F9 !important; }
+        html[data-theme="dark"] .text-slate-600 { color: #CBD5E1 !important; }
+        html[data-theme="dark"] .text-slate-500,
+        html[data-theme="dark"] .text-slate-400 { color: #94A3B8 !important; }
+        html[data-theme="dark"] .text-sipd-navy,
+        html[data-theme="dark"] .text-sipd-blue,
+        html[data-theme="dark"] .text-sipd-blueMid,
+        html[data-theme="dark"] .text-sipd-blueDark,
+        html[data-theme="dark"] .text-blue-700,
+        html[data-theme="dark"] .text-blue-800,
+        html[data-theme="dark"] .text-blue-900 { color: #93C5FD !important; }
+        html[data-theme="dark"] .text-indigo-700,
+        html[data-theme="dark"] .text-indigo-800,
+        html[data-theme="dark"] .text-indigo-900,
+        html[data-theme="dark"] .text-indigo-950 { color: #A5B4FC !important; }
+        html[data-theme="dark"] .text-purple-700,
+        html[data-theme="dark"] .text-purple-800,
+        html[data-theme="dark"] .text-purple-900,
+        html[data-theme="dark"] .text-purple-950 { color: #D8B4FE !important; }
+        html[data-theme="dark"] .text-emerald-700,
+        html[data-theme="dark"] .text-emerald-800,
+        html[data-theme="dark"] .text-emerald-900,
+        html[data-theme="dark"] .text-emerald-950 { color: #6EE7B7 !important; }
+        html[data-theme="dark"] .text-teal-700,
+        html[data-theme="dark"] .text-teal-800,
+        html[data-theme="dark"] .text-teal-900,
+        html[data-theme="dark"] .text-teal-950 { color: #5EEAD4 !important; }
+        html[data-theme="dark"] .text-sky-700,
+        html[data-theme="dark"] .text-sky-800,
+        html[data-theme="dark"] .text-sky-900,
+        html[data-theme="dark"] .text-sky-950,
+        html[data-theme="dark"] .text-cyan-700,
+        html[data-theme="dark"] .text-cyan-800,
+        html[data-theme="dark"] .text-cyan-900,
+        html[data-theme="dark"] .text-cyan-950 { color: #7DD3FC !important; }
+        html[data-theme="dark"] .text-amber-700,
+        html[data-theme="dark"] .text-amber-800,
+        html[data-theme="dark"] .text-amber-900,
+        html[data-theme="dark"] .text-amber-950,
+        html[data-theme="dark"] .text-orange-700,
+        html[data-theme="dark"] .text-orange-800,
+        html[data-theme="dark"] .text-orange-900,
+        html[data-theme="dark"] .text-orange-950 { color: #FCD34D !important; }
+        html[data-theme="dark"] .text-red-600,
+        html[data-theme="dark"] .text-red-700,
+        html[data-theme="dark"] .text-red-800,
+        html[data-theme="dark"] .text-red-900,
+        html[data-theme="dark"] .text-rose-700 { color: #FCA5A5 !important; }
+
+        html[data-theme="dark"] .bg-sipd-banner button.bg-white,
+        html[data-theme="dark"] .bg-gradient-to-r button.bg-white {
+          background-color: #1E293B !important;
+          color: #F8FAFC !important;
+          border: 1px solid rgba(255, 255, 255, 0.25) !important;
+        }
+        html[data-theme="dark"] .text-white { color: #FFFFFF !important; }
+
+        html[data-theme="dark"] .border-slate-100,
+        html[data-theme="dark"] .border-slate-200,
+        html[data-theme="dark"] .border-slate-300,
+        html[data-theme="dark"] .border-blue-100,
+        html[data-theme="dark"] .border-blue-200,
+        html[data-theme="dark"] .border-blue-200\/80,
+        html[data-theme="dark"] .border-blue-300,
+        html[data-theme="dark"] .border-indigo-200,
+        html[data-theme="dark"] .border-purple-200,
+        html[data-theme="dark"] .border-emerald-200,
+        html[data-theme="dark"] .border-teal-200,
+        html[data-theme="dark"] .border-sky-200,
+        html[data-theme="dark"] .border-cyan-200,
+        html[data-theme="dark"] .border-amber-200,
+        html[data-theme="dark"] .border-amber-300,
+        html[data-theme="dark"] .border-orange-200,
+        html[data-theme="dark"] .border-red-200,
+        html[data-theme="dark"] .border-red-300 {
+          border-color: #334155 !important;
+        }
+        html[data-theme="dark"] .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+        html[data-theme="dark"] .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+          border-color: #1E293B !important;
+        }
+        html[data-theme="dark"] .kartu { border-color: #334155 !important; }
+
+        html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
+        html[data-theme="dark"] select,
+        html[data-theme="dark"] textarea {
+          background-color: #0F172A !important;
+          color: #F1F5F9 !important;
+          border-color: #475569 !important;
+        }
+        html[data-theme="dark"] input::placeholder,
+        html[data-theme="dark"] textarea::placeholder { color: #64748B !important; }
+        html[data-theme="dark"] .table-scroll::-webkit-scrollbar-thumb { background-color: #475569; }
+      }
+
+      /* --- KEPADATAN RINGKAS (COMPACT MODE) --- */
+      html[data-density="compact"] main {
+        padding-top: 0.75rem !important;
+        padding-bottom: 1.25rem !important;
+      }
+      html[data-density="compact"] main table th {
+        padding-top: 0.42rem !important;
+        padding-bottom: 0.42rem !important;
+        font-size: 9.5px !important;
+      }
+      html[data-density="compact"] main table td {
+        padding-top: 0.35rem !important;
+        padding-bottom: 0.35rem !important;
+        font-size: 11px !important;
+        line-height: 1.3 !important;
+      }
+      html[data-density="compact"] #appSidebar .menu-item {
+        padding-top: 0.38rem !important;
+        padding-bottom: 0.38rem !important;
+      }
+      html[data-density="compact"] #dpaTreeContainer > div > button {
+        padding-top: 0.5rem !important;
+        padding-bottom: 0.5rem !important;
       }
     </style>
 </head>
@@ -392,6 +677,69 @@
                     <button id="btn-refresh-data" onclick="tarikDataDariServer(false, { manual: true })" class="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 text-slate-500 flex items-center justify-center hover:bg-blue-50 hover:text-sipd-blue hover:border-blue-200 disabled:opacity-50 transition-colors" title="Sinkronkan Data Terbaru">
                         <i class="fa-solid fa-rotate text-xs" id="refresh-icon"></i>
                     </button>
+                    <!-- PENGATURAN TAMPILAN (TEMA WARNA, DARK MODE, KEPADATAN & GAYA DPA) -->
+                    <div class="relative" id="tampilanWrap">
+                        <button type="button" id="btnTampilanToggle" onclick="TAMPILAN.toggle()" class="relative w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 flex items-center justify-center hover:bg-blue-50 hover:text-sipd-blue hover:border-blue-200 transition-colors" title="Pilihan Tampilan (Tema Warna, Mode Gelap, Kepadatan)">
+                            <i class="fa-solid fa-palette text-xs"></i>
+                            <span id="tampilan-dot" class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-sipd-blue ring-2 ring-white"></span>
+                        </button>
+                        <div id="tampilanDropdown" class="hidden absolute right-0 mt-3 w-[300px] sm:w-[320px] bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden origin-top-right">
+                            <div class="px-4 py-3 bg-sipd-banner text-white flex items-center justify-between gap-2">
+                                <div>
+                                    <div class="text-xs font-extrabold flex items-center gap-1.5"><i class="fa-solid fa-sliders text-sky-200"></i> Pilihan Tampilan</div>
+                                    <div class="text-[10px] text-blue-100 mt-0.5">Tersimpan khusus di browser perangkat ini</div>
+                                </div>
+                                <button type="button" onclick="TAMPILAN.reset()" class="px-2 py-1 rounded-md bg-white/15 hover:bg-white/25 text-[10px] font-bold text-white transition-colors" title="Kembalikan ke pengaturan bawaan">Reset</button>
+                            </div>
+                            <div class="p-3.5 space-y-3.5 text-xs">
+                                <div>
+                                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">1. Tema Warna</div>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <button type="button" data-pref-theme="sipd" onclick="TAMPILAN.setTheme('sipd')" class="pref-theme-btn flex items-center gap-2 px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-left transition-all">
+                                            <span class="w-4 h-4 rounded-full bg-[#1E73E8] ring-2 ring-blue-200 shrink-0"></span>
+                                            <span class="text-[11px] font-bold text-slate-700 leading-tight">Biru SIPD</span>
+                                        </button>
+                                        <button type="button" data-pref-theme="navy" onclick="TAMPILAN.setTheme('navy')" class="pref-theme-btn flex items-center gap-2 px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-left transition-all">
+                                            <span class="w-4 h-4 rounded-full bg-[#101D38] ring-2 ring-slate-300 shrink-0"></span>
+                                            <span class="text-[11px] font-bold text-slate-700 leading-tight">Navy Klasik</span>
+                                        </button>
+                                        <button type="button" data-pref-theme="emerald" onclick="TAMPILAN.setTheme('emerald')" class="pref-theme-btn flex items-center gap-2 px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-left transition-all">
+                                            <span class="w-4 h-4 rounded-full bg-[#059669] ring-2 ring-emerald-200 shrink-0"></span>
+                                            <span class="text-[11px] font-bold text-slate-700 leading-tight">Emerald</span>
+                                        </button>
+                                        <button type="button" data-pref-theme="dark" onclick="TAMPILAN.setTheme('dark')" class="pref-theme-btn flex items-center gap-2 px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-left transition-all">
+                                            <span class="w-4 h-4 rounded-full bg-[#0F172A] text-amber-300 flex items-center justify-center text-[8px] ring-2 ring-slate-400 shrink-0"><i class="fa-solid fa-moon"></i></span>
+                                            <span class="text-[11px] font-bold text-slate-700 leading-tight">Mode Gelap</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="border-t border-slate-100 pt-3">
+                                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">2. Kepadatan Baris &amp; Tabel</div>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <button type="button" data-pref-density="normal" onclick="TAMPILAN.setDensity('normal')" class="pref-density-btn px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-bold text-slate-700 flex items-center justify-center gap-1.5 transition-all">
+                                            <i class="fa-solid fa-bars text-[10px]"></i> Nyaman
+                                        </button>
+                                        <button type="button" data-pref-density="compact" onclick="TAMPILAN.setDensity('compact')" class="pref-density-btn px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-bold text-slate-700 flex items-center justify-center gap-1.5 transition-all">
+                                            <i class="fa-solid fa-list text-[10px]"></i> Ringkas
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="border-t border-slate-100 pt-3">
+                                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">3. Gaya Pohon Anggaran / DPA</div>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <button type="button" data-pref-dpa="tree" onclick="TAMPILAN.setDpaMode('tree')" class="pref-dpa-btn px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-bold text-slate-700 flex items-center justify-center gap-1.5 transition-all">
+                                            <i class="fa-solid fa-sitemap text-[10px]"></i> Pohon 3-Lv
+                                        </button>
+                                        <button type="button" data-pref-dpa="flat" onclick="TAMPILAN.setDpaMode('flat')" class="pref-dpa-btn px-2.5 py-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-bold text-slate-700 flex items-center justify-center gap-1.5 transition-all">
+                                            <i class="fa-solid fa-table text-[10px]"></i> Tabel Datar
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                     <!-- LONCENG NOTIFIKASI AKUN -->
                     <div class="relative" id="notifWrap">
                         <button type="button" id="btnNotifBell" onclick="NOTIF.toggle()" class="relative w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 flex items-center justify-center hover:bg-amber-50 hover:text-amber-600 hover:border-amber-200 transition-colors" title="Notifikasi Akun">
@@ -1442,9 +1790,13 @@
                                     <option value="NONAKTIF">Nonaktif / Pagu Rp 0</option>
                                 </select>
                             </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <button type="button" onclick="DPA_SIPD.toggleSemua(true)" class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-sipd-blueMid border border-blue-200 rounded-lg text-[11px] font-bold"><i class="fa-solid fa-angles-down me-1"></i>Buka Semua</button>
-                                <button type="button" onclick="DPA_SIPD.toggleSemua(false)" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 rounded-lg text-[11px] font-bold"><i class="fa-solid fa-angles-up me-1"></i>Lipat</button>
+                            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                <div class="inline-flex rounded-lg border border-slate-300 bg-slate-50 p-0.5">
+                                    <button type="button" id="btnDpaModeTree" onclick="TAMPILAN.setDpaMode('tree')" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-sipd-blue text-white shadow-sm transition-all"><i class="fa-solid fa-sitemap me-1"></i>Pohon</button>
+                                    <button type="button" id="btnDpaModeFlat" onclick="TAMPILAN.setDpaMode('flat')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-sipd-blue transition-all"><i class="fa-solid fa-table me-1"></i>Tabel Datar</button>
+                                </div>
+                                <button type="button" id="btnDpaBukaSemua" onclick="DPA_SIPD.toggleSemua(true)" class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-sipd-blueMid border border-blue-200 rounded-lg text-[11px] font-bold"><i class="fa-solid fa-angles-down me-1"></i>Buka Semua</button>
+                                <button type="button" id="btnDpaLipatSemua" onclick="DPA_SIPD.toggleSemua(false)" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 rounded-lg text-[11px] font-bold"><i class="fa-solid fa-angles-up me-1"></i>Lipat</button>
                             </div>
                         </div>
 
@@ -3521,13 +3873,13 @@
         <button type="button" onclick="sembunyiToast()" class="text-white/60 hover:text-white text-xs ml-1 shrink-0"><i class="fa-solid fa-xmark"></i></button>
     </div>
 
-    <script src="config.js?v=103g"></script>
-    <script src="app.js?v=103g"></script>
-    <script src="spj.js?v=103g"></script>
-    <script src="bap.js?v=103g"></script>
-    <script src="pindahbuku.js?v=103g"></script>
-    <script src="dokspm.js?v=103g"></script>
-    <script src="panduan.js?v=103g"></script>
+    <script src="config.js?v=103h"></script>
+    <script src="app.js?v=103h"></script>
+    <script src="spj.js?v=103h"></script>
+    <script src="bap.js?v=103h"></script>
+    <script src="pindahbuku.js?v=103h"></script>
+    <script src="dokspm.js?v=103h"></script>
+    <script src="panduan.js?v=103h"></script>
     
     <script>
         const catatanRevisiArea = document.getElementById('catatanRevisiInput');

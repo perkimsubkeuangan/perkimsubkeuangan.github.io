@@ -390,6 +390,7 @@ function togglePassword() {
 
 function toggleProfileMenu() {
     const nd = document.getElementById('notifDropdown'); if (nd) nd.classList.add('hidden');
+    const td = document.getElementById('tampilanDropdown'); if (td) td.classList.add('hidden');
     const dd = document.getElementById('profileDropdown');
     if(dd.classList.contains('hidden')) { dd.classList.remove('hidden'); } else { dd.classList.add('hidden'); }
 }
@@ -406,6 +407,11 @@ document.addEventListener('click', function(event) {
     const notifDd = document.getElementById('notifDropdown');
     if (notifWrap && notifDd && !notifWrap.contains(event.target)) {
         notifDd.classList.add('hidden');
+    }
+    const tampWrap = document.getElementById('tampilanWrap');
+    const tampDd = document.getElementById('tampilanDropdown');
+    if (tampWrap && tampDd && !tampWrap.contains(event.target)) {
+        tampDd.classList.add('hidden');
     }
 });
 
@@ -720,6 +726,7 @@ function renderGrafikDashboard() {
     const canvas = document.getElementById('chartRealisasi');
     if (!canvas || typeof Chart === 'undefined') return;
 
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
     const ringkas = !!(realisasiPagu && realisasiPagu.ringkasan) || sesiAktif.role === 'PPTK';
     const judulEl = document.getElementById('judulGrafikDashboard');
     const subEl = document.getElementById('subGrafikDashboard');
@@ -753,10 +760,10 @@ function renderGrafikDashboard() {
             },
             options: {
                 responsive: true, maintainAspectRatio: false,
-                plugins: { legend: { position: 'top', align: 'end', labels: { boxWidth: 10, font: { size: 10, weight: 'bold' } } } },
+                plugins: { legend: { position: 'top', align: 'end', labels: { boxWidth: 10, color: isDark ? '#e2e8f0' : '#334155', font: { size: 10, weight: 'bold' } } } },
                 scales: {
-                    y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } }, grid: { color: '#f1f5f9' } },
-                    x: { ticks: { font: { size: 10, weight: '600' } }, grid: { display: false } }
+                    y: { beginAtZero: true, ticks: { precision: 0, color: isDark ? '#94a3b8' : '#64748b', font: { size: 10 } }, grid: { color: isDark ? '#1e293b' : '#f1f5f9' } },
+                    x: { ticks: { color: isDark ? '#cbd5e1' : '#334155', font: { size: 10, weight: '600' } }, grid: { display: false } }
                 }
             }
         });
@@ -783,7 +790,7 @@ function renderGrafikDashboard() {
         options: {
             responsive: true, maintainAspectRatio: false,
             plugins: {
-                legend: { position: 'top', align: 'end', labels: { boxWidth: 10, font: { size: 10, weight: 'bold' } } },
+                legend: { position: 'top', align: 'end', labels: { boxWidth: 10, color: isDark ? '#e2e8f0' : '#334155', font: { size: 10, weight: 'bold' } } },
                 tooltip: {
                     callbacks: {
                         label: (ctx) => `${ctx.dataset.label}: ${formatRupiah(ctx.raw || 0)}`
@@ -791,8 +798,8 @@ function renderGrafikDashboard() {
                 }
             },
             scales: {
-                y: { beginAtZero: true, ticks: { font: { size: 10 }, callback: (val) => formatRingkasRp(val) }, grid: { color: '#f1f5f9' } },
-                x: { ticks: { font: { size: 11, weight: 'bold' } }, grid: { display: false } }
+                y: { beginAtZero: true, ticks: { color: isDark ? '#94a3b8' : '#64748b', font: { size: 10 }, callback: (val) => formatRingkasRp(val) }, grid: { color: isDark ? '#1e293b' : '#f1f5f9' } },
+                x: { ticks: { color: isDark ? '#cbd5e1' : '#334155', font: { size: 11, weight: 'bold' } }, grid: { display: false } }
             }
         }
     });
@@ -2471,6 +2478,8 @@ document.addEventListener('keydown', (ev) => {
     if (nd && !nd.classList.contains('hidden')) nd.classList.add('hidden');
     const dd = document.getElementById('profileDropdown');
     if (dd && !dd.classList.contains('hidden')) dd.classList.add('hidden');
+    const td = document.getElementById('tampilanDropdown');
+    if (td && !td.classList.contains('hidden')) td.classList.add('hidden');
     if (typeof tutupMobileSidebar === 'function') tutupMobileSidebar();
 });
 
@@ -4351,6 +4360,7 @@ const NOTIF = (() => {
 
     function toggle() {
         const pd = document.getElementById('profileDropdown'); if (pd) pd.classList.add('hidden');
+        const td = document.getElementById('tampilanDropdown'); if (td) td.classList.add('hidden');
         const dd = document.getElementById('notifDropdown');
         if (!dd) return;
         const akanBuka = dd.classList.contains('hidden');
@@ -4734,6 +4744,110 @@ const DPA_SIPD = (function () {
         const q = ($('cariDpaTree') ? $('cariDpaTree').value : '').trim().toLowerCase();
         const fProg = $('filterDpaProgram') ? $('filterDpaProgram').value : 'ALL';
         const fSt = $('filterDpaStatus') ? $('filterDpaStatus').value : 'AKTIF';
+
+        let dpaMode = 'tree';
+        try { dpaMode = localStorage.getItem('erp_pref_dpa_view') === 'flat' ? 'flat' : 'tree'; } catch (e) {}
+        const bTree = $('btnDpaModeTree'), bFlat = $('btnDpaModeFlat');
+        const bOpenAll = $('btnDpaBukaSemua'), bCloseAll = $('btnDpaLipatSemua');
+        if (bTree && bFlat) {
+            bTree.className = dpaMode === 'tree'
+                ? 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-sipd-blue text-white shadow-sm transition-all'
+                : 'px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-sipd-blue transition-all';
+            bFlat.className = dpaMode === 'flat'
+                ? 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-sipd-blue text-white shadow-sm transition-all'
+                : 'px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-600 hover:text-sipd-blue transition-all';
+        }
+        if (bOpenAll) bOpenAll.classList.toggle('hidden', dpaMode === 'flat');
+        if (bCloseAll) bCloseAll.classList.toggle('hidden', dpaMode === 'flat');
+
+        if (dpaMode === 'flat') {
+            const flatList = [];
+            programs.forEach(p => {
+                if (fProg !== 'ALL' && p.program !== fProg) return;
+                p.kegiatans.forEach(k => {
+                    k.subs.forEach(s => {
+                        if (fSt === 'AKTIF' && !s.aktif) return;
+                        if (fSt === 'NONAKTIF' && s.aktif) return;
+                        if (fSt === 'TERPAKAI' && s.totalTerpakai <= 0) return;
+                        if (fSt === 'OVERPAGU' && !s.over) return;
+                        if (q) {
+                            const hay = `${s.kodeSubkeg} ${s.program} ${s.kegiatan} ${s.subKegiatan} ${s.sumberDana}`.toLowerCase();
+                            if (!hay.includes(q)) return;
+                        }
+                        flatList.push(s);
+                    });
+                });
+            });
+            if (!flatList.length) {
+                wadah.innerHTML = '<div class="text-center py-12 text-slate-400 text-xs font-medium">Tidak ada Sub Kegiatan yang cocok dengan filter saat ini.</div>';
+                return;
+            }
+            let sumPagu = 0, sumCair = 0, sumProses = 0, sumSisa = 0;
+            const flatRows = flatList.map((s, idx) => {
+                sumPagu += s.pagu; sumCair += s.cair; sumProses += s.proses; sumSisa += s.sisa;
+                const pctS = s.pagu > 0 ? ((s.totalTerpakai / s.pagu) * 100) : (s.totalTerpakai > 0 ? 100 : 0);
+                const barW = Math.min(100, Math.max(0, pctS));
+                const barCol = s.over ? 'bg-red-500' : (pctS >= 85 ? 'bg-amber-500' : 'bg-emerald-500');
+                const statusPill = s.over
+                    ? `<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 border border-red-200 text-[9px] font-extrabold">OVER-PAGU</span>`
+                    : (!s.aktif
+                        ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200 text-[9px] font-bold">Nonaktif</span>`
+                        : (pctS >= 85
+                            ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 text-[9px] font-bold">${pctS.toFixed(0)}%</span>`
+                            : `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-bold">${pctS.toFixed(0)}%</span>`));
+                const namaBersih = (s.kodeSubkeg && s.subKegiatan.startsWith(s.kodeSubkeg))
+                    ? s.subKegiatan.slice(s.kodeSubkeg.length).trim() : s.subKegiatan;
+                return `<tr class="${s.over ? 'bg-red-50/60' : (!s.aktif ? 'bg-slate-50/70 opacity-70' : 'hover:bg-blue-50/30')} transition-colors border-t border-slate-100">
+                    <td class="py-2.5 px-2.5 text-center font-mono text-[10.5px] text-slate-400 align-top">${idx + 1}</td>
+                    <td class="py-2.5 px-2.5 font-mono text-[10.5px] font-bold text-teal-700 whitespace-nowrap align-top">${escapeHtml(s.kodeSubkeg || '-')}</td>
+                    <td class="py-2.5 px-3 align-top">
+                        <div class="text-xs font-bold text-slate-800 leading-snug">${escapeHtml(namaBersih || s.subKegiatan)}</div>
+                        <div class="text-[10px] text-slate-400 mt-0.5 line-clamp-1" title="${escapeHtml(s.program + ' / ' + s.kegiatan)}">${escapeHtml(s.kegiatan)}</div>
+                        ${s.sumberDana ? `<div class="text-[10px] text-sipd-blue mt-0.5"><i class="fa-solid fa-coins me-1"></i>${escapeHtml(s.sumberDana)}${s.jmlTotal > 0 ? ` · <b class="text-sipd-blueMid">${s.jmlTotal} SPJ</b>` : ''}</div>` : ''}
+                    </td>
+                    <td class="py-2.5 px-2.5 text-right font-mono font-bold text-slate-700 whitespace-nowrap align-top">${rp(s.pagu)}</td>
+                    <td class="py-2.5 px-2.5 text-right font-mono text-emerald-700 font-semibold whitespace-nowrap align-top">${s.cair ? rp(s.cair) : '<span class="text-slate-300">-</span>'}</td>
+                    <td class="py-2.5 px-2.5 text-right font-mono text-amber-700 font-semibold whitespace-nowrap align-top">${s.proses ? rp(s.proses) : '<span class="text-slate-300">-</span>'}</td>
+                    <td class="py-2.5 px-2.5 text-right font-mono font-extrabold whitespace-nowrap align-top ${s.over ? 'text-red-600' : 'text-slate-800'}">
+                        <div>${rp(s.sisa)}</div>
+                        <div class="mt-1 h-1.5 w-20 ml-auto bg-slate-200 rounded-full overflow-hidden"><div class="h-full ${barCol}" style="width:${barW.toFixed(0)}%"></div></div>
+                    </td>
+                    <td class="py-2.5 px-2.5 text-center whitespace-nowrap align-top">
+                        <div>${statusPill}</div>
+                        ${s.jmlTotal > 0 ? `<button type="button" data-sub="${escapeHtml(s.subKegiatan)}" onclick="DPA_SIPD.lihatSpjSubkeg(this.getAttribute('data-sub'))" class="mt-1 px-2 py-0.5 bg-blue-50 hover:bg-blue-100 text-sipd-blueMid border border-blue-200 rounded text-[9.5px] font-bold">Lihat SPJ</button>` : ''}
+                    </td>
+                </tr>`;
+            }).join('');
+
+            wadah.innerHTML = `<div class="overflow-x-auto max-h-[64vh] border border-slate-200 rounded-xl table-scroll">
+                <table class="w-full text-left border-collapse text-xs min-w-[880px]">
+                    <thead class="bg-blue-50/90 text-sipd-blueMid uppercase text-[9.5px] font-extrabold sticky top-0 z-10 border-b border-blue-200">
+                        <tr>
+                            <th class="py-2.5 px-2.5 text-center w-10">No</th>
+                            <th class="py-2.5 px-2.5 w-32">Kode SIPD</th>
+                            <th class="py-2.5 px-3">Sub Kegiatan, Kegiatan &amp; Sumber Dana</th>
+                            <th class="py-2.5 px-2.5 text-right w-32">Pagu 2027</th>
+                            <th class="py-2.5 px-2.5 text-right w-28">Cair</th>
+                            <th class="py-2.5 px-2.5 text-right w-28">Proses</th>
+                            <th class="py-2.5 px-2.5 text-right w-32">Sisa Pagu</th>
+                            <th class="py-2.5 px-2.5 text-center w-24">Serapan</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white">${flatRows}</tbody>
+                    <tfoot class="bg-slate-100 font-extrabold text-slate-800 border-t-2 border-slate-300 sticky bottom-0">
+                        <tr>
+                            <td colspan="3" class="py-2.5 px-3 text-right uppercase text-[10px]">Total (${flatList.length} Sub Kegiatan tampil)</td>
+                            <td class="py-2.5 px-2.5 text-right font-mono whitespace-nowrap">${rp(sumPagu)}</td>
+                            <td class="py-2.5 px-2.5 text-right font-mono text-emerald-700 whitespace-nowrap">${rp(sumCair)}</td>
+                            <td class="py-2.5 px-2.5 text-right font-mono text-amber-700 whitespace-nowrap">${rp(sumProses)}</td>
+                            <td class="py-2.5 px-2.5 text-right font-mono ${sumSisa < 0 ? 'text-red-600' : 'text-sipd-blueDark'} whitespace-nowrap">${rp(sumSisa)}</td>
+                            <td class="py-2.5 px-2.5 text-center font-mono text-[10px]">${sumPagu > 0 ? (((sumCair + sumProses) / sumPagu) * 100).toFixed(1) + '%' : '0%'}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>`;
+            return;
+        }
 
         const htmlBlocks = [];
         programs.forEach(p => {
@@ -5135,4 +5249,118 @@ const IMPORT_RKA = (function () {
     }
 
     return { buka, bacaFile, renderTabel, terapkan };
+})();
+
+
+// ============================================================================
+// MODUL PILIHAN TAMPILAN PENGGUNA (4 TEMA WARNA · DARK MODE · COMPACT · DPA FLAT)
+// Disimpan 100% di localStorage browser (0 byte database, 0 request server)
+// ============================================================================
+const TAMPILAN = (function () {
+    'use strict';
+
+    const THEME_DOT = {
+        sipd: '#1E73E8',
+        navy: '#101D38',
+        emerald: '#059669',
+        dark: '#FBBF24'
+    };
+
+    function getTheme() {
+        try {
+            const t = localStorage.getItem('erp_pref_theme') || 'sipd';
+            return ['sipd', 'navy', 'emerald', 'dark'].includes(t) ? t : 'sipd';
+        } catch (e) { return 'sipd'; }
+    }
+    function getDensity() {
+        try { return localStorage.getItem('erp_pref_density') === 'compact' ? 'compact' : 'normal'; }
+        catch (e) { return 'normal'; }
+    }
+    function getDpaMode() {
+        try { return localStorage.getItem('erp_pref_dpa_view') === 'flat' ? 'flat' : 'tree'; }
+        catch (e) { return 'tree'; }
+    }
+
+    function sinkronUi() {
+        const th = getTheme();
+        const dn = getDensity();
+        const dm = getDpaMode();
+
+        document.documentElement.setAttribute('data-theme', th);
+        document.documentElement.setAttribute('data-density', dn);
+
+        const dot = document.getElementById('tampilan-dot');
+        if (dot) dot.style.backgroundColor = THEME_DOT[th] || '#1E73E8';
+
+        document.querySelectorAll('.pref-theme-btn').forEach(btn => {
+            const on = btn.getAttribute('data-pref-theme') === th;
+            btn.classList.toggle('border-sipd-blue', on);
+            btn.classList.toggle('bg-blue-50', on);
+            btn.classList.toggle('ring-2', on);
+            btn.classList.toggle('ring-blue-400/50', on);
+        });
+        document.querySelectorAll('.pref-density-btn').forEach(btn => {
+            const on = btn.getAttribute('data-pref-density') === dn;
+            btn.classList.toggle('border-sipd-blue', on);
+            btn.classList.toggle('bg-blue-50', on);
+            btn.classList.toggle('ring-2', on);
+            btn.classList.toggle('ring-blue-400/50', on);
+        });
+        document.querySelectorAll('.pref-dpa-btn').forEach(btn => {
+            const on = btn.getAttribute('data-pref-dpa') === dm;
+            btn.classList.toggle('border-sipd-blue', on);
+            btn.classList.toggle('bg-blue-50', on);
+            btn.classList.toggle('ring-2', on);
+            btn.classList.toggle('ring-blue-400/50', on);
+        });
+    }
+
+    function toggle() {
+        const pd = document.getElementById('profileDropdown'); if (pd) pd.classList.add('hidden');
+        const nd = document.getElementById('notifDropdown'); if (nd) nd.classList.add('hidden');
+        const dd = document.getElementById('tampilanDropdown');
+        if (!dd) return;
+        const akanBuka = dd.classList.contains('hidden');
+        dd.classList.toggle('hidden');
+        if (akanBuka) sinkronUi();
+    }
+
+    function setTheme(theme) {
+        const t = ['sipd', 'navy', 'emerald', 'dark'].includes(theme) ? theme : 'sipd';
+        try { localStorage.setItem('erp_pref_theme', t); } catch (e) {}
+        sinkronUi();
+        if (typeof renderGrafikDashboard === 'function') renderGrafikDashboard();
+        const nama = { sipd: 'Biru Cerah SIPD', navy: 'Navy Klasik', emerald: 'Hijau Emerald', dark: 'Mode Gelap' }[t];
+        if (typeof showToast === 'function') showToast('Tema tampilan diubah ke ' + nama + '.', 'info', 2200);
+    }
+
+    function setDensity(density) {
+        const d = density === 'compact' ? 'compact' : 'normal';
+        try { localStorage.setItem('erp_pref_density', d); } catch (e) {}
+        sinkronUi();
+        if (typeof showToast === 'function') showToast('Kepadatan tampilan: ' + (d === 'compact' ? 'Ringkas (Compact)' : 'Nyaman (Standar)') + '.', 'info', 2200);
+    }
+
+    function setDpaMode(mode) {
+        const m = mode === 'flat' ? 'flat' : 'tree';
+        try { localStorage.setItem('erp_pref_dpa_view', m); } catch (e) {}
+        sinkronUi();
+        if (typeof DPA_SIPD !== 'undefined' && typeof DPA_SIPD.render === 'function') DPA_SIPD.render();
+    }
+
+    function reset() {
+        try {
+            localStorage.removeItem('erp_pref_theme');
+            localStorage.removeItem('erp_pref_density');
+            localStorage.removeItem('erp_pref_dpa_view');
+        } catch (e) {}
+        sinkronUi();
+        if (typeof renderGrafikDashboard === 'function') renderGrafikDashboard();
+        if (typeof DPA_SIPD !== 'undefined' && typeof DPA_SIPD.render === 'function') DPA_SIPD.render();
+        if (typeof showToast === 'function') showToast('Tampilan dikembalikan ke pengaturan bawaan (Biru SIPD · Nyaman).', 'info', 2500);
+    }
+
+    document.addEventListener('DOMContentLoaded', sinkronUi);
+
+    return { toggle, setTheme, setDensity, setDpaMode, reset, sinkronUi };
 })();
