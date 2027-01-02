@@ -10,7 +10,7 @@
 
 let spjData = []; let referensiData = {}; 
 let activeSelectedId = null; let pendingStatusChange = null;
-let sesiAktif = { role: "", username: "", namaLengkap: "", nip: "", unitKerja: "", email: "", wa: "" };
+let sesiAktif = { role: "", username: "", namaLengkap: "", nip: "", unitKerja: "", email: "", wa: "", jabatan: "", pangkatGol: "", statusKepegawaian: "", akunTerkait: "", rekeningPribadi: null };
 let isEditMode = false; let editIdTarget = null;
 let currentPage = 1; let rowsPerPage = 10;
 let filterJenis = 'ALL'; 
@@ -177,12 +177,46 @@ function tutupMobileSidebar() {
     if (sb) { sb.classList.add('hidden'); sb.classList.remove('flex'); }
     if (bd) bd.classList.add('hidden');
 }
+function setSidebarCollapsed(lipat, simpanPref = true) {
+    const sb = document.getElementById('appSidebar');
+    if (!sb) return;
+    sb.classList.toggle('sidebar-collapsed', !!lipat);
+    if (simpanPref) {
+        try { localStorage.setItem('erp_sidebar_collapsed', lipat ? '1' : '0'); } catch (e) {}
+    }
+}
+function toggleSidebarUtama() {
+    if (window.innerWidth < 768) {
+        toggleMobileSidebar();
+        return;
+    }
+    const sb = document.getElementById('appSidebar');
+    if (!sb) return;
+    setSidebarCollapsed(!sb.classList.contains('sidebar-collapsed'), true);
+}
 
 function tampilkanFlashLogin() {
-    let msg = '';
-    try { msg = sessionStorage.getItem('login_flash_msg') || ''; if (msg) sessionStorage.removeItem('login_flash_msg'); } catch (e) {}
+    let msg = '', preUser = '';
+    try {
+        msg = sessionStorage.getItem('login_flash_msg') || '';
+        if (msg) sessionStorage.removeItem('login_flash_msg');
+        preUser = sessionStorage.getItem('login_prefill_user') || '';
+        if (preUser) sessionStorage.removeItem('login_prefill_user');
+    } catch (e) {}
     const pe = document.getElementById('pin-error');
-    if (msg && pe) { pe.innerText = msg; pe.classList.remove('hidden'); }
+    if (msg && pe) {
+        pe.innerText = msg;
+        pe.className = preUser
+            ? 'text-blue-700 text-xs mt-3 font-semibold text-center bg-blue-50 p-2.5 rounded-lg border border-blue-200'
+            : 'text-red-500 text-xs mt-3 font-medium text-center bg-red-50 p-2 rounded border border-red-200';
+        pe.classList.remove('hidden');
+    }
+    if (preUser) {
+        const uInp = document.getElementById('username-input');
+        const pInp = document.getElementById('password-input');
+        if (uInp) uInp.value = preUser;
+        if (pInp) setTimeout(() => pInp.focus(), 120);
+    }
 }
 
 // Banner otomatis saat membuka Tahun Anggaran Arsip (tahun lalu) atau Tahun Uji Coba (tahun depan)
@@ -375,6 +409,14 @@ document.addEventListener('click', function(event) {
     }
 });
 
+function ambilInisialNama(nama) {
+    const bersih = String(nama || '').replace(/\([^)]*\)/g, '').split(',')[0].trim();
+    const kata = bersih.split(/\s+/).filter(Boolean);
+    if (!kata.length) return 'US';
+    if (kata.length === 1) return kata[0].slice(0, 2).toUpperCase();
+    return (kata[0][0] + kata[1][0]).toUpperCase();
+}
+
 function setSesiUser(u) {
     if (!u) return;
     sesiAktif = {
@@ -384,7 +426,12 @@ function setSesiUser(u) {
         nip: u.nip !== undefined ? (u.nip || "") : (sesiAktif.nip || ""),
         unitKerja: u.unitKerja !== undefined ? (u.unitKerja || "") : (sesiAktif.unitKerja || ""),
         email: u.email !== undefined ? (u.email || "") : (sesiAktif.email || ""),
-        wa: u.wa !== undefined ? (u.wa || "") : (sesiAktif.wa || "")
+        wa: u.wa !== undefined ? (u.wa || "") : (sesiAktif.wa || ""),
+        jabatan: u.jabatan !== undefined ? (u.jabatan || "") : (sesiAktif.jabatan || ""),
+        pangkatGol: u.pangkatGol !== undefined ? (u.pangkatGol || "") : (sesiAktif.pangkatGol || ""),
+        statusKepegawaian: u.statusKepegawaian !== undefined ? (u.statusKepegawaian || "") : (sesiAktif.statusKepegawaian || ""),
+        akunTerkait: u.akunTerkait !== undefined ? (u.akunTerkait || "") : (sesiAktif.akunTerkait || ""),
+        rekeningPribadi: u.rekeningPribadi !== undefined ? u.rekeningPribadi : (sesiAktif.rekeningPribadi || null)
     };
     sessionStorage.setItem('sesiAktif_role', sesiAktif.role);
     sessionStorage.setItem('sesiAktif_username', sesiAktif.username);
@@ -393,16 +440,43 @@ function setSesiUser(u) {
     sessionStorage.setItem('sesiAktif_unitKerja', sesiAktif.unitKerja);
     sessionStorage.setItem('sesiAktif_email', sesiAktif.email);
     sessionStorage.setItem('sesiAktif_wa', sesiAktif.wa);
+    sessionStorage.setItem('sesiAktif_jabatan', sesiAktif.jabatan);
+    sessionStorage.setItem('sesiAktif_pangkatGol', sesiAktif.pangkatGol);
+    sessionStorage.setItem('sesiAktif_statusKepegawaian', sesiAktif.statusKepegawaian);
+    sessionStorage.setItem('sesiAktif_akunTerkait', sesiAktif.akunTerkait);
+    try { sessionStorage.setItem('sesiAktif_rekPribadi', JSON.stringify(sesiAktif.rekeningPribadi || null)); } catch (e) {}
     perbaruiHeaderProfil();
 }
 
 function perbaruiHeaderProfil() {
+    const inisial = ambilInisialNama(sesiAktif.namaLengkap);
+    const jabRingkas = sesiAktif.jabatan || sesiAktif.unitKerja || sesiAktif.role || 'DISPERKIMTAN';
     const rb = document.getElementById('role-badge'); if (rb) rb.innerText = sesiAktif.role;
     const ud = document.getElementById('user-display'); if (ud) ud.innerText = sesiAktif.namaLengkap;
-    const jh = document.getElementById('jabatan-header-text'); if (jh) jh.innerText = sesiAktif.role;
+    const hpn = document.getElementById('header-profil-nama'); if (hpn) hpn.innerText = sesiAktif.namaLengkap;
+    const jh = document.getElementById('jabatan-header-text'); if (jh) jh.innerText = jabRingkas;
+    const hai = document.getElementById('header-avatar-initials'); if (hai) hai.innerText = inisial;
+    const dai = document.getElementById('dd-avatar-initials'); if (dai) dai.innerText = inisial;
     const dn = document.getElementById('dd-nama'); if (dn) dn.innerText = sesiAktif.namaLengkap;
+    const dj = document.getElementById('dd-jabatan'); if (dj) dj.innerText = sesiAktif.jabatan || (sesiAktif.pangkatGol || sesiAktif.role);
     const dr = document.getElementById('dd-role'); if (dr) dr.innerText = sesiAktif.role;
     const du = document.getElementById('dd-unit'); if (du) du.innerText = sesiAktif.unitKerja || (sesiAktif.nip ? 'NIP ' + sesiAktif.nip : '');
+    const dt = document.getElementById('dd-tahun-txt'); if (dt) dt.innerText = 'TA ' + String(CONFIG.TAHUN_ANGGARAN || '2027');
+
+    // Tombol Pindah Peran Terhubung (khusus pemilik akun rangkap)
+    const swWrap = document.getElementById('dd-switch-role-wrap');
+    const swLbl = document.getElementById('dd-switch-role-label');
+    const terkait = String(sesiAktif.akunTerkait || '').trim();
+    if (swWrap) {
+        swWrap.classList.toggle('hidden', !terkait);
+        if (terkait && swLbl) {
+            const labelTujuan = terkait === 'admin' ? 'SUPER_ADMIN (admin)'
+                : (terkait === 'verif.putra' ? 'VERIFIKATOR (verif.putra)'
+                : (sesiAktif.role === 'SUPER_ADMIN' ? 'STAFF_PPK (' + terkait + ')'
+                : (sesiAktif.role === 'VERIFIKATOR' ? 'PPTK (' + terkait + ')' : terkait)));
+            swLbl.innerText = 'Pindah ke ' + labelTujuan;
+        }
+    }
 }
 
 function masukSistem() {
@@ -473,6 +547,10 @@ function masukSistem() {
         ? (['REKAP_LS', 'DOK_SPM'].includes(savedMenu) ? savedMenu : 'BAP')
         : (isStafKeu ? (['REKAP_LS', 'DOK_SPM'].includes(savedMenu) ? savedMenu : 'ARSIP') : (menuDiizinkan ? savedMenu : (filterJenis || 'ALL')));
     setJenisTampilan(tampilanAwal);
+    try {
+        if (window.innerWidth >= 768 && localStorage.getItem('erp_sidebar_collapsed') === '1') setSidebarCollapsed(true, false);
+    } catch (e) {}
+    perbaruiBadgeSidebar();
     if (typeof NOTIF !== 'undefined') { NOTIF.perbarui(true); NOTIF.mulaiAutoCek(); }
 }
 
@@ -492,7 +570,12 @@ document.addEventListener('DOMContentLoaded', () => {
             nip: sessionStorage.getItem('sesiAktif_nip') || '',
             unitKerja: sessionStorage.getItem('sesiAktif_unitKerja') || '',
             email: sessionStorage.getItem('sesiAktif_email') || '',
-            wa: sessionStorage.getItem('sesiAktif_wa') || ''
+            wa: sessionStorage.getItem('sesiAktif_wa') || '',
+            jabatan: sessionStorage.getItem('sesiAktif_jabatan') || '',
+            pangkatGol: sessionStorage.getItem('sesiAktif_pangkatGol') || '',
+            statusKepegawaian: sessionStorage.getItem('sesiAktif_statusKepegawaian') || '',
+            akunTerkait: sessionStorage.getItem('sesiAktif_akunTerkait') || '',
+            rekeningPribadi: (() => { try { return JSON.parse(sessionStorage.getItem('sesiAktif_rekPribadi') || 'null'); } catch (e) { return null; } })()
         };
         
         let menuTersimpan = '';
@@ -519,6 +602,8 @@ function terapkanDataServer_(data, modeRingan, opts) {
         window.DATABASE_PENYEDIA = data.penyediaCV || [];
         if (data.pagu) { CONFIG.PAGU_TAHUNAN = data.pagu.tahunan || 0; CONFIG.PAGU_TW = data.pagu.tw || [0, 0, 0, 0]; }
         referensiData = data.referensi || {};
+        if (Array.isArray(data.referensiDetail)) window.DATABASE_REFERENSI_DETAIL = data.referensiDetail;
+        if (data.sisdurConfig && typeof data.sisdurConfig === 'object') window.DATABASE_SISDUR = data.sisdurConfig;
         if (data.pbConfig !== undefined && data.pbConfig !== null) window.DATABASE_PB_CONFIG = data.pbConfig;
         if (Array.isArray(data.pbPenerima)) window.DATABASE_PB_PENERIMA = data.pbPenerima;
         if (data.masterBap !== undefined && data.masterBap !== null) window.DATABASE_MASTER_BAP = data.masterBap;
@@ -549,6 +634,7 @@ function terapkanDataServer_(data, modeRingan, opts) {
     if (typeof REKAP_LS !== 'undefined') REKAP_LS.render();
     if (typeof ARSIP_SPJ !== 'undefined') ARSIP_SPJ.render();
     if (typeof PB !== 'undefined' && window._pbDataLoaded) PB.render();
+    perbaruiBadgeSidebar();
     if (typeof NOTIF !== 'undefined') NOTIF.perbarui(false);
     if (!modeRingan) {
         const tbAkun = document.getElementById('tabelAkunBody'); if (tbAkun && tbAkun.innerHTML !== '') renderTabelAkunAdmin();
@@ -865,49 +951,24 @@ function setJenisTampilan(jenis) {
     }
     currentPage = 1;
 
-    const temaMenu = {
-        ALL:      { aktif: ['bg-emerald-50', 'text-emerald-700', 'border-emerald-100'], ikon: 'text-emerald-500', dot: 'bg-emerald-500' },
-        GU:       { aktif: ['bg-indigo-50', 'text-indigo-700', 'border-indigo-100'],   ikon: 'text-indigo-600',  dot: 'bg-indigo-600' },
-        LS:       { aktif: ['bg-purple-50', 'text-purple-700', 'border-purple-100'],   ikon: 'text-purple-600',  dot: 'bg-purple-600' },
-        BAP:      { aktif: ['bg-blue-50', 'text-blue-700', 'border-blue-100'],         ikon: 'text-blue-600',    dot: 'bg-blue-600' },
-        REKAP_LS: { aktif: ['bg-teal-50', 'text-teal-700', 'border-teal-200'],         ikon: 'text-teal-600',    dot: 'bg-teal-600' },
-        ARSIP:    { aktif: ['bg-sky-50', 'text-sky-700', 'border-sky-200'],            ikon: 'text-sky-600',     dot: 'bg-sky-600' },
-        PB:       { aktif: ['bg-cyan-50', 'text-cyan-800', 'border-cyan-200'],          ikon: 'text-cyan-700',    dot: 'bg-cyan-700' },
-        DOK_SPM:  { aktif: ['bg-amber-50', 'text-amber-800', 'border-amber-200'],       ikon: 'text-amber-600',   dot: 'bg-amber-600' }
-    };
-    const semuaKelasAktif = [
-        'bg-emerald-50', 'text-emerald-700', 'border-emerald-100', 'text-sipd-emerald',
-        'bg-indigo-50', 'text-indigo-700', 'border-indigo-100',
-        'bg-purple-50', 'text-purple-700', 'border-purple-100',
-        'bg-blue-50', 'text-blue-700', 'border-blue-100',
-        'bg-teal-50', 'text-teal-700', 'border-teal-200',
-        'bg-sky-50', 'text-sky-700', 'border-sky-200',
-        'bg-cyan-50', 'text-cyan-800', 'border-cyan-200',
-        'bg-amber-50', 'text-amber-800', 'border-amber-200',
-        'active-menu', 'font-bold', 'justify-between'
-    ];
-    const semuaKelasIkon = ['text-emerald-500', 'text-indigo-600', 'text-purple-600', 'text-blue-600', 'text-teal-600', 'text-sky-600', 'text-cyan-700', 'text-amber-600'];
-
-    document.querySelectorAll('.menu-item').forEach(el => {
-        el.classList.remove(...semuaKelasAktif);
-        el.classList.add('text-slate-600', 'hover:bg-slate-50', 'hover:text-emerald-600', 'font-medium', 'border-transparent');
-        const icon = el.querySelector('.menu-icon');
-        if (icon) { icon.classList.remove(...semuaKelasIkon); icon.classList.add('text-slate-400'); }
-        const dot = el.querySelector('.indicator-dot'); if (dot) dot.remove();
+    document.querySelectorAll('#appSidebar .menu-item').forEach(el => {
+        el.classList.remove('active-menu');
     });
     const activeEl = document.getElementById('menu-' + jenis.toLowerCase());
-    const tm = temaMenu[jenis] || temaMenu.ALL;
-    if (activeEl) {
-        activeEl.classList.remove('text-slate-600', 'hover:bg-slate-50', 'hover:text-emerald-600', 'font-medium', 'border-transparent');
-        activeEl.classList.add(...tm.aktif, 'active-menu', 'font-bold');
-        const icon = activeEl.querySelector('.menu-icon');
-        if (icon) { icon.classList.remove('text-slate-400'); icon.classList.add(tm.ikon); }
-        if (!activeEl.querySelector('.indicator-dot')) {
-            const dot = document.createElement('div');
-            dot.className = `w-1.5 h-1.5 ${tm.dot} rounded-full indicator-dot ml-auto`;
-            activeEl.appendChild(dot);
-        }
-    }
+    if (activeEl) activeEl.classList.add('active-menu');
+
+    const crumbMap = {
+        ALL: 'Monitoring › Dashboard Utama',
+        GU: 'Penatausahaan SPJ › Data SPJ Ganti Uang (GU)',
+        LS: 'Penatausahaan SPJ › Data SPJ Langsung (LS)',
+        BAP: 'Penatausahaan SPJ › Modul BAP LS',
+        DOK_SPM: 'Penatausahaan SPJ › Kelengkapan SPP / SPM',
+        PB: 'Pencairan & Arsip › Pindahbuku & BKU',
+        REKAP_LS: 'Pencairan & Arsip › Rekap Pencairan LS',
+        ARSIP: 'Pencairan & Arsip › Arsip SPJ Clear'
+    };
+    const bc = document.getElementById('topbar-breadcrumb');
+    if (bc) bc.textContent = crumbMap[jenis] || 'Monitoring › Dashboard Utama';
 
     const title = document.getElementById('page-title');
     const sub = document.getElementById('page-subtitle');
@@ -999,10 +1060,10 @@ function setJenisTampilan(jenis) {
         if (sub) sub.innerText = 'Ringkasan pagu, total berkas pencairan GU & LS, serta antrean verifikasi';
         if (tbTitle) tbTitle.innerText = 'GU & LS';
         if (lblBuat) lblBuat.innerText = 'Buat SPJ Baru';
-        if (btnBuat) btnBuat.className = 'btn-buat-spj px-4 py-2 bg-sipd-navy hover:bg-slate-800 border border-transparent rounded text-xs font-bold text-white shadow-sm transition-colors flex items-center gap-2 whitespace-nowrap';
+        if (btnBuat) btnBuat.className = 'btn-buat-spj px-4 py-2 bg-sipd-blue hover:bg-sipd-blueMid border border-transparent rounded-lg text-xs font-bold text-white shadow-sm transition-colors flex items-center gap-2 whitespace-nowrap';
         if (secTabel) secTabel.className = 'bg-white rounded-lg shadow-sm border border-slate-200 p-4 relative z-0 transition-colors';
-        if (headTabel) headTabel.className = 'bg-slate-50 text-slate-500 font-bold uppercase tracking-wider text-[10px] sticky top-0 z-20 shadow-sm border-b border-slate-200';
-        if (thAksi) thAksi.className = 'py-3.5 px-4 border-b border-slate-200 text-center sticky right-0 bg-slate-50 shadow-[-4px_0_10px_rgba(0,0,0,0.02)] z-20 border-l border-slate-200';
+        if (headTabel) headTabel.className = 'bg-blue-50/90 text-sipd-blueMid font-bold uppercase tracking-wider text-[10px] sticky top-0 z-20 shadow-sm border-b border-blue-200';
+        if (thAksi) thAksi.className = 'py-3.5 px-4 border-b border-blue-200 text-center sticky right-0 bg-blue-50/95 shadow-[-4px_0_10px_rgba(0,0,0,0.02)] z-20 border-l border-blue-200';
         if (ikonTabel) ikonTabel.className = 'fa-solid fa-list-check text-sipd-emerald me-2';
         if (thNpd) thNpd.innerText = 'No. NPD / Kontrak';
         if (thUraian) thUraian.innerText = 'Nama Pekerjaan / Uraian';
@@ -2095,13 +2156,74 @@ async function unduhBackupLengkapExcel() {
 }
 
 // ================== AKUN SAYA (PROFIL MANDIRI & GANTI PASSWORD) ==================
+function perbaruiBadgeSidebar() {
+    const list = Array.isArray(spjData) ? spjData : [];
+    const role = sesiAktif.role;
+    const isPptk = role === 'PPTK';
+    const milikSaya = (x) => !isPptk || (typeof isPemilikSpj === 'function' ? isPemilikSpj(x) : String(x.pptk || '').trim().toLowerCase() === String(sesiAktif.namaLengkap || '').trim().toLowerCase());
+
+    const guCnt = list.filter(x => x.jenisSurat === 'GU' && milikSaya(x) && (isPptk ? x.status === 'REVISI' : ['BELUM_DIPROSES', 'SUDAH_REVISI'].includes(x.status))).length;
+    const lsCnt = list.filter(x => x.jenisSurat === 'LS' && milikSaya(x) && (isPptk ? x.status === 'REVISI' : ['BELUM_DIPROSES', 'SUDAH_REVISI'].includes(x.status))).length;
+    const pbCnt = list.filter(x => (x.jenisSurat === 'GU' && x.status === 'DISETUJUI') || (x.jenisSurat === 'LS' && x.jalurLs === 'BENDAHARA' && x.status === 'CAIR_SP2D')).length;
+    const arsipCnt = list.filter(x => {
+        const clear = (x.jenisSurat === 'GU' && x.status === 'SUDAH DIPINDAHBUKUKAN')
+            || (x.jenisSurat === 'LS' && (x.jalurLs || 'PIHAK_KETIGA') === 'PIHAK_KETIGA' && x.status === 'CAIR_SP2D')
+            || (x.jenisSurat === 'LS' && x.jalurLs === 'BENDAHARA' && x.status === 'SUDAH DIPINDAHBUKUKAN');
+        return clear && String(x.statusArsip || 'BELUM') !== 'SUDAH_DIARSIPKAN';
+    }).length;
+
+    const setB = (idBadge, idDot, n) => {
+        const b = document.getElementById(idBadge);
+        const d = document.getElementById(idDot);
+        if (b) { b.textContent = n > 99 ? '99+' : String(n); b.classList.toggle('hidden', n <= 0); }
+        if (d) d.classList.toggle('has-count', n > 0);
+    };
+    setB('sb-badge-gu', 'sb-dot-gu', guCnt);
+    setB('sb-badge-ls', 'sb-dot-ls', lsCnt);
+    setB('sb-badge-pb', 'sb-dot-pb', pbCnt);
+    setB('sb-badge-arsip', 'sb-dot-arsip', arsipCnt);
+}
+
+const _DESKRIPSI_SPIP_ROLE = {
+    PPTK: 'Berwenang mengajukan SPJ GU & LS atas nama sendiri, mengunggah/merevisi berkas, dan memantau realisasi kegiatan. Tidak dapat memverifikasi SPJ sendiri (SPIP PP 60/2008).',
+    STAFF_PPK: 'Operator penyiapan dokumen: mengelola Modul BAP LS, Master Penyedia/CV, mencatat No./Tgl SPM (PROSES_SPM), dan menyiapkan Kelengkapan SPP/SPM luar SIPD. Tidak memiliki hak persetujuan verifikasi SPJ.',
+    VERIFIKATOR: 'PPK-SKPD & Tim Pembantu Verifikasi (Pola 1): berwenang menguji kelengkapan dan memutuskan SETUJUI / REVISI / TOLAK SPJ GU & LS, mengelola Kelengkapan Gaji (GD), serta melihat seluruh modul secara read-only. Dilindungi Kunci Anti Self-Approval.',
+    BENDAHARA: 'Berwenang mengelola Pemindahbukuan (Surat PB Bank Jatim), unggah Bukti PB Sah, BKU, Kwitansi GU, Rekap Pajak GU, mencatat SP2D, dan Master Penerima PB. Hak persetujuan verifikasi SPJ dicabut demi pemisahan fungsi.',
+    STAFF_KEUANGAN: 'Pengelola Arsip SPJ Clear: mengunduh paket berkas final, menata ordner/rak, dan mencatat status arsip SPJ yang telah selesai/cair.',
+    PIMPINAN: 'Pengguna Anggaran (Kepala Dinas): akses pemantauan eksekutif penuh secara read-only pada Dashboard, Pohon Anggaran, SPJ, BAP, Pindahbuku, dan Arsip.',
+    SUPER_ADMIN: 'Administrator Teknis ERP: mengelola Master Akun, Program/Sub Kegiatan SIPD, Pagu & Aturan Sisdur 2027, Backup, dan Kesehatan Database. Tidak memiliki hak menyetujui/menolak verifikasi SPJ.'
+};
+
+let _profilAktivitasLoaded = false;
+
 function bukaModalAkunSaya(tab) {
     const dd = document.getElementById('profileDropdown'); if (dd) dd.classList.add('hidden');
-    document.getElementById('akunSayaSub').textContent = sesiAktif.namaLengkap + ' (' + sesiAktif.role + ')';
+    const inisial = ambilInisialNama(sesiAktif.namaLengkap);
+    const avLg = document.getElementById('profilAvatarLg'); if (avLg) avLg.textContent = inisial;
+    const bnNm = document.getElementById('profilBannerNama'); if (bnNm) bnNm.textContent = sesiAktif.namaLengkap || '-';
+    const bnRl = document.getElementById('profilBannerRole'); if (bnRl) bnRl.textContent = 'ROLE: ' + (sesiAktif.role || '-');
+    const bnNip = document.getElementById('profilBannerNip'); if (bnNip) bnNip.textContent = sesiAktif.nip ? ('NIP ' + sesiAktif.nip) : ('User: ' + (sesiAktif.username || '-'));
+
+    const subBagian = [sesiAktif.jabatan, sesiAktif.pangkatGol].filter(Boolean).join(' · ') || (sesiAktif.unitKerja || sesiAktif.role);
+    document.getElementById('akunSayaSub').textContent = subBagian;
     document.getElementById('profilNamaTxt').textContent = sesiAktif.namaLengkap || '-';
     document.getElementById('profilRoleTxt').textContent = sesiAktif.role || '-';
     document.getElementById('profilUserTxt').textContent = sesiAktif.username || '-';
     document.getElementById('profilNipTxt').textContent = sesiAktif.nip || '-';
+    const jEl = document.getElementById('profilJabatanTxt'); if (jEl) jEl.textContent = sesiAktif.jabatan || '-';
+    const pEl = document.getElementById('profilPangkatTxt'); if (pEl) pEl.textContent = sesiAktif.pangkatGol || sesiAktif.statusKepegawaian || '-';
+
+    // Info Rekening Pribadi Tersamar (Master Penerima PB)
+    const rekTxt = document.getElementById('profilRekeningTxt');
+    if (rekTxt) {
+        const rp = sesiAktif.rekeningPribadi;
+        if (rp && rp.noRekMasked) {
+            rekTxt.textContent = (rp.bank || 'Bank Jatim') + ' · ' + rp.noRekMasked;
+        } else {
+            rekTxt.textContent = 'Belum tertaut di Master Penerima PB';
+        }
+    }
+
     setSelectValue(document.getElementById('profilUnitKerja'), sesiAktif.unitKerja || '');
     document.getElementById('profilEmail').value = sesiAktif.email || '';
     document.getElementById('profilWa').value = sesiAktif.wa || '';
@@ -2109,23 +2231,172 @@ function bukaModalAkunSaya(tab) {
     document.getElementById('pwLamaInput').value = '';
     document.getElementById('pwBaruInput').value = '';
     document.getElementById('pwKonfirmInput').value = '';
+    evaluasiKekuatanSandi();
     const chk = document.getElementById('chkLihatPwMandiri'); if (chk) { chk.checked = false; toggleLihatPwMandiri(); }
     const msg = document.getElementById('pwMandiriPesan'); if (msg) { msg.classList.add('hidden'); msg.textContent = ''; }
 
+    // Kartu Pindah Peran Terhubung di Tab 2
+    const swCard = document.getElementById('profilSwitchRoleCard');
+    const swDesc = document.getElementById('profilSwitchRoleDesc');
+    const swBtnTxt = document.getElementById('profilSwitchRoleBtnTxt');
+    const terkait = String(sesiAktif.akunTerkait || '').trim();
+    if (swCard) {
+        swCard.classList.toggle('hidden', !terkait);
+        if (terkait) {
+            if (swDesc) swDesc.textContent = `Anda memiliki akun terpisah (${terkait}) untuk pemisahan peran harian/teknis sesuai SPIP.`;
+            if (swBtnTxt) swBtnTxt.textContent = 'Pindah ke ' + terkait;
+        }
+    }
+
+    // Ringkasan SPIP di Tab 3
+    const spipIsi = document.getElementById('profilSpipIsi');
+    if (spipIsi) spipIsi.textContent = _DESKRIPSI_SPIP_ROLE[sesiAktif.role] || 'Akses mengikuti hak peran yang ditetapkan Super Admin.';
+
+    _profilAktivitasLoaded = false;
     switchTabAkunSaya(tab || 'profil');
     openModal('modalAkunSaya');
 }
 
 function switchTabAkunSaya(tab) {
-    const isProfil = tab !== 'password';
-    document.getElementById('tabAkunSayaProfil').classList.toggle('hidden', !isProfil);
-    document.getElementById('tabAkunSayaPassword').classList.toggle('hidden', isProfil);
-    const b1 = document.getElementById('btnTabSayaProfil'), b2 = document.getElementById('btnTabSayaPassword');
-    if (b1 && b2) {
-        b1.className = 'px-3 py-2 text-xs transition-colors border-b-2 ' + (isProfil ? 'font-bold border-sipd-emerald text-sipd-emerald' : 'font-medium border-transparent text-slate-500 hover:text-slate-700');
-        b2.className = 'px-3 py-2 text-xs transition-colors border-b-2 ' + (!isProfil ? 'font-bold border-sky-600 text-sky-600' : 'font-medium border-transparent text-slate-500 hover:text-slate-700');
+    const t = ['profil', 'password', 'aktivitas'].includes(tab) ? tab : 'profil';
+    document.getElementById('tabAkunSayaProfil').classList.toggle('hidden', t !== 'profil');
+    document.getElementById('tabAkunSayaPassword').classList.toggle('hidden', t !== 'password');
+    const tAkt = document.getElementById('tabAkunSayaAktivitas');
+    if (tAkt) tAkt.classList.toggle('hidden', t !== 'aktivitas');
+
+    const mapBtn = {
+        profil: document.getElementById('btnTabSayaProfil'),
+        password: document.getElementById('btnTabSayaPassword'),
+        aktivitas: document.getElementById('btnTabSayaAktivitas')
+    };
+    Object.keys(mapBtn).forEach(k => {
+        const b = mapBtn[k]; if (!b) return;
+        const on = (k === t);
+        b.className = 'px-3.5 py-2.5 text-xs transition-colors border-b-2 whitespace-nowrap '
+            + (on ? 'font-bold border-sipd-blue text-sipd-blue bg-white' : 'font-semibold border-transparent text-slate-500 hover:text-sipd-blue');
+    });
+
+    if (t === 'password') setTimeout(() => { const el = document.getElementById('pwLamaInput'); if (el) el.focus(); }, 80);
+    if (t === 'aktivitas' && !_profilAktivitasLoaded) muatAktivitasProfilSaya(false);
+}
+
+function evaluasiKekuatanSandi() {
+    const inp = document.getElementById('pwBaruInput');
+    const bar = document.getElementById('pwStrengthBar');
+    const txt = document.getElementById('pwStrengthText');
+    if (!inp || !bar || !txt) return;
+    const v = String(inp.value || '');
+    if (!v) {
+        bar.style.width = '0%';
+        bar.className = 'h-full bg-slate-300 transition-all duration-200';
+        txt.className = 'text-[10px] text-slate-400 mt-0.5 font-semibold';
+        txt.textContent = 'Gunakan kombinasi huruf besar, kecil, angka & simbol.';
+        return;
     }
-    if (!isProfil) setTimeout(() => { const el = document.getElementById('pwLamaInput'); if (el) el.focus(); }, 80);
+    let skor = 0;
+    if (v.length >= 8) skor++;
+    if (v.length >= 12) skor++;
+    if (/[a-z]/.test(v) && /[A-Z]/.test(v)) skor++;
+    if (/[0-9]/.test(v)) skor++;
+    if (/[^A-Za-z0-9]/.test(v)) skor++;
+
+    if (v.length < 8 || skor <= 2) {
+        bar.style.width = '33%'; bar.className = 'h-full bg-red-500 transition-all duration-200';
+        txt.className = 'text-[10px] text-red-600 mt-0.5 font-bold';
+        txt.textContent = v.length < 8 ? 'Terlalu pendek (minimal 8 karakter)' : 'Sandi lemah — tambahkan huruf besar, angka, atau simbol';
+    } else if (skor <= 3) {
+        bar.style.width = '68%'; bar.className = 'h-full bg-amber-500 transition-all duration-200';
+        txt.className = 'text-[10px] text-amber-600 mt-0.5 font-bold';
+        txt.textContent = 'Sandi cukup kuat';
+    } else {
+        bar.style.width = '100%'; bar.className = 'h-full bg-emerald-500 transition-all duration-200';
+        txt.className = 'text-[10px] text-emerald-600 mt-0.5 font-bold';
+        txt.textContent = 'Sandi sangat kuat ✓';
+    }
+}
+
+function keluarPerangkatLain() {
+    const btn = document.getElementById('btnKeluarPerangkatLain');
+    const asli = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Memproses...'; }
+    apiPost({ action: 'sesi_keluar_lain' })
+        .then(res => {
+            if (res.status !== 'success') { showToast(res.message || 'Gagal mengeluarkan sesi lain.', 'error'); return; }
+            const n = Number(res.dihapus) || 0;
+            showToast(n > 0 ? `${n} sesi perangkat lain berhasil dikeluarkan.` : 'Tidak ada sesi aktif di perangkat lain.', 'success');
+            _profilAktivitasLoaded = false;
+        })
+        .catch(e => { if (String(e.message) !== 'Sesi berakhir') showToast('Gagal: ' + e.message, 'error'); })
+        .finally(() => { if (btn) { btn.disabled = false; btn.innerHTML = asli; } });
+}
+
+function muatAktivitasProfilSaya(paksa) {
+    if (_profilAktivitasLoaded && !paksa) return;
+    const wadah = document.getElementById('profilLogList');
+    if (wadah) wadah.innerHTML = '<div class="p-4 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin me-1"></i> Memuat 5 aktivitas terakhir...</div>';
+    apiPost({ action: 'profil_aktivitas_saya' }, { silent: true })
+        .then(res => {
+            if (res.status !== 'success') {
+                if (wadah) wadah.innerHTML = '<div class="p-4 text-center text-red-500">' + escapeHtml(res.message || 'Gagal memuat aktivitas.') + '</div>';
+                return;
+            }
+            _profilAktivitasLoaded = true;
+            const st = res.stats || {};
+            const setT = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val ?? 0); };
+            setT('pStatLog', st.totalLogSaya || 0);
+            setT('pStatAjukan', st.spjDiajukan || 0);
+            setT('pStatSetuju', st.spjDisetujui || 0);
+            setT('pStatSesi', st.sesiPerangkatSaya || 1);
+
+            const logs = Array.isArray(res.logs) ? res.logs : [];
+            if (!wadah) return;
+            if (!logs.length) {
+                wadah.innerHTML = '<div class="p-4 text-center text-slate-400">Belum ada catatan aktivitas di TA ' + escapeHtml(String(CONFIG.TAHUN_ANGGARAN || '2027')) + '.</div>';
+                return;
+            }
+            wadah.innerHTML = logs.map(l => `
+                <div class="px-3.5 py-2.5 flex items-start justify-between gap-3 hover:bg-slate-50">
+                    <div class="min-w-0">
+                        <span class="inline-block px-1.5 py-0.5 rounded bg-blue-50 text-sipd-blueMid border border-blue-200 text-[9px] font-extrabold tracking-wide mr-1.5">${escapeHtml(l.jenis || 'LOG')}</span>
+                        <span class="text-[11px] text-slate-700 break-words">${escapeHtml(l.detail || '-')}</span>
+                    </div>
+                    <span class="text-[10px] font-mono text-slate-400 shrink-0">${escapeHtml(l.waktu || '')}</span>
+                </div>
+            `).join('');
+        })
+        .catch(e => {
+            if (wadah && String(e.message) !== 'Sesi berakhir') {
+                wadah.innerHTML = '<div class="p-4 text-center text-red-500">Gagal memuat aktivitas: ' + escapeHtml(e.message || '') + '</div>';
+            }
+        });
+}
+
+async function pindahPeranTerkait() {
+    const target = String(sesiAktif.akunTerkait || '').trim();
+    if (!target) return;
+    const ok = await tanyaKonfirmasi({
+        judul: 'Pindah ke Akun Peran Terhubung?',
+        pesan: `Sesi aktif (${sesiAktif.username} / ${sesiAktif.role}) akan keluar terlebih dahulu dan halaman login akan langsung diarahkan ke username "${target}". Lanjutkan?`,
+        tipe: 'info',
+        labelYa: 'Ya, Pindah Peran'
+    });
+    if (!ok) return;
+    const t = sessionStorage.getItem('sesi_token');
+    if (t && CONFIG.SUPABASE_URL) {
+        try {
+            fetch(String(CONFIG.SUPABASE_URL).replace(/\/+$/, '') + '/rest/v1/rpc/erp_api', {
+                method: 'POST', keepalive: true,
+                headers: typeof supabaseHeaders_ === 'function' ? supabaseHeaders_() : { 'Content-Type': 'application/json', 'apikey': CONFIG.SUPABASE_KEY },
+                body: JSON.stringify({ p_payload: { action: 'logout', token: t, tahunAnggaran: Number(CONFIG.TAHUN_ANGGARAN) || 2027 } })
+            }).catch(() => {});
+        } catch (e) {}
+    }
+    sessionStorage.clear();
+    try {
+        sessionStorage.setItem('login_prefill_user', target);
+        sessionStorage.setItem('login_flash_msg', 'Masukkan kata sandi untuk akun peran terhubung: ' + target);
+    } catch (e) {}
+    window.location.reload();
 }
 
 function toggleLihatPwMandiri() {

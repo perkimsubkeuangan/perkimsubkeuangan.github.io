@@ -1,5 +1,5 @@
 // ==========================================
-// PENGATURAN APLIKASI (v90 — Hybrid Supabase PostgreSQL + Google Drive Bridge)
+// PENGATURAN APLIKASI (v103 — Hybrid Supabase PostgreSQL + Google Drive Bridge)
 // Aman untuk repositori publik:
 //   - Database & Auth berjalan di Supabase (RLS + RPC SECURITY DEFINER)
 //   - Publishable Key hanya dapat memanggil 1 pintu RPC (erp_api)
@@ -108,7 +108,15 @@ const _LABEL_AKSI_API = {
     dok_spm_simpan: 'Menyimpan Kelengkapan SPP/SPM...',
     dok_spm_hapus: 'Menghapus Kelengkapan SPP/SPM...',
     rekap_spm_simpan: 'Menyimpan Rekapitulasi SPM...',
-    rekap_spm_hapus: 'Menghapus Rekapitulasi SPM...'
+    rekap_spm_hapus: 'Menghapus Rekapitulasi SPM...',
+    referensi_toggle_aktif: 'Mengubah status Sub Kegiatan...',
+    referensi_import_bulk: 'Mengimpor RKA SIPD ke database...',
+    sisdur_config_simpan: 'Menyimpan Pagu & Aturan Sisdur...',
+    sistem_kesehatan: 'Memeriksa kesehatan database...',
+    bersihkan_sesi_lama: 'Membersihkan sesi kedaluwarsa...',
+    profil_aktivitas_saya: 'Memuat aktivitas akun...',
+    sesi_keluar_lain: 'Mengeluarkan sesi perangkat lain...',
+    health_check: 'Menguji koneksi Google Drive & Email...'
 };
 
 // Hanya aksi yang menyentuh Google Drive atau pengiriman Email/OTP yang lewat Apps Script Drive Bridge
@@ -119,7 +127,8 @@ const _AKSI_DRIVE_BRIDGE = [
     'pb_upload_final',
     'download_bukti_pb',
     'resend_email',
-    'lupa_password_minta'
+    'lupa_password_minta',
+    'health_check'
 ];
 const _AKSI_TIMEOUT_PANJANG = ['upload_berkas', 'pb_upload_final', 'download_bukti_pb', 'sync_drive_berkas'];
 let _apiPendingCount = 0;

@@ -25,7 +25,18 @@
             theme: { 
                 extend: { 
                     fontFamily: { sans: ['Inter', 'sans-serif'], display: ['Montserrat', 'sans-serif'] }, 
-                    colors: { sipd: { navy: '#101D38', emerald: '#059669', light: '#F4F7FB', slate: '#1E293B' } } 
+                    colors: {
+                        sipd: {
+                            navy: '#124EB5',
+                            blue: '#1E73E8',
+                            blueMid: '#1660D0',
+                            blueDark: '#124EB5',
+                            sky: '#38BDF8',
+                            emerald: '#059669',
+                            light: '#F1F6FC',
+                            slate: '#0F172A'
+                        }
+                    }
                 } 
             } 
         }
@@ -42,9 +53,76 @@
       .node-float { animation: float 6s ease-in-out infinite; }
       .font-credit { font-family: 'Montserrat', sans-serif; letter-spacing: 0.05em; }
 
-      .kartu { background: #fff; border: 1px solid #e2e8f0; border-radius: .5rem; box-shadow: 0 1px 2px rgba(15, 23, 42, .05); }
+      .kartu { background: #fff; border: 1px solid #cbd5e1; border-radius: .65rem; box-shadow: 0 1px 3px rgba(15, 23, 42, .05); }
       @keyframes topBarSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
       .top-bar-runner { width: 32%; animation: topBarSlide 1.15s ease-in-out infinite; }
+
+      /* === TEMA VARIAN 1 BIRU CERAH SIPD (#1E73E8 -> #1660D0 -> #124EB5) === */
+      .bg-sipd-gradient { background: linear-gradient(180deg, #1E73E8 0%, #1660D0 58%, #124EB5 100%); }
+      .bg-sipd-banner { background: linear-gradient(100deg, #1E73E8 0%, #1660D0 60%, #124EB5 100%); }
+      #appSidebar {
+        background: linear-gradient(180deg, #1E73E8 0%, #1660D0 58%, #124EB5 100%);
+        transition: width 0.2s ease;
+      }
+      #appSidebar .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+      #appSidebar .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.28); border-radius: 99px; }
+
+      /* Item Sidebar Default & Aktif (Pil Putih Bersih + Aksen Biru Langit #38BDF8) */
+      #appSidebar .menu-item {
+        color: rgba(255, 255, 255, 0.92);
+        border: 1px solid transparent;
+        border-left: 3.5px solid transparent;
+        position: relative;
+      }
+      #appSidebar .menu-item:hover:not(.active-menu) {
+        background: rgba(255, 255, 255, 0.14);
+        color: #FFFFFF;
+      }
+      #appSidebar .menu-item .menu-icon { color: rgba(224, 242, 254, 0.9); }
+      #appSidebar .menu-item.active-menu {
+        background: #FFFFFF !important;
+        color: #155CC9 !important;
+        font-weight: 800 !important;
+        border-left: 4px solid #38BDF8 !important;
+        box-shadow: 0 4px 12px rgba(11, 31, 58, 0.22);
+      }
+      #appSidebar .menu-item.active-menu .menu-icon { color: #1E73E8 !important; }
+      #appSidebar .menu-item.active-menu .sb-badge {
+        background: #DBEAFE !important;
+        color: #155CC9 !important;
+      }
+
+      /* Mode Sidebar Dilipat (Auto-Lipat 68px pada Desktop md+) */
+      @media (min-width: 768px) {
+        #appSidebar.sidebar-collapsed { width: 68px !important; }
+        #appSidebar.sidebar-collapsed .sb-hide-collapsed { display: none !important; }
+        #appSidebar.sidebar-collapsed .sb-brand-inner { justify-content: center; padding-left: 0; padding-right: 0; }
+        #appSidebar.sidebar-collapsed .sb-body-pad { padding-left: 8px; padding-right: 8px; }
+        #appSidebar.sidebar-collapsed .menu-item,
+        #appSidebar.sidebar-collapsed .sb-action-btn {
+          justify-content: center !important;
+          padding-left: 0 !important;
+          padding-right: 0 !important;
+          gap: 0 !important;
+          border-left-width: 0 !important;
+        }
+        #appSidebar.sidebar-collapsed .menu-item.active-menu {
+          border: 2px solid #BAE6FD !important;
+        }
+        #appSidebar.sidebar-collapsed .sb-foot-grid { grid-template-columns: 1fr !important; }
+        #appSidebar.sidebar-collapsed .sb-dot-mini.has-count { display: block !important; }
+      }
+      .sb-dot-mini {
+        display: none;
+        position: absolute;
+        top: 6px;
+        right: 8px;
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: #FDE047;
+        box-shadow: 0 0 0 1.5px #1660D0;
+      }
     </style>
 </head>
 <body class="bg-sipd-light font-sans text-sipd-slate h-screen overflow-hidden flex flex-col">
@@ -83,7 +161,7 @@
 
     <!-- LOGIN SCREEN -->
     <div id="login-screen" class="w-full h-screen bg-white flex flex-col lg:flex-row">
-        <div class="hidden lg:flex flex-1 flex-col justify-center items-center relative overflow-hidden bg-sipd-navy text-white px-10 shadow-[inset_-10px_0_20px_rgba(0,0,0,0.2)]">
+        <div class="hidden lg:flex flex-1 flex-col justify-center items-center relative overflow-hidden bg-sipd-gradient text-white px-10 shadow-[inset_-10px_0_20px_rgba(11,31,58,0.18)]">
             <div class="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
             <div class="relative z-10 w-full max-w-4xl text-center flex flex-col items-center justify-center">
                 <h1 class="text-3xl lg:text-3xl font-extrabold tracking-wide mb-8 z-30 drop-shadow-lg font-sans leading-tight">DINAS PERUMAHAN RAKYAT, KAWASAN PERMUKIMAN<br>DAN PERTANAHAN</h1>
@@ -95,8 +173,8 @@
                 </div>
             </div>
             <div class="absolute bottom-6 flex flex-col items-center gap-1">
-                <div class="text-[11px] text-slate-400 font-medium tracking-wide">Powered by <span class="text-sipd-emerald font-bold">Tim Sub Keuangan DISPERKIMTAN</span></div>
-                <div class="text-[10px] text-slate-500 tracking-widest uppercase">Credit by <span class="font-credit text-slate-300 font-bold">NUSA MANAJEMEN</span></div>
+                <div class="text-[11px] text-blue-100 font-medium tracking-wide">Powered by <span class="text-amber-300 font-bold">Tim Sub Keuangan DISPERKIMTAN</span></div>
+                <div class="text-[10px] text-blue-200/80 tracking-widest uppercase">Credit by <span class="font-credit text-white font-bold">NUSA MANAJEMEN</span></div>
             </div>
         </div>
 
@@ -135,10 +213,10 @@
                     <button type="button" onclick="PANDUAN.buka()" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 transition-colors flex items-center gap-1.5"><i class="fa-solid fa-book-open"></i> Panduan Pemakaian</button>
                     <button type="button" onclick="bukaModalLupaPassword()" class="text-xs font-semibold text-sipd-navy hover:text-sipd-emerald transition-colors">Lupa kata sandi?</button>
                 </div>
-                <button onclick="checkLogin()" class="w-full py-3 bg-sipd-emerald hover:bg-emerald-700 text-white font-bold rounded shadow-sm transition-all flex justify-center items-center gap-2 mt-2 text-sm">Masuk Ke Sistem <i class="fa-solid fa-arrow-right-long"></i></button>
+                <button onclick="checkLogin()" class="w-full py-3 bg-sipd-blue hover:bg-sipd-blueMid text-white font-bold rounded-lg shadow-md transition-all flex justify-center items-center gap-2 mt-2 text-sm">Masuk Ke Sistem <i class="fa-solid fa-arrow-right-long"></i></button>
                 <p id="pin-error" class="text-red-500 text-xs mt-3 hidden font-medium text-center bg-red-50 p-2 rounded border border-red-200"></p>
             </div>
-            <div class="mt-auto pt-8 flex items-center justify-center gap-2 text-[10px] text-slate-400"><i class="fa-solid fa-shield-halved text-sipd-emerald"></i> ERP SPJ v2.5 &middot; Sub Bagian Keuangan DISPERKIMTAN</div>
+            <div class="mt-auto pt-8 flex items-center justify-center gap-2 text-[10px] text-slate-400"><i class="fa-solid fa-shield-halved text-sipd-blue"></i> ERP SPJ v103 &middot; TA 2027 &middot; Sub Bagian Keuangan DISPERKIMTAN</div>
         </div>
     </div>
 
@@ -147,88 +225,210 @@
         <!-- Backdrop Sidebar Mobile -->
         <div id="mobileSidebarBackdrop" onclick="tutupMobileSidebar()" class="fixed inset-0 bg-sipd-navy/50 backdrop-blur-[1px] z-40 hidden md:hidden"></div>
 
-        <aside id="appSidebar" class="fixed md:static inset-y-0 left-0 w-64 bg-white border-r border-slate-200 flex-col hidden md:flex h-full shadow-lg md:shadow-sm z-50 md:z-20">
-            <div class="h-16 flex items-center justify-between px-6 border-b border-slate-100 flex-shrink-0">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-lg bg-white border border-slate-200 shadow-sm flex items-center justify-center p-1 shrink-0"><img src="Logo_KabBlitar.png" alt="Logo Kab. Blitar" class="w-full h-full object-contain"></div>
-                    <div><h1 class="text-sm font-bold text-sipd-slate tracking-tight leading-tight">ERP SPJ</h1><p class="text-[9px] text-slate-400 font-bold tracking-wider">DISPERKIMTAN &middot; <span id="sidebar-tahun-txt">2027</span></p></div>
+        <aside id="appSidebar" class="fixed md:static inset-y-0 left-0 w-60 text-white border-r border-blue-800/40 flex-col hidden md:flex h-full shadow-xl md:shadow-md z-50 md:z-20 shrink-0">
+            <!-- Brand Header -->
+            <div class="h-16 flex items-center justify-between px-4 border-b border-white/15 bg-white/10 flex-shrink-0 sb-brand-inner">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-lg bg-white shadow-sm flex items-center justify-center p-1 shrink-0"><img src="Logo_KabBlitar.png" alt="Logo Kab. Blitar" class="w-full h-full object-contain"></div>
+                    <div class="sb-hide-collapsed min-w-0">
+                        <h1 class="text-sm font-extrabold text-white tracking-tight leading-tight">ERP SPJ <span class="text-sky-200">2027</span></h1>
+                        <p class="text-[9px] text-blue-100 font-bold tracking-wider truncate">DISPERKIMTAN BLITAR</p>
+                    </div>
                 </div>
-                <button type="button" onclick="tutupMobileSidebar()" class="md:hidden w-7 h-7 rounded border border-slate-200 text-slate-500 hover:text-red-500 flex items-center justify-center"><i class="fa-solid fa-xmark text-xs"></i></button>
+                <button type="button" onclick="tutupMobileSidebar()" class="md:hidden w-7 h-7 rounded bg-white/15 text-white hover:bg-red-500/80 flex items-center justify-center shrink-0"><i class="fa-solid fa-xmark text-xs"></i></button>
             </div>
-            
-            <div class="overflow-y-auto flex-1 py-6 px-4 custom-scrollbar">
-                <div class="px-2 mb-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Menu Utama</div>
-                <ul class="space-y-1 mb-6">
-                    <li id="li-menu-all"><a href="#" onclick="setJenisTampilan('ALL'); return false;" id="menu-all" class="menu-item active-menu flex items-center justify-between px-3 py-2.5 bg-emerald-50 text-sipd-emerald rounded text-sm font-bold transition-colors border border-transparent"><div class="flex items-center gap-3"><i class="fa-solid fa-gauge-high w-5 text-center"></i> Dashboard Semua</div><div class="w-1.5 h-1.5 bg-sipd-emerald rounded-full indicator-dot"></div></a></li>
-                    <li id="li-menu-gu"><a href="#" onclick="setJenisTampilan('GU'); return false;" id="menu-gu" class="menu-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 hover:text-sipd-emerald rounded text-sm font-medium transition-colors border border-transparent"><i class="fa-solid fa-file-invoice-dollar w-5 text-center text-slate-400 menu-icon"></i> Data SPJ GU</a></li>
-                    <li id="li-menu-ls"><a href="#" onclick="setJenisTampilan('LS'); return false;" id="menu-ls" class="menu-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 hover:text-sipd-emerald rounded text-sm font-medium transition-colors border border-transparent"><i class="fa-solid fa-file-signature w-5 text-center text-slate-400 menu-icon"></i> Data SPJ LS</a></li>
-                    <li id="li-menu-bap"><a href="#" onclick="setJenisTampilan('BAP'); return false;" id="menu-bap" class="menu-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 hover:text-sipd-emerald rounded text-sm font-medium transition-colors border border-transparent"><i class="fa-solid fa-print w-5 text-center text-slate-400 menu-icon"></i> Modul BAP LS</a></li>
-                    <li id="li-menu-pb" class="hidden"><a href="#" onclick="setJenisTampilan('PB'); return false;" id="menu-pb" class="menu-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 hover:text-cyan-700 rounded text-sm font-medium transition-colors border border-transparent"><i class="fa-solid fa-money-bill-transfer w-5 text-center text-slate-400 menu-icon"></i> Pindahbuku &amp; BKU</a></li>
-                    <li id="li-menu-rekap-ls" class="hidden"><a href="#" onclick="setJenisTampilan('REKAP_LS'); return false;" id="menu-rekap_ls" class="menu-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 hover:text-teal-700 rounded text-sm font-medium transition-colors border border-transparent"><i class="fa-solid fa-table-list w-5 text-center text-slate-400 menu-icon"></i> Rekap Pencairan LS</a></li>
-                    <li id="li-menu-dok-spm" class="hidden"><a href="#" onclick="setJenisTampilan('DOK_SPM'); return false;" id="menu-dok_spm" class="menu-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 hover:text-amber-700 rounded text-sm font-medium transition-colors border border-transparent"><i class="fa-solid fa-folder-tree w-5 text-center text-slate-400 menu-icon"></i> Kelengkapan SPP/SPM</a></li>
-                    <li id="li-menu-arsip" class="hidden"><a href="#" onclick="setJenisTampilan('ARSIP'); return false;" id="menu-arsip" class="menu-item flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 hover:text-sky-700 rounded text-sm font-medium transition-colors border border-transparent"><i class="fa-solid fa-box-archive w-5 text-center text-slate-400 menu-icon"></i> Arsip SPJ Clear</a></li>
+
+            <!-- Tahun Anggaran Strip -->
+            <div class="px-3 pt-3 pb-1 sb-hide-collapsed">
+                <div class="px-3 py-1.5 rounded-lg bg-white/15 border border-white/25 flex items-center justify-between text-[10px] font-bold text-white">
+                    <span class="flex items-center gap-1.5"><i class="fa-solid fa-landmark text-sky-200"></i> <span id="sidebar-tahun-txt">TA 2027</span></span>
+                    <span class="text-[9px] px-1.5 py-0.5 rounded bg-white/20 text-sky-100">SIPD</span>
+                </div>
+            </div>
+
+            <!-- Scrollable Menu Body -->
+            <div class="overflow-y-auto flex-1 py-3 px-3 custom-scrollbar sb-body-pad">
+                <!-- Primary CTA: Buat Pengajuan SPJ -->
+                <div id="sec-penatausahaan" class="mb-3">
+                    <button type="button" onclick="tutupMobileSidebar(); bukaFormSpjBaru();" title="Buat Pengajuan SPJ Baru" class="btn-buat-spj sb-action-btn w-full flex items-center justify-center gap-2 px-3 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-xs font-extrabold shadow-md transition-colors">
+                        <i class="fa-solid fa-plus text-sm"></i>
+                        <span class="sb-hide-collapsed">Buat Pengajuan SPJ</span>
+                    </button>
+                </div>
+
+                <!-- Grup 1: Monitoring & Anggaran -->
+                <div class="sb-hide-collapsed px-2 mb-1.5 mt-1 text-[9.5px] font-extrabold text-blue-100/75 uppercase tracking-widest">Monitoring &amp; DPA</div>
+                <ul class="space-y-1 mb-3">
+                    <li id="li-menu-all">
+                        <a href="#" onclick="setJenisTampilan('ALL'); return false;" id="menu-all" title="Dashboard Utama" class="menu-item active-menu flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all">
+                            <i class="fa-solid fa-gauge-high w-5 text-center text-sm menu-icon shrink-0"></i>
+                            <span class="sb-hide-collapsed truncate flex-1">Dashboard Utama</span>
+                        </a>
+                    </li>
                 </ul>
 
-                <div id="sec-penatausahaan">
-                    <div class="px-2 mb-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Penatausahaan</div>
-                    <ul class="space-y-1 mb-6">
-                        <li><button onclick="tutupMobileSidebar(); bukaFormSpjBaru();" class="btn-buat-spj w-full flex items-center justify-between px-3 py-2.5 text-slate-600 hover:bg-sipd-navy hover:text-white rounded text-sm font-medium transition-colors border border-transparent group"><div class="flex items-center gap-3"><i class="fa-solid fa-file-circle-plus w-5 text-center text-sipd-emerald group-hover:text-emerald-400"></i> Buat SPJ Baru</div></button></li>
+                <!-- Grup 2: Penatausahaan SPJ -->
+                <div class="sb-hide-collapsed px-2 mb-1.5 mt-2 text-[9.5px] font-extrabold text-blue-100/75 uppercase tracking-widest">Penatausahaan SPJ</div>
+                <ul class="space-y-1 mb-3">
+                    <li id="li-menu-gu">
+                        <a href="#" onclick="setJenisTampilan('GU'); return false;" id="menu-gu" title="Data SPJ GU" class="menu-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all">
+                            <i class="fa-solid fa-file-invoice-dollar w-5 text-center text-sm menu-icon shrink-0"></i>
+                            <span class="sb-hide-collapsed truncate flex-1">Data SPJ GU</span>
+                            <span id="sb-badge-gu" class="sb-badge sb-hide-collapsed hidden px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-white/25 text-white">0</span>
+                            <span id="sb-dot-gu" class="sb-dot-mini"></span>
+                        </a>
+                    </li>
+                    <li id="li-menu-ls">
+                        <a href="#" onclick="setJenisTampilan('LS'); return false;" id="menu-ls" title="Data SPJ LS" class="menu-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all">
+                            <i class="fa-solid fa-file-signature w-5 text-center text-sm menu-icon shrink-0"></i>
+                            <span class="sb-hide-collapsed truncate flex-1">Data SPJ LS</span>
+                            <span id="sb-badge-ls" class="sb-badge sb-hide-collapsed hidden px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-300 text-amber-950">0</span>
+                            <span id="sb-dot-ls" class="sb-dot-mini"></span>
+                        </a>
+                    </li>
+                    <li id="li-menu-bap">
+                        <a href="#" onclick="setJenisTampilan('BAP'); return false;" id="menu-bap" title="Modul BAP LS" class="menu-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all">
+                            <i class="fa-solid fa-print w-5 text-center text-sm menu-icon shrink-0"></i>
+                            <span class="sb-hide-collapsed truncate flex-1">Modul BAP LS</span>
+                        </a>
+                    </li>
+                    <li id="li-menu-dok-spm" class="hidden">
+                        <a href="#" onclick="setJenisTampilan('DOK_SPM'); return false;" id="menu-dok_spm" title="Kelengkapan SPP/SPM" class="menu-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all">
+                            <i class="fa-solid fa-folder-tree w-5 text-center text-sm menu-icon shrink-0"></i>
+                            <span class="sb-hide-collapsed truncate flex-1">Kelengkapan SPP/SPM</span>
+                        </a>
+                    </li>
+                </ul>
+
+                <!-- Grup 3: Pencairan & Arsip -->
+                <div class="sb-hide-collapsed px-2 mb-1.5 mt-2 text-[9.5px] font-extrabold text-blue-100/75 uppercase tracking-widest">Pencairan &amp; Arsip</div>
+                <ul class="space-y-1 mb-3">
+                    <li id="li-menu-pb" class="hidden">
+                        <a href="#" onclick="setJenisTampilan('PB'); return false;" id="menu-pb" title="Pindahbuku & BKU" class="menu-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all">
+                            <i class="fa-solid fa-money-bill-transfer w-5 text-center text-sm menu-icon shrink-0"></i>
+                            <span class="sb-hide-collapsed truncate flex-1">Pindahbuku &amp; BKU</span>
+                            <span id="sb-badge-pb" class="sb-badge sb-hide-collapsed hidden px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-300 text-amber-950">0</span>
+                            <span id="sb-dot-pb" class="sb-dot-mini"></span>
+                        </a>
+                    </li>
+                    <li id="li-menu-rekap-ls" class="hidden">
+                        <a href="#" onclick="setJenisTampilan('REKAP_LS'); return false;" id="menu-rekap_ls" title="Rekap Pencairan LS" class="menu-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all">
+                            <i class="fa-solid fa-table-list w-5 text-center text-sm menu-icon shrink-0"></i>
+                            <span class="sb-hide-collapsed truncate flex-1">Rekap Pencairan LS</span>
+                        </a>
+                    </li>
+                    <li id="li-menu-arsip" class="hidden">
+                        <a href="#" onclick="setJenisTampilan('ARSIP'); return false;" id="menu-arsip" title="Arsip SPJ Clear" class="menu-item flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold transition-all">
+                            <i class="fa-solid fa-box-archive w-5 text-center text-sm menu-icon shrink-0"></i>
+                            <span class="sb-hide-collapsed truncate flex-1">Arsip SPJ Clear</span>
+                            <span id="sb-badge-arsip" class="sb-badge sb-hide-collapsed hidden px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-white/25 text-white">0</span>
+                            <span id="sb-dot-arsip" class="sb-dot-mini"></span>
+                        </a>
+                    </li>
+                </ul>
+
+                <!-- Grup 4A: Data Master (Non-Admin: Bendahara / Staff PPK / Verifikator) -->
+                <div id="sidebarMasterPenyedia" class="hidden flex-col border-t border-white/15 pt-2.5 mt-2">
+                    <div class="sb-hide-collapsed px-2 mb-1.5 text-[9.5px] font-extrabold text-amber-200 uppercase tracking-widest">Data Master</div>
+                    <ul class="space-y-1.5">
+                        <li>
+                            <button type="button" onclick="tutupMobileSidebar(); bukaModalSuperAdmin('penyedia');" title="Master Penyedia / CV" class="sb-action-btn w-full flex items-center gap-2.5 px-3 py-2 text-amber-100 bg-amber-300/15 hover:bg-amber-300/25 border border-amber-200/40 rounded-lg text-xs font-bold transition-colors">
+                                <i class="fa-solid fa-building w-5 text-center text-amber-200 shrink-0"></i>
+                                <span class="sb-hide-collapsed truncate">Master Penyedia / CV</span>
+                            </button>
+                        </li>
+                        <li id="liSidebarMasterPb" class="hidden">
+                            <button type="button" onclick="tutupMobileSidebar(); bukaModalSuperAdmin('pb_config');" title="Pejabat & Penerima PB" class="sb-action-btn w-full flex items-center gap-2.5 px-3 py-2 text-sky-100 bg-sky-300/15 hover:bg-sky-300/25 border border-sky-200/40 rounded-lg text-xs font-bold transition-colors">
+                                <i class="fa-solid fa-stamp w-5 text-center text-sky-200 shrink-0"></i>
+                                <span class="sb-hide-collapsed truncate">Pejabat &amp; Penerima PB</span>
+                            </button>
+                        </li>
                     </ul>
                 </div>
 
-                <div id="sidebarMasterPenyedia" class="hidden flex-col">
-                    <div class="px-2 mb-2 text-[10px] font-bold text-purple-600 uppercase tracking-widest border-t border-slate-100 pt-6">Data Master</div>
-                    <ul class="space-y-2">
-                        <li><button onclick="tutupMobileSidebar(); bukaModalSuperAdmin('penyedia');" class="w-full flex items-center justify-between px-3 py-2.5 text-slate-700 bg-purple-50 hover:bg-purple-100 hover:text-purple-800 rounded text-sm font-bold transition-colors border border-purple-200/60"><div class="flex items-center gap-3"><i class="fa-solid fa-building w-5 text-center text-purple-600"></i> Master Penyedia / CV</div></button></li>
-                        <li id="liSidebarMasterPb" class="hidden"><button onclick="tutupMobileSidebar(); bukaModalSuperAdmin('pb_config');" class="w-full flex items-center justify-between px-3 py-2.5 text-slate-700 bg-cyan-50 hover:bg-cyan-100 hover:text-cyan-900 rounded text-sm font-bold transition-colors border border-cyan-200/70"><div class="flex items-center gap-3"><i class="fa-solid fa-stamp w-5 text-center text-cyan-700"></i> Pejabat &amp; Penerima PB</div></button></li>
-                    </ul>
-                </div>
-
-                <div id="sidebarSuperAdmin" class="hidden flex-col">
-                    <div class="px-2 mb-2 text-[10px] font-bold text-amber-500 uppercase tracking-widest border-t border-slate-100 pt-6">Khusus Admin</div>
-                    <ul class="space-y-2">
-                        <li><button onclick="tutupMobileSidebar(); bukaModalEditPagu();" class="w-full flex items-center justify-between px-3 py-2 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded text-xs font-bold transition-colors border border-emerald-200/70"><div class="flex items-center gap-3"><i class="fa-solid fa-vault w-5 text-center text-emerald-600"></i> Atur Pagu Anggaran</div></button></li>
-                        <li><button onclick="tutupMobileSidebar(); bukaModalSuperAdmin('pptk');" class="w-full flex items-center justify-between px-3 py-2.5 text-slate-700 bg-amber-50 hover:bg-amber-100 hover:text-amber-800 rounded text-sm font-bold transition-colors border border-amber-200/50"><div class="flex items-center gap-3"><i class="fa-solid fa-gears w-5 text-center text-amber-500"></i> Pengaturan Master</div></button></li>
-                        <li><button onclick="tutupMobileSidebar(); unduhBackupLengkapExcel();" class="w-full flex items-center justify-between px-3 py-2 text-sky-800 bg-sky-50 hover:bg-sky-100 rounded text-xs font-bold transition-colors border border-sky-200/70"><div class="flex items-center gap-3"><i class="fa-solid fa-file-excel w-5 text-center text-sky-600"></i> Backup Excel (.xlsx)</div></button></li>
+                <!-- Grup 4B: Administrasi (SUPER_ADMIN) -->
+                <div id="sidebarSuperAdmin" class="hidden flex-col border-t border-white/15 pt-2.5 mt-2">
+                    <div class="sb-hide-collapsed px-2 mb-1.5 text-[9.5px] font-extrabold text-amber-200 uppercase tracking-widest">Administrasi</div>
+                    <ul class="space-y-1.5">
+                        <li>
+                            <button type="button" onclick="tutupMobileSidebar(); bukaModalSuperAdmin('pptk');" title="Pengaturan Master" class="sb-action-btn w-full flex items-center gap-2.5 px-3 py-2 text-amber-100 bg-amber-300/20 hover:bg-amber-300/30 border border-amber-200/50 rounded-lg text-xs font-extrabold transition-colors">
+                                <i class="fa-solid fa-gears w-5 text-center text-amber-200 shrink-0"></i>
+                                <span class="sb-hide-collapsed truncate">Pengaturan Master</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button type="button" onclick="tutupMobileSidebar(); bukaModalEditPagu();" title="Atur Pagu Anggaran" class="sb-action-btn w-full flex items-center gap-2.5 px-3 py-1.5 text-blue-100 bg-white/10 hover:bg-white/20 border border-white/20 rounded-lg text-[11px] font-bold transition-colors">
+                                <i class="fa-solid fa-vault w-5 text-center text-emerald-300 shrink-0"></i>
+                                <span class="sb-hide-collapsed truncate">Atur Pagu Anggaran</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button type="button" onclick="tutupMobileSidebar(); unduhBackupLengkapExcel();" title="Backup Excel (.xlsx)" class="sb-action-btn w-full flex items-center gap-2.5 px-3 py-1.5 text-blue-100 bg-white/10 hover:bg-white/20 border border-white/20 rounded-lg text-[11px] font-bold transition-colors">
+                                <i class="fa-solid fa-file-excel w-5 text-center text-sky-200 shrink-0"></i>
+                                <span class="sb-hide-collapsed truncate">Backup Excel (.xlsx)</span>
+                            </button>
+                        </li>
                     </ul>
                 </div>
             </div>
-            
-            <div class="p-4 border-t border-slate-100 flex-shrink-0 space-y-1.5">
-                <button type="button" onclick="tutupMobileSidebar(); PANDUAN.buka();" class="flex items-center justify-center gap-2 w-full px-4 py-2 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 rounded text-xs font-bold transition-colors"><i class="fa-solid fa-book-open"></i> Panduan Aplikasi</button>
-                <button onclick="keluarSistem()" class="flex items-center justify-center gap-2 w-full px-4 py-2 text-red-500 hover:bg-red-50 rounded text-xs font-bold transition-colors"><i class="fa-solid fa-arrow-right-from-bracket"></i> Keluar</button>
+
+            <!-- Sidebar Footer -->
+            <div class="p-2.5 border-t border-white/15 bg-black/15 flex-shrink-0">
+                <div class="grid grid-cols-2 gap-1.5 sb-foot-grid">
+                    <button type="button" onclick="tutupMobileSidebar(); PANDUAN.buka();" title="Panduan Aplikasi" class="sb-action-btn flex items-center justify-center gap-1.5 px-2.5 py-2 text-white bg-white/15 hover:bg-white/25 rounded-lg text-[11px] font-bold transition-colors">
+                        <i class="fa-solid fa-book-open"></i>
+                        <span class="sb-hide-collapsed">Panduan</span>
+                    </button>
+                    <button type="button" onclick="keluarSistem()" title="Keluar Sistem" class="sb-action-btn flex items-center justify-center gap-1.5 px-2.5 py-2 text-red-100 bg-red-500/25 hover:bg-red-500/45 rounded-lg text-[11px] font-bold transition-colors">
+                        <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                        <span class="sb-hide-collapsed">Keluar</span>
+                    </button>
+                </div>
             </div>
         </aside>
 
         <div class="flex-1 flex flex-col h-full overflow-hidden min-w-0">
-            <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-6 z-30 flex-shrink-0 relative">
+            <!-- TOPBAR GAYA BIRU CERAH SIPD -->
+            <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-5 z-30 flex-shrink-0 relative shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
                 <div class="flex items-center gap-3 min-w-0">
-                    <button type="button" onclick="toggleMobileSidebar()" class="md:hidden w-9 h-9 rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 flex items-center justify-center shrink-0" title="Buka Menu"><i class="fa-solid fa-bars"></i></button>
+                    <!-- Tombol Auto-Lipat Sidebar (Desktop & Mobile) -->
+                    <button type="button" id="btnToggleSidebarUtama" onclick="toggleSidebarUtama()" class="w-9 h-9 rounded-lg border border-blue-200 bg-blue-50 text-sipd-blueMid hover:bg-blue-100 flex items-center justify-center shrink-0 transition-colors" title="Lipat / Buka Sidebar Menu">
+                        <i class="fa-solid fa-bars text-sm"></i>
+                    </button>
                     <div class="min-w-0">
-                        <h2 class="text-xs sm:text-sm font-bold text-sipd-slate flex items-center gap-1.5 flex-wrap"><span id="sapaan-header" class="hidden sm:inline">Selamat Pagi</span><span class="hidden sm:inline">,</span> <span id="user-display" class="uppercase truncate max-w-[150px] sm:max-w-none"></span><span id="role-badge" class="text-[9px] px-1.5 py-0.5 bg-slate-100 text-sipd-navy border border-slate-200 rounded font-bold tracking-wider"></span></h2>
-                        <div class="hidden sm:flex text-[10px] text-slate-500 font-medium items-center mt-0.5"><span id="jabatan-header-text" class="text-slate-400 font-bold border-r border-slate-300 pr-2 mr-2 uppercase"></span>Dinas Perumahan Rakyat, Kawasan Permukiman, Dan Pertanahan</div>
+                        <div class="text-[10px] font-bold text-sipd-blue flex items-center gap-1.5 truncate">
+                            <span id="topbar-breadcrumb">Monitoring &rsaquo; Dashboard Utama</span>
+                        </div>
+                        <h2 class="text-xs sm:text-sm font-bold text-sipd-slate flex items-center gap-1.5 truncate">
+                            <span id="sapaan-header" class="hidden sm:inline font-medium text-slate-500">Selamat Pagi</span><span class="hidden sm:inline text-slate-400 -ml-1">,</span>
+                            <span id="user-display" class="truncate max-w-[140px] sm:max-w-[260px]"></span>
+                            <span id="role-badge" class="text-[9px] px-1.5 py-0.5 bg-blue-50 text-sipd-blueMid border border-blue-200 rounded font-extrabold tracking-wider shrink-0"></span>
+                        </h2>
                     </div>
                 </div>
-                
-                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-                    <span id="header-tahun-badge" class="px-2.5 py-1 bg-sipd-navy text-white rounded text-[10px] font-bold tracking-wider shadow-sm"><i class="fa-regular fa-calendar me-1 text-emerald-400"></i>TA <span id="header-tahun-val">2027</span></span>
-                    <button type="button" onclick="PANDUAN.buka()" class="h-8 px-2.5 sm:px-3 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center gap-1.5 hover:bg-emerald-100 transition-colors shadow-sm text-xs font-bold" title="Buka Panduan Interaktif"><i class="fa-solid fa-book-open"></i><span class="hidden sm:inline">Panduan</span></button>
-                    <button id="btn-refresh-data" onclick="tarikDataDariServer(false, { manual: true })" class="w-8 h-8 rounded-full bg-slate-50 border border-slate-200 text-slate-500 flex items-center justify-center hover:bg-slate-100 hover:text-sipd-emerald disabled:opacity-50 transition-colors shadow-sm" title="Refresh Data"><i class="fa-solid fa-rotate" id="refresh-icon"></i></button>
-                    <!-- LONCENG NOTIFIKASI AKUN (SEMUA 7 ROLE — 0 KUOTA EMAIL & 0 STORAGE) -->
+
+                <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                    <span id="header-tahun-badge" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 text-sipd-blueMid border border-blue-200 rounded-md text-[10px] font-extrabold tracking-wider">
+                        <i class="fa-regular fa-calendar text-sipd-blue"></i>TA <span id="header-tahun-val">2027</span>
+                    </span>
+                    <button id="btn-refresh-data" onclick="tarikDataDariServer(false, { manual: true })" class="w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 text-slate-500 flex items-center justify-center hover:bg-blue-50 hover:text-sipd-blue hover:border-blue-200 disabled:opacity-50 transition-colors" title="Sinkronkan Data Terbaru">
+                        <i class="fa-solid fa-rotate text-xs" id="refresh-icon"></i>
+                    </button>
+                    <!-- LONCENG NOTIFIKASI AKUN -->
                     <div class="relative" id="notifWrap">
-                        <button type="button" id="btnNotifBell" onclick="NOTIF.toggle()" class="relative w-8 h-8 rounded-full bg-slate-50 border border-slate-200 text-slate-600 flex items-center justify-center hover:bg-amber-50 hover:text-amber-600 hover:border-amber-200 transition-colors shadow-sm" title="Notifikasi Akun">
+                        <button type="button" id="btnNotifBell" onclick="NOTIF.toggle()" class="relative w-8 h-8 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 flex items-center justify-center hover:bg-amber-50 hover:text-amber-600 hover:border-amber-200 transition-colors" title="Notifikasi Akun">
                             <i class="fa-solid fa-bell text-xs"></i>
                             <span id="notif-badge" class="hidden absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-red-600 text-white text-[9px] font-extrabold flex items-center justify-center shadow ring-2 ring-white">0</span>
                         </button>
                         <div id="notifDropdown" class="hidden absolute right-0 mt-3 w-[330px] sm:w-[390px] bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden origin-top-right">
-                            <div class="px-4 py-3 bg-sipd-navy text-white flex items-center justify-between gap-2">
+                            <div class="px-4 py-3 bg-sipd-banner text-white flex items-center justify-between gap-2">
                                 <div class="min-w-0">
-                                    <div class="text-xs font-bold flex items-center gap-1.5"><i class="fa-solid fa-bell text-amber-400"></i> Notifikasi Akun <span id="notif-unread-pill" class="hidden text-[9.5px] px-1.5 py-0.5 rounded-full bg-red-500 text-white font-extrabold"></span></div>
-                                    <div id="notif-role-sub" class="text-[10px] text-slate-300 mt-0.5 truncate">Memantau antrean &amp; status terbaru</div>
+                                    <div class="text-xs font-bold flex items-center gap-1.5"><i class="fa-solid fa-bell text-amber-300"></i> Notifikasi Akun <span id="notif-unread-pill" class="hidden text-[9.5px] px-1.5 py-0.5 rounded-full bg-red-500 text-white font-extrabold"></span></div>
+                                    <div id="notif-role-sub" class="text-[10px] text-blue-100 mt-0.5 truncate">Memantau antrean &amp; status terbaru</div>
                                 </div>
                                 <div class="flex items-center gap-1 shrink-0">
-                                    <button type="button" onclick="NOTIF.cekSekarang()" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-[11px]" title="Cek pembaruan sekarang"><i class="fa-solid fa-arrows-rotate"></i></button>
-                                    <button type="button" onclick="NOTIF.tandaiSemuaDibaca()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-emerald-500/80 text-[10px] font-bold text-white transition-colors" title="Tandai semua sudah dibaca">Baca Semua</button>
+                                    <button type="button" onclick="NOTIF.cekSekarang()" class="w-7 h-7 rounded-lg bg-white/15 hover:bg-white/25 text-white flex items-center justify-center text-[11px]" title="Cek pembaruan sekarang"><i class="fa-solid fa-arrows-rotate"></i></button>
+                                    <button type="button" onclick="NOTIF.tandaiSemuaDibaca()" class="px-2 py-1 rounded-lg bg-white/15 hover:bg-emerald-500/80 text-[10px] font-bold text-white transition-colors" title="Tandai semua sudah dibaca">Baca Semua</button>
                                 </div>
                             </div>
                             <div id="notif-list" class="max-h-[360px] overflow-y-auto divide-y divide-slate-100 bg-white">
@@ -240,22 +440,54 @@
                             </div>
                         </div>
                     </div>
-                    <div class="relative">
-                        <div onclick="toggleProfileMenu()" class="w-9 h-9 rounded-full border border-slate-200 flex items-center justify-center text-slate-500 cursor-pointer hover:border-sipd-emerald transition-colors bg-white shadow-sm overflow-hidden" title="Profil Akun"><i class="fa-solid fa-user"></i></div>
-                        <div id="profileDropdown" class="hidden absolute right-0 mt-3 w-72 bg-white rounded-xl shadow-lg border border-slate-100 z-50 overflow-hidden transition-all origin-top-right">
-                            <div class="p-4 border-b border-slate-100 flex items-center gap-3 bg-slate-50">
-                                <div class="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-lg text-slate-400 shadow-sm shrink-0"><i class="fa-solid fa-user-tie"></i></div>
-                                <div class="min-w-0">
-                                    <h4 id="dd-nama" class="text-sm font-bold text-sipd-slate leading-tight truncate">Nama User</h4>
-                                    <p id="dd-role" class="text-[10px] text-slate-500 font-bold uppercase mt-0.5">Role</p>
-                                    <p id="dd-unit" class="text-[10px] text-slate-400 truncate"></p>
+
+                    <!-- PROFIL AVATAR & DROPDOWN BARU -->
+                    <div class="relative pl-1 border-l border-slate-200">
+                        <button type="button" onclick="toggleProfileMenu()" class="flex items-center gap-2 rounded-full pl-1 pr-1.5 py-0.5 hover:bg-blue-50/70 transition-colors cursor-pointer" title="Profil & Pengaturan Akun">
+                            <div class="hidden lg:block text-right leading-tight max-w-[175px]">
+                                <div id="header-profil-nama" class="text-[11px] font-extrabold text-sipd-slate truncate">Pengguna</div>
+                                <div id="jabatan-header-text" class="text-[9.5px] text-slate-500 font-medium truncate">DISPERKIMTAN</div>
+                            </div>
+                            <div class="relative w-9 h-9 rounded-full bg-sipd-blue text-white font-extrabold text-xs flex items-center justify-center ring-2 ring-blue-200 shadow-sm shrink-0">
+                                <span id="header-avatar-initials">US</span>
+                                <span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-white"></span>
+                            </div>
+                            <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 hidden sm:inline"></i>
+                        </button>
+
+                        <div id="profileDropdown" class="hidden absolute right-0 mt-2.5 w-72 bg-white rounded-xl shadow-2xl border border-blue-200 z-50 overflow-hidden transition-all origin-top-right">
+                            <div class="p-3.5 bg-sipd-banner text-white flex items-center gap-3">
+                                <div id="dd-avatar-initials" class="w-10 h-10 rounded-full bg-white/20 border-2 border-white/50 flex items-center justify-center text-sm font-black text-white shrink-0">US</div>
+                                <div class="min-w-0 flex-1">
+                                    <h4 id="dd-nama" class="text-xs font-extrabold text-white leading-tight truncate">Nama User</h4>
+                                    <p id="dd-jabatan" class="text-[10px] text-blue-100 truncate mt-0.5">Jabatan</p>
+                                    <p id="dd-unit" class="text-[9.5px] text-sky-200 truncate"></p>
                                 </div>
                             </div>
-                            <div class="p-2 space-y-0.5">
-                                <a href="#" onclick="bukaModalAkunSaya('profil'); return false;" class="flex items-center gap-3 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 rounded-lg transition-colors font-medium"><i class="fa-solid fa-id-card w-4 text-center text-sipd-emerald"></i> Profil &amp; Akun Saya</a>
-                                <a href="#" onclick="bukaModalAkunSaya('password'); return false;" class="flex items-center gap-3 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 rounded-lg transition-colors font-medium"><i class="fa-solid fa-key w-4 text-center text-sky-600"></i> Ganti Password</a>
+                            <div class="px-3.5 py-2 bg-blue-50 border-b border-blue-100 flex items-center justify-between text-[10px] font-bold text-sipd-blueMid">
+                                <span>Role: <strong id="dd-role">ROLE</strong></span>
+                                <span id="dd-tahun-txt" class="px-1.5 py-0.5 bg-white border border-blue-200 rounded text-[9px]">TA 2027</span>
+                            </div>
+                            <div class="p-1.5 space-y-0.5">
+                                <a href="#" onclick="bukaModalAkunSaya('profil'); return false;" class="flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-blue-50 hover:text-sipd-blueMid rounded-lg transition-colors font-semibold">
+                                    <i class="fa-solid fa-id-card w-4 text-center text-sipd-blue"></i> Profil &amp; Kontak Saya
+                                </a>
+                                <a href="#" onclick="bukaModalAkunSaya('password'); return false;" class="flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-blue-50 hover:text-sipd-blueMid rounded-lg transition-colors font-semibold">
+                                    <i class="fa-solid fa-key w-4 text-center text-sky-600"></i> Keamanan &amp; Ganti Password
+                                </a>
+                                <a href="#" onclick="bukaModalAkunSaya('aktivitas'); return false;" class="flex items-center gap-2.5 px-3 py-2 text-xs text-slate-700 hover:bg-blue-50 hover:text-sipd-blueMid rounded-lg transition-colors font-semibold">
+                                    <i class="fa-solid fa-shield-halved w-4 text-center text-emerald-600"></i> Peran SPIP &amp; Aktivitas Saya
+                                </a>
+                                <div id="dd-switch-role-wrap" class="hidden pt-1 mt-1 border-t border-slate-100">
+                                    <button type="button" onclick="pindahPeranTerkait()" class="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-lg transition-colors font-bold text-left">
+                                        <i class="fa-solid fa-repeat w-4 text-center text-amber-600"></i>
+                                        <span id="dd-switch-role-label" class="truncate">Pindah Peran Terhubung</span>
+                                    </button>
+                                </div>
                                 <div class="border-t border-slate-100 my-1"></div>
-                                <a href="#" onclick="keluarSistem(); return false;" class="flex items-center gap-3 px-3 py-2 text-sm text-red-500 hover:bg-red-50 rounded-lg transition-colors font-medium"><i class="fa-solid fa-arrow-right-from-bracket w-4 text-center"></i> Keluar (Logout)</a>
+                                <a href="#" onclick="keluarSistem(); return false;" class="flex items-center gap-2.5 px-3 py-2 text-xs text-red-600 hover:bg-red-50 rounded-lg transition-colors font-bold">
+                                    <i class="fa-solid fa-arrow-right-from-bracket w-4 text-center"></i> Keluar (Logout)
+                                </a>
                             </div>
                         </div>
                     </div>
@@ -275,14 +507,16 @@
                     <button type="button" onclick="gantiTahunDariBanner()" class="shrink-0 px-3 py-1 bg-white/80 hover:bg-white border border-current/20 rounded text-[11px] font-bold transition-colors whitespace-nowrap"><i class="fa-solid fa-repeat me-1"></i>Ganti Tahun</button>
                 </div>
 
-                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5 border-b border-slate-200 pb-4">
-                    <div>
-                        <h1 class="text-xl font-bold text-sipd-slate mb-0.5 tracking-tight" id="page-title">Dashboard Utama</h1>
-                        <p class="text-[11px] text-slate-500" id="page-subtitle">Ringkasan pagu, berkas pencairan GU &amp; LS, serta antrean verifikasi</p>
+                <!-- HEADER HALAMAN GAYA SIPD BIRU CERAH -->
+                <div class="bg-white border border-blue-200/80 border-l-4 border-l-sipd-blue rounded-xl px-4 py-3 mb-5 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                    <div class="min-w-0">
+                        <div class="text-[9.5px] font-extrabold text-sipd-blue uppercase tracking-wider">SKPD 1.04.2.10.0.00.01.0000 &middot; DISPERKIMTAN KAB. BLITAR</div>
+                        <h1 class="text-lg sm:text-xl font-extrabold text-sipd-slate leading-tight tracking-tight mt-0.5" id="page-title">Dashboard Utama</h1>
+                        <p class="text-[11px] text-slate-500 mt-0.5" id="page-subtitle">Ringkasan pagu, berkas pencairan GU &amp; LS, serta antrean verifikasi</p>
                     </div>
-                    <div id="headerAksiSpj" class="flex flex-wrap gap-2 w-full sm:w-auto">
-                        <button id="btnHeaderKeBap" type="button" onclick="setJenisTampilan('BAP')" class="hidden px-3.5 py-2 bg-white hover:bg-purple-50 text-purple-700 border border-purple-200 rounded text-xs font-bold shadow-sm transition-colors items-center gap-2 whitespace-nowrap"><i class="fa-solid fa-print"></i> Modul BAP LS</button>
-                        <button id="btnHeaderBuatSpj" onclick="bukaFormSpjBaru(filterJenis === 'GU' || filterJenis === 'LS' ? filterJenis : '')" class="btn-buat-spj px-4 py-2 bg-sipd-navy hover:bg-slate-800 border border-transparent rounded text-xs font-bold text-white shadow-sm transition-colors flex items-center gap-2 whitespace-nowrap"><i class="fa-solid fa-plus"></i> <span id="lblHeaderBuatSpj">Buat SPJ Baru</span></button>
+                    <div id="headerAksiSpj" class="flex flex-wrap gap-2 w-full sm:w-auto shrink-0">
+                        <button id="btnHeaderKeBap" type="button" onclick="setJenisTampilan('BAP')" class="hidden px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-sipd-blueMid border border-blue-200 rounded-lg text-xs font-bold shadow-sm transition-colors items-center gap-2 whitespace-nowrap"><i class="fa-solid fa-print"></i> Modul BAP LS</button>
+                        <button id="btnHeaderBuatSpj" onclick="bukaFormSpjBaru(filterJenis === 'GU' || filterJenis === 'LS' ? filterJenis : '')" class="btn-buat-spj px-4 py-2 bg-sipd-blue hover:bg-sipd-blueMid border border-transparent rounded-lg text-xs font-bold text-white shadow-sm transition-colors flex items-center gap-2 whitespace-nowrap"><i class="fa-solid fa-plus"></i> <span id="lblHeaderBuatSpj">Buat SPJ Baru</span></button>
                     </div>
                 </div>
 
@@ -1511,79 +1745,197 @@
         </div>
     </div>
 
-    <!-- MODAL AKUN SAYA (Profil Mandiri & Ganti Password untuk semua user) -->
-    <div id="modalAkunSaya" class="fixed inset-0 bg-sipd-navy/60 backdrop-blur-sm z-[300] hidden flex items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white rounded-lg shadow-xl max-w-md w-full relative overflow-hidden border border-slate-200 my-6">
-            <div class="flex justify-between items-center p-4 border-b border-slate-100 bg-slate-50">
-                <div>
-                    <h2 class="text-base font-bold text-sipd-slate"><i class="fa-solid fa-user-gear text-sipd-emerald me-2"></i>Akun Saya</h2>
-                    <p id="akunSayaSub" class="text-[10px] text-slate-500 mt-0.5"></p>
+    <!-- MODAL PROFIL & AKUN SAYA — POIN 1 OPSI A (MODAL MODERN 3-TAB · TEMA BIRU CERAH SIPD) -->
+    <div id="modalAkunSaya" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[300] hidden flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full relative overflow-hidden border border-slate-200 my-4">
+            <!-- Header Banner Biru Cerah SIPD -->
+            <div class="bg-sipd-banner px-5 py-4 text-white relative">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex items-center gap-3.5 min-w-0">
+                        <div id="profilAvatarLg" class="w-14 h-14 rounded-full bg-white/20 border-2 border-white/60 flex items-center justify-center text-lg font-black text-white shadow shrink-0">US</div>
+                        <div class="min-w-0">
+                            <h2 id="profilBannerNama" class="text-base sm:text-lg font-extrabold text-white leading-tight truncate">Nama Pengguna</h2>
+                            <p id="akunSayaSub" class="text-[11px] text-blue-100 mt-0.5 truncate">Jabatan &middot; Pangkat/Golongan</p>
+                            <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                                <span id="profilBannerRole" class="px-2 py-0.5 rounded bg-emerald-500 text-white text-[9.5px] font-extrabold tracking-wide">ROLE</span>
+                                <span id="profilBannerNip" class="px-2 py-0.5 rounded bg-white/20 text-white font-mono text-[9.5px] font-semibold">NIP -</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeModal('modalAkunSaya')" class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors shrink-0" title="Tutup"><i class="fa-solid fa-xmark text-sm"></i></button>
                 </div>
-                <button type="button" onclick="closeModal('modalAkunSaya')" class="w-8 h-8 rounded bg-white border border-slate-200 text-slate-500 hover:text-red-500 shadow-sm flex items-center justify-center transition-colors"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
-            <div class="flex border-b border-slate-200 bg-slate-50/50 px-4 pt-2 gap-2">
-                <button type="button" id="btnTabSayaProfil" onclick="switchTabAkunSaya('profil')" class="px-3 py-2 text-xs font-bold border-b-2 border-sipd-emerald text-sipd-emerald transition-colors"><i class="fa-solid fa-id-card me-1"></i> Profil &amp; Kontak</button>
-                <button type="button" id="btnTabSayaPassword" onclick="switchTabAkunSaya('password')" class="px-3 py-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition-colors"><i class="fa-solid fa-key me-1"></i> Ganti Password</button>
+            <!-- 3-Tab Navigation Bar -->
+            <div class="flex border-b border-slate-200 bg-slate-50 px-4 sm:px-5 gap-1 overflow-x-auto">
+                <button type="button" id="btnTabSayaProfil" onclick="switchTabAkunSaya('profil')" class="px-3.5 py-2.5 text-xs font-bold border-b-2 border-sipd-blue text-sipd-blue bg-white transition-colors whitespace-nowrap"><i class="fa-solid fa-id-card me-1.5"></i>1. Identitas &amp; Kontak</button>
+                <button type="button" id="btnTabSayaPassword" onclick="switchTabAkunSaya('password')" class="px-3.5 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-sipd-blue transition-colors whitespace-nowrap"><i class="fa-solid fa-lock me-1.5"></i>2. Keamanan &amp; Sesi</button>
+                <button type="button" id="btnTabSayaAktivitas" onclick="switchTabAkunSaya('aktivitas')" class="px-3.5 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-sipd-blue transition-colors whitespace-nowrap"><i class="fa-solid fa-shield-halved me-1.5"></i>3. Peran &amp; Aktivitas Saya</button>
             </div>
 
-            <form id="tabAkunSayaProfil" class="p-5 space-y-3" onsubmit="simpanProfilMandiri(event)">
-                <div class="bg-slate-50 border border-slate-200 rounded p-3 grid grid-cols-2 gap-2 text-xs">
-                    <div><span class="text-[10px] text-slate-400 font-bold uppercase block">Nama Lengkap</span><span id="profilNamaTxt" class="font-bold text-slate-800"></span></div>
-                    <div><span class="text-[10px] text-slate-400 font-bold uppercase block">Role</span><span id="profilRoleTxt" class="font-bold text-sipd-navy"></span></div>
-                    <div><span class="text-[10px] text-slate-400 font-bold uppercase block">Username</span><span id="profilUserTxt" class="font-mono text-blue-600 font-bold"></span></div>
-                    <div><span class="text-[10px] text-slate-400 font-bold uppercase block">NIP</span><span id="profilNipTxt" class="font-mono text-slate-700"></span></div>
-                </div>
+            <!-- TAB 1: IDENTITAS & KONTAK -->
+            <form id="tabAkunSayaProfil" class="p-5 space-y-4 max-h-[70vh] overflow-y-auto table-scroll" onsubmit="simpanProfilMandiri(event)">
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Unit Kerja <span class="font-normal text-slate-400">(otomatis terisi saat buat SPJ)</span></label>
-                    <select id="profilUnitKerja" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm bg-white text-slate-700">
-                        <option value="">-- Belum diisi --</option>
-                        <option value="Sekretariat">Sekretariat</option>
-                        <option value="Bidang Perumahan">Bidang Perumahan</option>
-                        <option value="Bidang Permukiman">Bidang Permukiman</option>
-                        <option value="Bidang Pertanahan">Bidang Pertanahan</option>
-                        <option value="Bidang PSU">Bidang PSU</option>
-                    </select>
+                    <div class="text-[10.5px] font-extrabold text-sipd-blueDark uppercase tracking-wider mb-2">Identitas Kepegawaian <span class="font-medium normal-case text-slate-400">(Read-Only dari Master)</span></div>
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div><span class="text-[9.5px] text-slate-400 font-bold uppercase block">Nama Lengkap</span><span id="profilNamaTxt" class="font-bold text-slate-800"></span></div>
+                        <div><span class="text-[9.5px] text-slate-400 font-bold uppercase block">Role di Sistem</span><span id="profilRoleTxt" class="font-extrabold text-sipd-blueMid"></span></div>
+                        <div><span class="text-[9.5px] text-slate-400 font-bold uppercase block">Username Login</span><span id="profilUserTxt" class="font-mono text-sipd-blue font-bold"></span></div>
+                        <div><span class="text-[9.5px] text-slate-400 font-bold uppercase block">NIP</span><span id="profilNipTxt" class="font-mono text-slate-700"></span></div>
+                        <div><span class="text-[9.5px] text-slate-400 font-bold uppercase block">Jabatan Dinas</span><span id="profilJabatanTxt" class="font-semibold text-slate-700">-</span></div>
+                        <div><span class="text-[9.5px] text-slate-400 font-bold uppercase block">Pangkat / Golongan</span><span id="profilPangkatTxt" class="font-semibold text-slate-700">-</span></div>
+                    </div>
+
+                    <!-- Rekening Pribadi Tersamar (Master Penerima PB) -->
+                    <div id="profilRekeningBox" class="mt-2.5 bg-blue-50/80 border border-blue-200 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs">
+                        <div class="text-sipd-blueDark">
+                            <i class="fa-solid fa-building-columns me-1.5 text-sipd-blue"></i>
+                            <b>Rekening Terdaftar (Master PB):</b>
+                            <span id="profilRekeningTxt" class="font-mono font-bold text-slate-800 ml-1">Belum tertaut di Master PB</span>
+                        </div>
+                        <span class="text-[10px] text-slate-500">Salah rekening? Hubungi Bendahara</span>
+                    </div>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Email Notifikasi <span class="font-normal text-slate-400">(bisa &gt;1, pisah koma)</span></label>
-                    <input type="text" id="profilEmail" maxlength="300" placeholder="email1@gmail.com, email2@gmail.com" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700">
-                    <p class="text-[10px] text-slate-400 mt-1">Semua alamat menerima notifikasi SPJ. Email pertama dipakai untuk kode OTP lupa kata sandi.</p>
+
+                <div class="border-t border-slate-200 pt-3.5">
+                    <div class="text-[10.5px] font-extrabold text-sipd-blueDark uppercase tracking-wider mb-2.5">Kontak Notifikasi &amp; OTP Reset Sandi <span class="font-bold normal-case text-emerald-600">(Bisa Diubah Mandiri)</span></div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Unit Kerja / Bidang</label>
+                            <select id="profilUnitKerja" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-sipd-blue/25 focus:border-sipd-blue outline-none text-xs bg-white text-slate-700 font-semibold">
+                                <option value="">-- Belum diisi --</option>
+                                <option value="Kepala Dinas">Kepala Dinas</option>
+                                <option value="Sekretariat">Sekretariat</option>
+                                <option value="Sub Bagian Keuangan">Sub Bagian Keuangan</option>
+                                <option value="Bidang Perumahan">Bidang Perumahan</option>
+                                <option value="Bidang Permukiman">Bidang Permukiman</option>
+                                <option value="Bidang Pertanahan">Bidang Pertanahan</option>
+                                <option value="Bidang PSU">Bidang PSU</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">No. WhatsApp Aktif</label>
+                            <input type="text" id="profilWa" maxlength="25" placeholder="0812..." class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-sipd-blue/25 focus:border-sipd-blue outline-none text-xs text-slate-700 font-mono font-semibold">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Email Notifikasi &amp; Pemulihan OTP <span class="font-normal text-slate-400">(bisa &gt;1, pisah koma)</span></label>
+                            <input type="text" id="profilEmail" maxlength="300" placeholder="email1@gmail.com, email2@gmail.com" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-sipd-blue/25 focus:border-sipd-blue outline-none text-xs text-slate-700">
+                            <p class="text-[10px] text-slate-400 mt-1">Email pertama dipakai untuk pengiriman kode OTP lupa kata sandi. Perubahan nama, NIP, jabatan, atau role hanya dapat dilakukan oleh Super Admin.</p>
+                        </div>
+                    </div>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">No. WhatsApp</label>
-                    <input type="text" id="profilWa" maxlength="25" placeholder="0812..." class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sipd-emerald outline-none text-sm text-slate-700 font-mono">
-                </div>
-                <p class="text-[10px] text-slate-400 leading-relaxed">Perubahan nama, username, NIP, atau role hanya dapat dilakukan oleh Super Admin.</p>
-                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                    <button type="button" onclick="closeModal('modalAkunSaya')" class="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded text-xs">Tutup</button>
-                    <button type="submit" id="btnSimpanProfilSaya" class="px-4 py-1.5 bg-sipd-emerald hover:bg-emerald-700 text-white font-bold rounded shadow-sm text-xs">Simpan Profil</button>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('modalAkunSaya')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-lg text-xs">Tutup</button>
+                    <button type="submit" id="btnSimpanProfilSaya" class="px-4 py-2 bg-sipd-blue hover:bg-sipd-blueMid text-white font-bold rounded-lg shadow-sm text-xs"><i class="fa-solid fa-floppy-disk me-1.5"></i>Simpan Profil &amp; Kontak</button>
                 </div>
             </form>
 
-            <form id="tabAkunSayaPassword" class="p-5 space-y-3 hidden" onsubmit="simpanPasswordMandiri(event)">
+            <!-- TAB 2: KEAMANAN & SESI -->
+            <div id="tabAkunSayaPassword" class="p-5 space-y-4 hidden max-h-[70vh] overflow-y-auto table-scroll">
+                <form class="space-y-3" onsubmit="simpanPasswordMandiri(event)">
+                    <div class="text-[10.5px] font-extrabold text-sipd-blueDark uppercase tracking-wider">Ganti Kata Sandi</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Password Saat Ini <span class="text-red-500">*</span></label>
+                            <input type="password" id="pwLamaInput" required autocomplete="current-password" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-sipd-blue/25 focus:border-sipd-blue outline-none text-xs font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Password Baru <span class="text-red-500">*</span> <span class="font-normal text-slate-400">(min. 8 karakter)</span></label>
+                            <input type="password" id="pwBaruInput" required minlength="8" autocomplete="new-password" oninput="evaluasiKekuatanSandi()" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-sipd-blue/25 focus:border-sipd-blue outline-none text-xs font-mono">
+                            <div class="mt-1.5 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div id="pwStrengthBar" class="h-full bg-slate-300 transition-all duration-200" style="width:0%"></div>
+                            </div>
+                            <div id="pwStrengthText" class="text-[10px] text-slate-400 mt-0.5 font-semibold">Gunakan kombinasi huruf besar, kecil, angka &amp; simbol.</div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Konfirmasi Password Baru <span class="text-red-500">*</span></label>
+                            <input type="password" id="pwKonfirmInput" required minlength="8" autocomplete="new-password" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-sipd-blue/25 focus:border-sipd-blue outline-none text-xs font-mono">
+                            <label class="inline-flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer select-none mt-2.5">
+                                <input type="checkbox" id="chkLihatPwMandiri" onchange="toggleLihatPwMandiri()"> Tampilkan password
+                            </label>
+                        </div>
+                    </div>
+                    <div id="pwMandiriPesan" class="text-xs font-medium hidden"></div>
+                    <div class="flex justify-end gap-2 pt-1">
+                        <button type="submit" id="btnSimpanPwMandiri" class="px-4 py-2 bg-sipd-blue hover:bg-sipd-blueMid text-white font-bold rounded-lg shadow-sm text-xs"><i class="fa-solid fa-key me-1.5"></i>Simpan Password Baru</button>
+                    </div>
+                </form>
+
+                <!-- Sesi Perangkat Lain -->
+                <div class="border-t border-slate-200 pt-3.5">
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <div class="text-xs font-extrabold text-slate-800"><i class="fa-solid fa-laptop-file text-sipd-blue me-1.5"></i>Keamanan Sesi Perangkat Lain</div>
+                            <p class="text-[10.5px] text-slate-500 mt-0.5">Keluarkan sesi login akun Anda pada komputer/HP lain tanpa memutus sesi di perangkat ini.</p>
+                        </div>
+                        <button type="button" id="btnKeluarPerangkatLain" onclick="keluarPerangkatLain()" class="shrink-0 px-3.5 py-2 bg-white hover:bg-red-50 text-red-600 border border-red-200 rounded-lg text-xs font-bold transition-colors whitespace-nowrap">
+                            <i class="fa-solid fa-right-from-bracket me-1"></i>Keluar Perangkat Lain
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Pindah Peran Terhubung (Khusus Pemilik Akun Rangkap) -->
+                <div id="profilSwitchRoleCard" class="hidden border-t border-slate-200 pt-3.5">
+                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <div class="text-xs font-extrabold text-amber-900"><i class="fa-solid fa-repeat text-amber-600 me-1.5"></i>Akun Peran Terhubung (Pemisahan Fungsi SPIP)</div>
+                            <p id="profilSwitchRoleDesc" class="text-[10.5px] text-amber-800 mt-0.5">Akun Anda tertaut dengan peran lain yang terpisah.</p>
+                        </div>
+                        <button type="button" onclick="pindahPeranTerkait()" class="shrink-0 px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold shadow-sm transition-colors whitespace-nowrap">
+                            <i class="fa-solid fa-arrow-right-arrow-left me-1"></i><span id="profilSwitchRoleBtnTxt">Pindah Peran</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex justify-end pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('modalAkunSaya')" class="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-lg text-xs">Tutup</button>
+                </div>
+            </div>
+
+            <!-- TAB 3: PERAN & AKTIVITAS SAYA -->
+            <div id="tabAkunSayaAktivitas" class="p-5 space-y-4 hidden max-h-[70vh] overflow-y-auto table-scroll">
+                <!-- Kewenangan & Batasan SPIP -->
+                <div id="profilSpipBox" class="bg-blue-50/80 border border-blue-200 rounded-xl p-3.5 text-xs text-slate-700 space-y-1.5">
+                    <div class="font-extrabold text-sipd-blueDark"><i class="fa-solid fa-scale-balanced text-sipd-blue me-1.5"></i>Ringkasan Kewenangan &amp; Batasan SPIP</div>
+                    <div id="profilSpipIsi" class="text-[11px] leading-relaxed text-slate-600">Memuat informasi peran...</div>
+                </div>
+
+                <!-- Statistik Ringkas TA 2027 -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="profilStatBox">
+                    <div class="bg-white border border-slate-200 rounded-xl p-3 text-center">
+                        <div class="text-[9.5px] font-bold text-slate-400 uppercase">Aktivitas TA 2027</div>
+                        <div id="pStatLog" class="text-lg font-black text-sipd-blue font-mono mt-0.5">-</div>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded-xl p-3 text-center">
+                        <div class="text-[9.5px] font-bold text-slate-400 uppercase">SPJ Diajukan</div>
+                        <div id="pStatAjukan" class="text-lg font-black text-slate-800 font-mono mt-0.5">-</div>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded-xl p-3 text-center">
+                        <div class="text-[9.5px] font-bold text-slate-400 uppercase">Disetujui / Cair</div>
+                        <div id="pStatSetuju" class="text-lg font-black text-emerald-600 font-mono mt-0.5">-</div>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded-xl p-3 text-center">
+                        <div class="text-[9.5px] font-bold text-slate-400 uppercase">Sesi Aktif</div>
+                        <div id="pStatSesi" class="text-lg font-black text-amber-600 font-mono mt-0.5">-</div>
+                    </div>
+                </div>
+
+                <!-- 5 Aktivitas Terakhir -->
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Password Saat Ini <span class="text-red-500">*</span></label>
-                    <input type="password" id="pwLamaInput" required autocomplete="current-password" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sky-500 outline-none text-sm font-mono">
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="text-[10.5px] font-extrabold text-sipd-blueDark uppercase tracking-wider">5 Aktivitas Terakhir Akun Saya</div>
+                        <button type="button" onclick="muatAktivitasProfilSaya(true)" class="text-[10.5px] font-bold text-sipd-blue hover:underline"><i class="fa-solid fa-rotate me-1"></i>Muat Ulang</button>
+                    </div>
+                    <div id="profilLogList" class="border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white text-xs">
+                        <div class="p-4 text-center text-slate-400">Memuat riwayat aktivitas...</div>
+                    </div>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Password Baru <span class="text-red-500">*</span> <span class="font-normal text-slate-400">(min. 8 karakter)</span></label>
-                    <input type="password" id="pwBaruInput" required minlength="8" autocomplete="new-password" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sky-500 outline-none text-sm font-mono">
+
+                <div class="flex justify-end pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('modalAkunSaya')" class="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-lg text-xs">Tutup</button>
                 </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Konfirmasi Password Baru <span class="text-red-500">*</span></label>
-                    <input type="password" id="pwKonfirmInput" required minlength="8" autocomplete="new-password" class="w-full px-3 py-2 border border-slate-300 rounded focus:ring-1 focus:ring-sky-500 outline-none text-sm font-mono">
-                </div>
-                <label class="inline-flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer select-none">
-                    <input type="checkbox" id="chkLihatPwMandiri" onchange="toggleLihatPwMandiri()"> Tampilkan password
-                </label>
-                <div id="pwMandiriPesan" class="text-xs font-medium hidden"></div>
-                <p class="text-[10px] text-slate-400 leading-relaxed">Setelah password diganti, sesi login di perangkat lain otomatis dikeluarkan demi keamanan.</p>
-                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                    <button type="button" onclick="closeModal('modalAkunSaya')" class="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded text-xs">Tutup</button>
-                    <button type="submit" id="btnSimpanPwMandiri" class="px-4 py-1.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded shadow-sm text-xs">Simpan Password Baru</button>
-                </div>
-            </form>
+            </div>
         </div>
     </div>
 
@@ -2768,13 +3120,13 @@
         <button type="button" onclick="sembunyiToast()" class="text-white/60 hover:text-white text-xs ml-1 shrink-0"><i class="fa-solid fa-xmark"></i></button>
     </div>
 
-    <script src="config.js?v=100"></script>
-    <script src="app.js?v=102"></script>
-    <script src="spj.js?v=102"></script>
-    <script src="bap.js?v=102"></script>
-    <script src="pindahbuku.js?v=102"></script>
-    <script src="dokspm.js?v=100"></script>
-    <script src="panduan.js?v=102"></script>
+    <script src="config.js?v=103"></script>
+    <script src="app.js?v=103"></script>
+    <script src="spj.js?v=103"></script>
+    <script src="bap.js?v=103"></script>
+    <script src="pindahbuku.js?v=103"></script>
+    <script src="dokspm.js?v=103"></script>
+    <script src="panduan.js?v=103"></script>
     
     <script>
         const catatanRevisiArea = document.getElementById('catatanRevisiInput');
